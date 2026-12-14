@@ -1,203 +1,219 @@
 ﻿[CmdletBinding()]
 param(
     [ValidateSet('auto', 'grok', 'claude', 'gemini-gpt', 'gpt-only')]
-    [string]$Profile = 'auto',
-    [string]$CodexMainModel = 'gpt-6.3-astra',
-    [string]$CodexSearchModel = 'gpt-6.2-sol',
+    [string]$Profile = $(if ($env:HERDR_KIT_PROFILE) { $env:HERDR_KIT_PROFILE } else { 'auto' }),
+    [string]$CodexMainModel = $(if ($env:HERDR_KIT_MAIN_MODEL) { $env:HERDR_KIT_MAIN_MODEL } else { 'gpt-6.3-astra' }),
+    [string]$CodexSearchModel = $(if ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.2-sol' }),
+    [string]$Ref = $(if ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
     [switch]$FixPath,
     [switch]$NonInteractive
 )
 
 $ErrorActionPreference = 'Stop'
 
-$kitRoot  = Split-Path -Parent $MyInvocation.MyCommand.Path
-$skillSrc = Join-Path $kitRoot 'skills\hc-multi-model-dev'
-$tplSrc   = Join-Path $kitRoot 'herdr-templates'
+$repoSlug = 'THonour99/herdr-multi-model-kit'
+$tempDir = $null
 
-$skillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
-$tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
+try {
+    # Support both local clone (`.\install.ps1`) and remote one-liner (`irm ... | iex`)
+    $scriptPath = $MyInvocation.MyCommand.Path
+    $kitRoot = if (-not [string]::IsNullOrWhiteSpace($scriptPath)) { Split-Path -Parent $scriptPath } else { $null }
 
-if (-not (Test-Path (Join-Path $skillSrc 'SKILL.md'))) {
-    throw "Missing source skill at: $skillSrc"
-}
-if (-not (Test-Path $tplSrc)) {
-    throw "Missing source templates at: $tplSrc"
-}
-
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  Herdr Multi-Model Dev Kit - Guided Installer (Windows)" -ForegroundColor Cyan
-Write-Host "==========================================================`n" -ForegroundColor Cyan
-
-# 1. Detect installed CLIs
-$hasHc     = [bool](Get-Command hc -ErrorAction SilentlyContinue)
-$hasCodex  = [bool](Get-Command codex -ErrorAction SilentlyContinue)
-$hasGrok   = [bool](Get-Command grok -ErrorAction SilentlyContinue)
-$hasClaude = [bool](Get-Command claude -ErrorAction SilentlyContinue)
-$hasAgy    = [bool]((Get-Command agy -ErrorAction SilentlyContinue) -or (Get-Command antigravity -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:USERPROFILE '.gemini\antigravity-cli')))
-
-Write-Host "[Step 1/4] Local CLI Environment Check" -ForegroundColor Yellow
-foreach ($item in @(
-    @{ Name = 'Herdr (hc)';       Ok = $hasHc;     Req = 'Required for multi-pane orchestration' },
-    @{ Name = 'Codex CLI (GPT)';  Ok = $hasCodex;  Req = 'Required for codex-* panes' },
-    @{ Name = 'Antigravity';      Ok = $hasAgy;    Req = 'Recommended coordinator (Gemini)' },
-    @{ Name = 'Grok CLI';         Ok = $hasGrok;   Req = 'Optional high-risk reviewer' },
-    @{ Name = 'Claude Code CLI';  Ok = $hasClaude; Req = 'Optional high-risk reviewer' }
-)) {
-    if ($item.Ok) {
-        Write-Host ("  [FOUND]   {0,-18} ({1})" -f $item.Name, $item.Req) -ForegroundColor Green
-    } else {
-        Write-Host ("  [MISSING] {0,-18} ({1})" -f $item.Name, $item.Req) -ForegroundColor DarkYellow
-    }
-}
-
-# Recommend best profile for this machine
-if ($hasAgy -and $hasCodex -and $hasGrok) {
-    $recommended = 'grok'
-} elseif ($hasAgy -and $hasCodex -and $hasClaude) {
-    $recommended = 'claude'
-} elseif ($hasAgy -and $hasCodex) {
-    $recommended = 'gemini-gpt'
-} elseif ($hasCodex) {
-    $recommended = 'gpt-only'
-} else {
-    $recommended = 'gemini-gpt'
-}
-
-# 2. Choose Profile (Interactive or Param)
-$selectedProfile = $Profile
-if ($selectedProfile -eq 'auto') {
-    if ($NonInteractive) {
-        $selectedProfile = $recommended
-    } else {
-        Write-Host "`n[Step 2/4] Select Collaboration Profile (press Enter for recommended)" -ForegroundColor Yellow
-        $options = @(
-            @{ Key = '1'; Id = 'grok';       Label = 'Antigravity (Gemini) + Codex (GPT) + Grok  [Full 3-vendor setup]' },
-            @{ Key = '2'; Id = 'claude';     Label = 'Antigravity (Gemini) + Codex (GPT) + Claude Code [3-vendor alt]' },
-            @{ Key = '3'; Id = 'gemini-gpt'; Label = 'Antigravity (Gemini) + Codex (GPT) only    [2-vendor cross-review]' },
-            @{ Key = '4'; Id = 'gpt-only';   Label = 'Codex (GPT) only                           [Clean-room single-vendor]' }
-        )
-        $defaultKey = ($options | Where-Object { $_.Id -eq $recommended }).Key
-        foreach ($opt in $options) {
-            $tag = if ($opt.Id -eq $recommended) { ' (Recommended)' } else { '' }
-            Write-Host ("  [{0}] {1}{2}" -f $opt.Key, $opt.Label, $tag)
+    if ([string]::IsNullOrWhiteSpace($kitRoot) -or -not (Test-Path (Join-Path $kitRoot 'skills\hc-multi-model-dev\SKILL.md'))) {
+        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("herdr-multi-model-kit-" + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+        $zipPath = Join-Path $tempDir 'kit.zip'
+        $zipUrl = "https://github.com/$repoSlug/archive/refs/heads/$Ref.zip"
+        Write-Host "[Bootstrap] Downloading $repoSlug ($Ref)..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
+        Expand-Archive -Path $zipPath -DestinationPath $tempDir -Force
+        $extracted = Get-ChildItem -Path $tempDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'skills\hc-multi-model-dev\SKILL.md') } | Select-Object -First 1
+        if (-not $extracted) {
+            throw "Downloaded archive did not contain skills/hc-multi-model-dev/SKILL.md."
         }
-        $choice = Read-Host "Choose [1-4] (default $defaultKey)"
-        if ([string]::IsNullOrWhiteSpace($choice)) { $choice = $defaultKey }
-        $picked = $options | Where-Object { $_.Key -eq $choice.Trim() }
-        if ($picked) {
-            $selectedProfile = $picked.Id
+        $kitRoot = $extracted.FullName
+    }
+
+    $skillSrc = Join-Path $kitRoot 'skills\hc-multi-model-dev'
+    $tplSrc   = Join-Path $kitRoot 'herdr-templates'
+    $skillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
+    $tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
+
+    Write-Host "==========================================================" -ForegroundColor Cyan
+    Write-Host "  Herdr Multi-Model Dev Kit - Guided Installer (Windows)" -ForegroundColor Cyan
+    Write-Host "==========================================================`n" -ForegroundColor Cyan
+
+    # 1. Detect installed CLIs
+    $hasHc     = [bool](Get-Command hc -ErrorAction SilentlyContinue)
+    $hasCodex  = [bool](Get-Command codex -ErrorAction SilentlyContinue)
+    $hasGrok   = [bool](Get-Command grok -ErrorAction SilentlyContinue)
+    $hasClaude = [bool](Get-Command claude -ErrorAction SilentlyContinue)
+    $hasAgy    = [bool]((Get-Command agy -ErrorAction SilentlyContinue) -or (Get-Command antigravity -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:USERPROFILE '.gemini\antigravity-cli')))
+
+    Write-Host "[Step 1/4] Local CLI Environment Check" -ForegroundColor Yellow
+    foreach ($item in @(
+        @{ Name = 'Herdr (hc)';       Ok = $hasHc;     Req = 'Required for multi-pane orchestration' },
+        @{ Name = 'Codex CLI (GPT)';  Ok = $hasCodex;  Req = 'Required for codex-* panes' },
+        @{ Name = 'Antigravity';      Ok = $hasAgy;    Req = 'Recommended coordinator (Gemini)' },
+        @{ Name = 'Grok CLI';         Ok = $hasGrok;   Req = 'Optional high-risk reviewer' },
+        @{ Name = 'Claude Code CLI';  Ok = $hasClaude; Req = 'Optional high-risk reviewer' }
+    )) {
+        if ($item.Ok) {
+            Write-Host ("  [FOUND]   {0,-18} ({1})" -f $item.Name, $item.Req) -ForegroundColor Green
         } else {
-            Write-Host "  Invalid choice '$choice', using recommended: $recommended" -ForegroundColor DarkYellow
-            $selectedProfile = $recommended
+            Write-Host ("  [MISSING] {0,-18} ({1})" -f $item.Name, $item.Req) -ForegroundColor DarkYellow
         }
-
-        # Optional custom Codex model name
-        $customMain = Read-Host "Codex main model (default: $CodexMainModel)"
-        if (-not [string]::IsNullOrWhiteSpace($customMain)) { $CodexMainModel = $customMain.Trim() }
-        $customSearch = Read-Host "Codex fast-search model (default: $CodexSearchModel)"
-        if (-not [string]::IsNullOrWhiteSpace($customSearch)) { $CodexSearchModel = $customSearch.Trim() }
     }
-}
 
-Write-Host "`n  -> Selected profile : $selectedProfile" -ForegroundColor Cyan
-Write-Host "  -> Codex models     : main=$CodexMainModel, search=$CodexSearchModel" -ForegroundColor Cyan
-
-# 3. Install Skill + Tailored Machine Profile Note + Matching Herdr Templates
-Write-Host "`n[Step 3/4] Installing Global Skill & Herdr Templates..." -ForegroundColor Yellow
-
-New-Item -ItemType Directory -Force -Path (Join-Path $skillDst 'references') | Out-Null
-New-Item -ItemType Directory -Force -Path $tplDst | Out-Null
-
-Copy-Item -Path (Join-Path $skillSrc 'references\*.md') -Destination (Join-Path $skillDst 'references\') -Force
-
-# Tailor SKILL.md with exact machine profile binding (keeps SKILL.md concise & accurate)
-$skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
-$profileBinding = switch ($selectedProfile) {
-    'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `grok-review`，挑刺 `codex-arch`，调研 `codex-search`。' }
-    'claude'     { '- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `claude-review`，挑刺 `codex-arch`，调研 `codex-search`。' }
-    'gemini-gpt' { '- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危异构审由 Antigravity 新开只读子代理（Gemini 视角）+ `codex-review-high` 完成（无须 Grok）**，挑刺 `codex-arch`，调研 `codex-search`。' }
-    'gpt-only'   { '- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。' }
-}
-$skillText = $skillText.TrimEnd() + "`n`n## 5. 本机设备绑定（由安装向导自动生成）`n`n$profileBinding`n"
-[System.IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), $skillText, [System.Text.UTF8Encoding]::new($false))
-
-# Choose matching templates for selected profile
-$baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md')
-$extraTemplates = switch ($selectedProfile) {
-    'grok'       { @('grok-review.md') }
-    'claude'     { @('claude-review.md') }
-    'gemini-gpt' { @('codex-review-high.md') }
-    'gpt-only'   { @('codex-review-high.md') }
-}
-
-$installedTpls = @()
-foreach ($file in ($baseTemplates + $extraTemplates)) {
-    $srcPath = Join-Path $tplSrc $file
-    $dstPath = Join-Path $tplDst $file
-    $content = Get-Content -Path $srcPath -Raw -Encoding UTF8
-    if ($CodexMainModel -ne 'gpt-6.3-astra') {
-        $content = $content.Replace('gpt-6.3-astra', $CodexMainModel)
-    }
-    if ($CodexSearchModel -ne 'gpt-6.2-sol') {
-        $content = $content.Replace('gpt-6.2-sol', $CodexSearchModel)
-    }
-    [System.IO.File]::WriteAllText($dstPath, $content, [System.Text.UTF8Encoding]::new($false))
-    $installedTpls += $file
-}
-
-Write-Host "  [OK] Skill     -> $skillDst" -ForegroundColor Green
-Write-Host ("  [OK] Templates -> {0} ({1})" -f $tplDst, ($installedTpls -join ', ')) -ForegroundColor Green
-
-# 4. Windows sh.exe PATH check + Codex Fast hint + Verify
-Write-Host "`n[Step 4/4] Environment Checks & Verification" -ForegroundColor Yellow
-
-$shCmd = Get-Command sh -ErrorAction SilentlyContinue
-$gitUsrBin = 'C:\Program Files\Git\usr\bin'
-$userPathParts = @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_ -ne '' })
-if ($shCmd) {
-    Write-Host "  [OK] Found sh -> $($shCmd.Source)" -ForegroundColor Green
-} elseif ($userPathParts -contains $gitUsrBin -and (Test-Path (Join-Path $gitUsrBin 'sh.exe'))) {
-    Write-Host "  [OK] $gitUsrBin is already in User PATH (sh.exe ready for new terminals/Herdr)." -ForegroundColor Green
-} elseif (Test-Path (Join-Path $gitUsrBin 'sh.exe')) {
-    $doFix = $FixPath.IsPresent
-    if (-not $doFix -and -not $NonInteractive) {
-        $ans = Read-Host "  Windows hc templates need sh.exe. Add '$gitUsrBin' to your User PATH now? [Y/n]"
-        $doFix = [string]::IsNullOrWhiteSpace($ans) -or ($ans.Trim() -match '^[Yy]')
-    }
-    if ($doFix) {
-        $newPath = ($userPathParts + $gitUsrBin) -join ';'
-        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-        $env:PATH = "$env:PATH;$gitUsrBin"
-        Write-Host "  [OK] Added $gitUsrBin to User PATH." -ForegroundColor Green
+    # Recommend best profile for this machine
+    if ($hasAgy -and $hasCodex -and $hasGrok) {
+        $recommended = 'grok'
+    } elseif ($hasAgy -and $hasCodex -and $hasClaude) {
+        $recommended = 'claude'
+    } elseif ($hasAgy -and $hasCodex) {
+        $recommended = 'gemini-gpt'
+    } elseif ($hasCodex) {
+        $recommended = 'gpt-only'
     } else {
-        Write-Host "  [WARN] Skipped PATH update. Re-run with -FixPath if 'hc run <template>' reports sh not found." -ForegroundColor DarkYellow
+        $recommended = 'gemini-gpt'
     }
-} else {
-    Write-Host "  [WARN] sh.exe not found. Install Git for Windows and add Git\usr\bin to PATH for hc templates." -ForegroundColor DarkYellow
-}
 
-# Read-only Codex Fast mode hint (never edits user's personal config.toml)
-$codexCfg = Join-Path $env:USERPROFILE '.codex\config.toml'
-if (Test-Path $codexCfg) {
-    $cfgRaw = Get-Content -Path $codexCfg -Raw -ErrorAction SilentlyContinue
-    if ($cfgRaw -match 'service_tier\s*=\s*"priority"') {
-        Write-Host '  [OK] Codex Fast mode (service_tier = "priority") is enabled.' -ForegroundColor Green
+    # 2. Choose Profile (Interactive or Non-Interactive)
+    $selectedProfile = $Profile
+    if ($selectedProfile -eq 'auto') {
+        if ($NonInteractive) {
+            $selectedProfile = $recommended
+        } else {
+            Write-Host "`n[Step 2/4] Select Collaboration Profile (press Enter for recommended)" -ForegroundColor Yellow
+            $options = @(
+                @{ Key = '1'; Id = 'grok';       Label = 'Antigravity (Gemini) + Codex (GPT) + Grok       [Full 3-vendor setup]' },
+                @{ Key = '2'; Id = 'claude';     Label = 'Antigravity (Gemini) + Codex (GPT) + Claude     [3-vendor alt]' },
+                @{ Key = '3'; Id = 'gemini-gpt'; Label = 'Antigravity (Gemini) + Codex (GPT) only         [2-vendor cross-review]' },
+                @{ Key = '4'; Id = 'gpt-only';   Label = 'Codex (GPT) only                                [Clean-room single-vendor]' }
+            )
+            $defaultKey = ($options | Where-Object { $_.Id -eq $recommended }).Key
+            foreach ($opt in $options) {
+                $tag = if ($opt.Id -eq $recommended) { ' (Recommended)' } else { '' }
+                Write-Host ("  [{0}] {1}{2}" -f $opt.Key, $opt.Label, $tag)
+            }
+            $choice = Read-Host "Choose [1-4] (default $defaultKey)"
+            if ([string]::IsNullOrWhiteSpace($choice)) { $choice = $defaultKey }
+            $picked = $options | Where-Object { $_.Key -eq $choice.Trim() }
+            if ($picked) {
+                $selectedProfile = $picked.Id
+            } else {
+                Write-Host "  Invalid choice '$choice', using recommended: $recommended" -ForegroundColor DarkYellow
+                $selectedProfile = $recommended
+            }
+
+            $customMain = Read-Host "Codex main model (default: $CodexMainModel)"
+            if (-not [string]::IsNullOrWhiteSpace($customMain)) { $CodexMainModel = $customMain.Trim() }
+            $customSearch = Read-Host "Codex fast-search model (default: $CodexSearchModel)"
+            if (-not [string]::IsNullOrWhiteSpace($customSearch)) { $CodexSearchModel = $customSearch.Trim() }
+        }
+    }
+
+    Write-Host "`n  -> Selected profile : $selectedProfile" -ForegroundColor Cyan
+    Write-Host "  -> Codex models     : main=$CodexMainModel, search=$CodexSearchModel" -ForegroundColor Cyan
+
+    # 3. Install Skill + Machine Profile Binding + Matching Herdr Templates
+    Write-Host "`n[Step 3/4] Installing Global Skill & Herdr Templates..." -ForegroundColor Yellow
+
+    New-Item -ItemType Directory -Force -Path (Join-Path $skillDst 'references') | Out-Null
+    New-Item -ItemType Directory -Force -Path $tplDst | Out-Null
+
+    Copy-Item -Path (Join-Path $skillSrc 'references\*.md') -Destination (Join-Path $skillDst 'references\') -Force
+
+    $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
+    $profileBinding = switch ($selectedProfile) {
+        'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `grok-review`，挑刺 `codex-arch`，调研 `codex-search`。' }
+        'claude'     { '- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `claude-review`，挑刺 `codex-arch`，调研 `codex-search`。' }
+        'gemini-gpt' { '- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危异构审由 Antigravity 新开只读子代理（Gemini 视角）+ `codex-review-high` 完成（无须 Grok）**，挑刺 `codex-arch`，调研 `codex-search`。' }
+        'gpt-only'   { '- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。' }
+    }
+    $skillText = $skillText.TrimEnd() + "`n`n## 5. 本机设备绑定（由安装向导自动生成）`n`n$profileBinding`n"
+    [System.IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), $skillText, [System.Text.UTF8Encoding]::new($false))
+
+    $baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md')
+    $extraTemplates = switch ($selectedProfile) {
+        'grok'       { @('grok-review.md') }
+        'claude'     { @('claude-review.md') }
+        'gemini-gpt' { @('codex-review-high.md') }
+        'gpt-only'   { @('codex-review-high.md') }
+    }
+
+    $installedTpls = @()
+    foreach ($file in ($baseTemplates + $extraTemplates)) {
+        $srcPath = Join-Path $tplSrc $file
+        $dstPath = Join-Path $tplDst $file
+        $content = Get-Content -Path $srcPath -Raw -Encoding UTF8
+        if ($CodexMainModel -ne 'gpt-6.3-astra') {
+            $content = $content.Replace('gpt-6.3-astra', $CodexMainModel)
+        }
+        if ($CodexSearchModel -ne 'gpt-6.2-sol') {
+            $content = $content.Replace('gpt-6.2-sol', $CodexSearchModel)
+        }
+        [System.IO.File]::WriteAllText($dstPath, $content, [System.Text.UTF8Encoding]::new($false))
+        $installedTpls += $file
+    }
+
+    Write-Host "  [OK] Skill     -> $skillDst" -ForegroundColor Green
+    Write-Host ("  [OK] Templates -> {0} ({1})" -f $tplDst, ($installedTpls -join ', ')) -ForegroundColor Green
+
+    # 4. Windows sh.exe PATH check + Codex Fast hint + Verify
+    Write-Host "`n[Step 4/4] Environment Checks & Verification" -ForegroundColor Yellow
+
+    $shCmd = Get-Command sh -ErrorAction SilentlyContinue
+    $gitUsrBin = 'C:\Program Files\Git\usr\bin'
+    $userPathParts = @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_ -ne '' })
+    if ($shCmd) {
+        Write-Host "  [OK] Found sh -> $($shCmd.Source)" -ForegroundColor Green
+    } elseif ($userPathParts -contains $gitUsrBin -and (Test-Path (Join-Path $gitUsrBin 'sh.exe'))) {
+        Write-Host "  [OK] $gitUsrBin is already in User PATH (sh.exe ready for new terminals/Herdr)." -ForegroundColor Green
+    } elseif (Test-Path (Join-Path $gitUsrBin 'sh.exe')) {
+        $doFix = $FixPath.IsPresent
+        if (-not $doFix -and -not $NonInteractive) {
+            $ans = Read-Host "  Windows hc templates need sh.exe. Add '$gitUsrBin' to your User PATH now? [Y/n]"
+            $doFix = [string]::IsNullOrWhiteSpace($ans) -or ($ans.Trim() -match '^[Yy]')
+        }
+        if ($doFix) {
+            $newPath = ($userPathParts + $gitUsrBin) -join ';'
+            [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+            $env:PATH = "$env:PATH;$gitUsrBin"
+            Write-Host "  [OK] Added $gitUsrBin to User PATH." -ForegroundColor Green
+        } else {
+            Write-Host "  [WARN] Skipped PATH update. Re-run with -FixPath if 'hc run <template>' reports sh not found." -ForegroundColor DarkYellow
+        }
     } else {
-        Write-Host '  [TIP] Optional: add `service_tier = "priority"` to ~/.codex/config.toml to enable Codex Fast mode.' -ForegroundColor Cyan
+        Write-Host "  [WARN] sh.exe not found. Install Git for Windows and add Git\usr\bin to PATH for hc templates." -ForegroundColor DarkYellow
+    }
+
+    $codexCfg = Join-Path $env:USERPROFILE '.codex\config.toml'
+    if (Test-Path $codexCfg) {
+        $cfgRaw = Get-Content -Path $codexCfg -Raw -ErrorAction SilentlyContinue
+        if ($cfgRaw -match 'service_tier\s*=\s*"priority"') {
+            Write-Host '  [OK] Codex Fast mode (service_tier = "priority") is enabled.' -ForegroundColor Green
+        } else {
+            Write-Host '  [TIP] Optional: add `service_tier = "priority"` to ~/.codex/config.toml to enable Codex Fast mode.' -ForegroundColor Cyan
+        }
+    }
+
+    if ($hasHc) {
+        Write-Host "`n  Verifying 'hc templates'..." -ForegroundColor Cyan
+        try {
+            & hc templates
+        } catch {
+            Write-Host "  [WARN] Could not query running Herdr Core now. Open Herdr APP and run 'hc templates' to verify." -ForegroundColor DarkYellow
+        }
+    }
+
+    Write-Host "`n==========================================================" -ForegroundColor Green
+    Write-Host "  Installation Complete! Next Step:" -ForegroundColor Green
+    Write-Host "  Open any project in Herdr and tell your coordinator:" -ForegroundColor Green
+    Write-Host '  "Generate AGENTS.md for this repo using hc-multi-model-dev"' -ForegroundColor White
+    Write-Host "==========================================================" -ForegroundColor Green
+} finally {
+    if ($tempDir -and (Test-Path $tempDir)) {
+        Remove-Item -Recurse -Force $tempDir -ErrorAction SilentlyContinue
     }
 }
-
-if ($hasHc) {
-    Write-Host "`n  Verifying 'hc templates'..." -ForegroundColor Cyan
-    try {
-        & hc templates
-    } catch {
-        Write-Host "  [WARN] Could not query running Herdr Core now. Open Herdr APP and run 'hc templates' to verify." -ForegroundColor DarkYellow
-    }
-}
-
-Write-Host "`n==========================================================" -ForegroundColor Green
-Write-Host "  Installation Complete! Next Step:" -ForegroundColor Green
-Write-Host "  Open any project in Herdr and tell your coordinator:" -ForegroundColor Green
-Write-Host '  "Generate AGENTS.md for this repo using hc-multi-model-dev"' -ForegroundColor White
-Write-Host "==========================================================" -ForegroundColor Green

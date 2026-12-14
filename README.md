@@ -1,126 +1,170 @@
 # Herdr Multi-Model Dev Kit
 
-一套面向 **Herdr APP (`hc`) + Antigravity + Codex + Grok** 的轻量多模型工程协作工具包：  
-**全局纯净骨架 + 项目薄配置 + 净室只读审查 + 客观门禁 + 文档同轮闭环 + 有界自纠正**。
+[![Sanitization Gate](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#快速安装一行命令免-clone)
+
+一套面向 **Herdr APP (`hc`)** 的轻量级多模型工程协作工具包，将 **全局纯净协作骨架、按设备自适配的 Herdr 模板、净室只读审查、客观实证门禁、文档同轮同步、有界自纠正** 打包为开箱即用的工程标准。
+
+> 适用于嵌入式固件（MCU / RTOS / BSP）、后端、前端及多语言工程仓库；**项目规则与全局骨架严格隔离，跨项目复用零污染**。
 
 ---
 
-## 一、架构总览
+## 为什么需要这套 Kit？
 
-```text
-【全局层 · 本工具包安装 · 跨项目共享零污染】
-├─ ~/.agents/skills/hc-multi-model-dev/
-│   ├─ SKILL.md                           # 协作骨架、档位、净室审查、文档闭环与自纠正
-│   └─ references/                        # 施工/审查/挑刺简报 + 通用/嵌入式 AGENTS.md 模板
-└─ Herdr 6 个全局模板（codex-impl / codex-impl-high / codex-review / codex-arch / grok-review / codex-search）
+AI 辅助开发中最常见的 4 类失控，在本工具包中都有对应工程防线：
 
-        ▲ 组合叠加（冲突时：项目规则 > 全局默认，项目坑永不污染全局）
-
-【项目层 · 每个仓库根目录 1 份 AGENTS.md（~25~40 行）】
-└─ 只放本项目 4 样专属信息：硬红线（≤15 条）· 真实构建/测试门禁 · 高危目录 · 文档同步映射
-```
-
-### Herdr 窗口、模型与思考档位分工
-
-| 窗口角色 | 生命周期 | Herdr 模板 | 默认模型与思考档位 | 职责边界 |
-|---|---|---|---|---|
-| **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | `Gemini 4 Neon`<br>架构 `high` · 门禁/交付 `low~medium` | 读全库与文档、定契约、拆白名单、跑真实构建/单测、同步活文档、签核提交 |
-| **并行只读调研** | 一次性 | `codex-search`（或原生 `research flash`） | `gpt-6.2-sol` (`low` · Fast) | 2~4 路并行低档扫代码/引用/活文档漂移，快速收齐素材回传主控 |
-| **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · Fast · 只读) | 仅 **0→1 架构或不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
-| **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra` (Fast)<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内改代码 + 补测试；遇阻即停不绕路；并行窗禁碰共享工程配置与构建目录 |
-| **净室只读审查** | 一次性（用完即关） | 常规：`codex-review`<br>高危：`grok-review` | 常规 `gpt-6.3-astra` (`medium` · Fast)<br>高危 `grok-4.7` (`medium` · 无记忆 `plan`) | 极小改动免审；常规单路净室审；高危切异构审；**审查禁开 `xhigh`，只报有实证的 P0/P1** |
+1. **防“虚假完工”**：不采信任何模型口头宣称“搞好了”，主控窗必须核对 `git diff --stat` 与真实构建/单测退出码，未执行项强制标注 `UNVERIFIED`。
+2. **防“审代码过度内耗”**：80/20 风险分级（极小改动免审 / 常规单路净室 `medium` 审 / 高危切跨厂商异构审），审查窗严格一次性只读、禁开 `xhigh`、只报有实证的 `P0/P1`。
+3. **防“文档滞后于代码”**：API 以代码头文件/注释为唯一真相；项目 `AGENTS.md` 配 3~5 行“代码路径 → 必更活文档”映射，交付前由主控窗同轮增量同步。
+4. **防“规则越攒越臃肿/跨项目串味”**：内置**有界自纠正**（全局 `SKILL.md ≤ 120` 行、项目红线 `≤ 15` 条，优先升维进测试/脚本并删旧合新）与**跨项目分流阀**（项目坑永不污染全局）。
 
 ---
 
-## 二、支持 4 种设备组合（安装向导自动检测推荐）
+## 快速安装（一行命令，免 `git clone`）
 
-无论你只有 GPT，还是 Gemini + GPT，或是三家全齐，安装脚本都会自动检测本机已装 CLI 并引导选择对应档位（不会安装本机没有的无效模板）：
-
-| 档位 ID | 设备已有工具 | 自动安装的审查组合 |
-|---|---|---|
-| **`grok`** | Antigravity + Codex + Grok | 常规 `codex-review` + 高危跨厂商 `grok-review` |
-| **`claude`** | Antigravity + Codex + Claude Code | 常规 `codex-review` + 高危跨厂商 `claude-review` |
-| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | 常规 `codex-review` + 高危用 Antigravity 新开只读子代理（Gemini 异构）+ `codex-review-high` |
-| **`gpt-only`** | 仅 Codex (GPT) | 常规 `codex-review` + 高危用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
-
-> **Codex Fast 模式（可选）**：在个人 `~/.codex/config.toml` 中加入 `service_tier = "priority"` 即可启用 Fast；所有模板均已显式传入 `-c model_reasoning_effort=...`，不会误继承本机默认 `xhigh`；安装向导也支持交互自定义模型名。
-
----
-
-## 三、引导式一键安装
+安装向导会自动检测你本机已安装的 CLI（`hc` / `codex` / `antigravity` / `grok` / `claude`），推荐最匹配的组合档位并完成全部配置：
 
 ### Windows（PowerShell）
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\install.ps1
-```
-
-向导会自动完成 4 步：
-1. **自动检测**本机 `hc` / `codex` / `antigravity` / `grok` / `claude` 并高亮推荐档位；
-2. **引导选择组合档位**（直接回车即采用推荐项，也可按需自定义 Codex 模型名）；
-3. **精准写入** `~/.agents/skills/hc-multi-model-dev/`（附带本机档位绑定）与 `%APPDATA%\herdr-core\templates\`；
-4. **自动检查 Windows `sh.exe` PATH**（缺失时交互询问是否一键加入用户 PATH）与 `hc templates` 校验。
-
-也支持老手/脚本一键非交互安装：
-```powershell
-.\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath
+irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
 ```
 
 ### macOS / Linux
 
 ```bash
-chmod +x ./install.sh
-./install.sh
-# 或非交互指定档位：
-# ./install.sh --profile gemini-gpt --yes
+curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
 ```
 
-- 将 Skill 安装到 `~/.agents/skills/hc-multi-model-dev/`；
-- 将匹配档位的 Herdr 模板安装到 `~/.config/herdr-core/templates/`。
+<details>
+<summary>高级选项：本地克隆安装 / 非交互静默安装 / 自定义模型</summary>
 
----
-
-## 四、新项目 1 分钟上手
-
-1. **生成项目 `AGENTS.md`**：在 Herdr 中打开目标仓库启动 Antigravity 主控窗，直接输入：
-   - 嵌入式项目：
-     > 按 `hc-multi-model-dev` 的嵌入式模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
-   - 通用项目（后端/前端/工具等）：
-     > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
-2. **按需触发多模型协作**：
-   - 极小修改/只读解释：主控窗直接完成；
-   - 正式功能/重构：说“按 `hc-multi-model-dev` 多模型流程推进”（0→1 大设计加一句“先用 `codex-arch` 挑刺架构再施工”）；
-   - 并行加速：白名单不重叠的独立模块可并行开 2~3 个 `codex-impl` 施工窗，共享工程文件由主控窗统一收口；多方向摸排可并行开 2~4 路只读搜索。
-3. **文档防漂移与有界自纠正**：
-   - 在项目 `AGENTS.md` 写明 3~5 行“代码路径 → 必更活文档”映射，主控窗交付前自动同轮增量同步；
-   - 发生真实返工、人工纠偏或里程碑收尾时，主控窗会自动做一次有界体检（项目坑留本项目 `AGENTS.md`，通用流程坑脱敏提议进全局），先删合后增，附简短 Diff 经你确认后落盘。
-
----
-
-## 五、常见问题（Windows 实测避坑）
-
-- **`hc run <template>` 报 `cannot start "sh": sh: not found on PATH`**：  
-  执行 `.\install.ps1 -FixPath`（将 Git 的 `usr\bin` 加入用户 `PATH`），或临时直接用 `hc run --bg --name <name> --cwd <repo> -- codex ...` 直启。
-- **Codex 模板启动后停在 `idle`（`first_message.started == false`）**：  
-  多行粘贴末尾回车被 TUI 吞掉，执行 `hc keys <pane> enter` 即可立即开始；全局 `SKILL.md` 已内置该恢复指令。
-- **只读与清理**：  
-  所有一次性挑刺/审查窗收完结果后及时 `hc kill <pane> && hc rm <pane>`，避免残留空闲窗口。
-
----
-
-## 六、内置脱敏门禁（每次提交/推送前自动拦截敏感信息）
-
-本仓库内置 [scripts/check_sanitize.py](scripts/check_sanitize.py)，默认拦截：个人主目录路径、非系统盘本地路径、API Key/私钥、私网 Git 地址/内网 IP、禁止入库的本地配置文件（`.env`、`config.toml`、`*.local.*`）及本地私密词表。
+```powershell
+# Windows 本地克隆 + 指定档位非交互安装
+git clone https://github.com/THonour99/herdr-multi-model-kit.git
+cd herdr-multi-model-kit
+.\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath
+```
 
 ```bash
-# 1. 启用本仓库预置的 pre-commit 与 pre-push 门禁钩子
+# macOS / Linux 非交互安装 + 自定义模型
+curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
+  | HERDR_KIT_PROFILE=gemini-gpt HERDR_KIT_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
+```
+
+</details>
+
+---
+
+## 支持的 4 种设备组合（自动检测推荐）
+
+无论你手头只有 GPT，还是 Gemini + GPT，或是三厂全齐，向导都会只安装匹配你设备的有效模板，并把本机档位写入全局 `SKILL.md`：
+
+| 档位 ID | 设备已有工具 | 常规审查 | 高危审查（自动适配） |
+|---|---|---|---|
+| **`grok`** | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`grok-4.7` 无记忆 `plan` 模式） |
+| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（Claude Code `plan` 模式） |
+| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | Antigravity 新开只读子代理（Gemini 异构）+ `codex-review-high` |
+| **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新净室只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
+
+> **关于 Codex Fast 模式**：安装向导不会改动你的私人 `~/.codex/config.toml`。如需极速体验，可自行在 `~/.codex/config.toml` 中加入 `service_tier = "priority"`；所有模板均已显式传入 `-c model_reasoning_effort=...`，绝不隐式继承本机默认 `xhigh`。
+
+---
+
+## 核心架构
+
+### 1. 双层解耦（全局骨架 + 项目薄配置）
+
+```text
+【全局层 · 由本 Kit 安装 · 跨项目共享零污染】
+├─ ~/.agents/skills/hc-multi-model-dev/
+│   ├─ SKILL.md                           # 协作骨架、档位、净室审查、文档闭环与有界自纠正
+│   └─ references/                        # 施工/审查/挑刺简报 + 通用/嵌入式 AGENTS.md 模板
+└─ Herdr 模板（Windows: %APPDATA%\herdr-core\templates ｜ Unix: ~/.config/herdr-core/templates）
+    └─ codex-impl / codex-impl-high / codex-review / codex-arch / codex-search + 高危审查模板
+
+        ▲ 组合生效（冲突时：项目规则 > 全局默认，项目坑永不反写全局）
+
+【项目层 · 每个仓库根目录 1 份 AGENTS.md（~25~40 行）】
+└─ 只写本项目 4 样专属信息：① 硬红线（≤15 条） ② 客观构建/测试门禁 ③ 高危路径 ④ 活文档同步映射
+```
+
+### 2. Herdr 窗口生命周期与思考档位
+
+| 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
+|---|---|---|---|---|
+| **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 读全库与手册、定契约、拆白名单、跑真实门禁、同轮同步文档、签核提交 |
+| **并行只读调研** | 一次性（用完即关） | `codex-search` / 原生 `research flash` | `gpt-6.2-sol` (`low`) / `flash` | 2~4 路低档并行扫代码/调用/活文档体检，快速收齐素材回传主控 |
+| **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · 只读) | 仅 **0→1 架构/不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
+| **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内改代码 + 补测试；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |
+| **净室只读审查** | 一次性（用完即关） | `codex-review` / 高危模板 | 常规 `medium` · 高危 `medium~high`<br>**审查禁开 `xhigh`** | 干净只读上下文扫 `git diff`，仅报有实证的 `P0/P1`，收完即 `hc kill && hc rm` |
+
+---
+
+## 新项目 60 秒上手
+
+1. **生成项目 `AGENTS.md`**：在 Herdr 中打开目标仓库启动主控窗，直接发送：
+   - **嵌入式项目（MCU / RTOS / BSP / 固件）**：
+     > 按 `hc-multi-model-dev` 的嵌入式模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+   - **通用项目（后端 / 前端 / 工具脚本）**：
+     > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+2. **按需触发多模型协作**：
+   - 极小修改/只读问答：主控窗直接完成，零多余开窗；
+   - 正式功能/重构：说“按 `hc-multi-model-dev` 多模型流程推进”（0→1 重大设计加一句“先用 `codex-arch` 挑刺再施工”）；
+   - 并行提速：互不重叠的独立模块可要求并行开 2~3 个 `codex-impl` 窗，共享工程文件统一交主控窗收口构建。
+
+---
+
+## 仓库结构
+
+```text
+herdr-multi-model-kit/
+├── install.ps1                        # Windows 远程/本地双模引导安装向导
+├── install.sh                         # macOS/Linux 远程/本地双模引导安装向导
+├── skills/hc-multi-model-dev/
+│   ├── SKILL.md                       # 全局多模型协作骨架（严格 ≤ 120 行）
+│   └── references/
+│       ├── brief-implementer.md       # 通用施工任务简报
+│       ├── brief-reviewer.md          # 净室 P0/P1 审查 + 0→1 架构 3 问挑刺简报
+│       ├── embedded-agents-template.md# 嵌入式项目 AGENTS.md 起步模板
+│       └── ledger-and-agents-template.md # 通用项目 AGENTS.md 与台账模板
+├── herdr-templates/                   # 7 个标准 Herdr 模板（向导按设备自动选装）
+├── scripts/check_sanitize.py          # 脱敏与防泄密门禁脚本
+├── .githooks/                         # pre-commit / pre-push 自动脱敏钩子
+└── .github/workflows/sanitize-gate.yml# GitHub Actions 脱敏 CI 门禁
+```
+
+---
+
+## 二次维护与内置脱敏门禁
+
+如果你 Fork 本仓库并打算持续同步团队规范，内置的 [scripts/check_sanitize.py](scripts/check_sanitize.py) 会在每次提交与推送前自动拦截个人路径、非系统盘路径、Token/私钥、私网地址、禁入库配置文件以及本机自定义敏感词：
+
+```bash
+# 启用 pre-commit 与 pre-push 双钩子
 git config core.hooksPath .githooks
 
-# 2. （可选）在本机新建被 .gitignore 忽略的个人/公司敏感词表（每行 1 个词，永不入库）
+# 可选：在本机创建被 .gitignore 忽略的个人/公司敏感词表（每行 1 词或 re:<正则>，永不入库）
 # .sanitize-blocklist.local
 
-# 3. 手动全量扫描
+# 手动全量扫描
 python scripts/check_sanitize.py --all --check-git-author
 ```
 
+---
+
+## 常见问题（Troubleshooting）
+
+- **Windows 下 `hc run <template>` 报 `cannot start "sh": sh: not found on PATH`**：  
+  安装向导第 4 步会提示将 `C:\Program Files\Git\usr\bin` 加入用户 `PATH`（或运行 `.\install.ps1 -FixPath`）。无 `sh` 环境下也可降级使用 `hc run --bg --name <pane> --cwd <repo> -- codex ...` 直启。
+- **Windows 下 Codex 模板启动后停在 `idle`（`first_message.started == false`）**：  
+  多行模板粘贴进 Codex TUI 时末尾回车可能被吞，补发 `hc keys <pane> enter` 即可立即启动（全局 `SKILL.md` 已内置该恢复规则）。
+- **Windows 下 Antigravity 调 `hc` 报命名管道 `拒绝访问`**：  
+  放行 `hc` 命令或关闭终端沙箱即可正常控制 Herdr 窗口。
+
+---
+
+## License
+
+[MIT](LICENSE)

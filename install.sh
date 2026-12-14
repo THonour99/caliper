@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROFILE="auto"
-CODEX_MAIN_MODEL="gpt-6.3-astra"
-CODEX_SEARCH_MODEL="gpt-6.2-sol"
+REPO_SLUG="THonour99/herdr-multi-model-kit"
+REF="${HERDR_KIT_REF:-main}"
+PROFILE="${HERDR_KIT_PROFILE:-auto}"
+CODEX_MAIN_MODEL="${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}"
+CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.2-sol}"
 NON_INTERACTIVE=0
 
 while [[ $# -gt 0 ]]; do
@@ -20,12 +22,16 @@ while [[ $# -gt 0 ]]; do
       CODEX_SEARCH_MODEL="${2:?missing value}"
       shift 2
       ;;
+    --ref)
+      REF="${2:?missing value}"
+      shift 2
+      ;;
     --yes|--non-interactive)
       NON_INTERACTIVE=1
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--ref BRANCH] [--yes]"
       exit 0
       ;;
     *)
@@ -35,10 +41,38 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEMP_DIR=""
+cleanup() {
+  if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then
+    rm -rf "$TEMP_DIR"
+  fi
+}
+trap cleanup EXIT
+
+# Support both local clone (`./install.sh`) and remote one-liner (`curl ... | bash`)
+KIT_ROOT=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  CANDIDATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [[ -f "$CANDIDATE_ROOT/skills/hc-multi-model-dev/SKILL.md" ]]; then
+    KIT_ROOT="$CANDIDATE_ROOT"
+  fi
+fi
+
+if [[ -z "$KIT_ROOT" ]]; then
+  TEMP_DIR="$(mktemp -d)"
+  TAR_URL="https://github.com/$REPO_SLUG/archive/refs/heads/$REF.tar.gz"
+  echo "[Bootstrap] Downloading $REPO_SLUG ($REF)..."
+  curl -fsSL "$TAR_URL" | tar -xz -C "$TEMP_DIR"
+  KIT_ROOT="$(find "$TEMP_DIR" -maxdepth 2 -name SKILL.md -path '*/skills/hc-multi-model-dev/SKILL.md' -exec dirname {} \; | head -n 1)"
+  if [[ -z "$KIT_ROOT" ]]; then
+    echo "[ERROR] Downloaded archive did not contain skills/hc-multi-model-dev/SKILL.md" >&2
+    exit 1
+  fi
+  KIT_ROOT="$(cd "$KIT_ROOT/../.." && pwd)"
+fi
+
 SKILL_SRC="$KIT_ROOT/skills/hc-multi-model-dev"
 TPL_SRC="$KIT_ROOT/herdr-templates"
-
 SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
 
@@ -83,7 +117,7 @@ fi
 
 SELECTED="$PROFILE"
 if [[ "$SELECTED" == "auto" ]]; then
-  if [[ "$NON_INTERACTIVE" -eq 1 || ! -t 0 ]]; then
+  if [[ "$NON_INTERACTIVE" -eq 1 || ! -r /dev/tty ]]; then
     SELECTED="$RECOMMENDED"
   else
     echo ""
@@ -98,7 +132,7 @@ if [[ "$SELECTED" == "auto" ]]; then
     echo "  [2] Antigravity (Gemini) + Codex (GPT) + Claude     $( [[ "$RECOMMENDED" == "claude" ]] && echo "(Recommended)" )"
     echo "  [3] Antigravity (Gemini) + Codex (GPT) only         $( [[ "$RECOMMENDED" == "gemini-gpt" ]] && echo "(Recommended)" )"
     echo "  [4] Codex (GPT) only                                $( [[ "$RECOMMENDED" == "gpt-only" ]] && echo "(Recommended)" )"
-    read -r -p "Choose [1-4] (default $DEFAULT_KEY): " CHOICE
+    read -r -p "Choose [1-4] (default $DEFAULT_KEY): " CHOICE </dev/tty
     CHOICE="${CHOICE:-$DEFAULT_KEY}"
     case "$CHOICE" in
       1) SELECTED="grok" ;;
@@ -108,9 +142,9 @@ if [[ "$SELECTED" == "auto" ]]; then
       *) echo "  Invalid choice '$CHOICE', using recommended: $RECOMMENDED"; SELECTED="$RECOMMENDED" ;;
     esac
 
-    read -r -p "Codex main model (default: $CODEX_MAIN_MODEL): " CUSTOM_MAIN
+    read -r -p "Codex main model (default: $CODEX_MAIN_MODEL): " CUSTOM_MAIN </dev/tty
     [[ -n "$CUSTOM_MAIN" ]] && CODEX_MAIN_MODEL="$CUSTOM_MAIN"
-    read -r -p "Codex fast-search model (default: $CODEX_SEARCH_MODEL): " CUSTOM_SEARCH
+    read -r -p "Codex fast-search model (default: $CODEX_SEARCH_MODEL): " CUSTOM_SEARCH </dev/tty
     [[ -n "$CUSTOM_SEARCH" ]] && CODEX_SEARCH_MODEL="$CUSTOM_SEARCH"
   fi
 fi
