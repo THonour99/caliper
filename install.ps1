@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [ValidateSet('auto', 'grok', 'claude', 'gemini-gpt', 'gpt-only')]
     [string]$Profile = $(if ($env:HERDR_KIT_PROFILE) { $env:HERDR_KIT_PROFILE } else { 'auto' }),
