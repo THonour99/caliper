@@ -25,6 +25,7 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 - **并行只读调研（提速）**：需多方向摸排代码/引用/文档时，优先并行派 **2~4 路低思考档只读探索**（首选原生 `research` 子代理切 `flash` 档，或 Herdr 并行只读 `gpt-6.2-sol @ low Fast`；单点精准查找直跑 `rg`），素材收齐后由主控窗 `high` 统一决策。
 - **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`；优先用 `hc templates`，若 `first_message.started == false` 补发 `hc keys <t> enter`，遇 Windows `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启，收完 `<hc from=...>` 或 `hc read` 后立即 `hc kill && hc rm`），禁止直接给施工窗下指令。
 - **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)）。
+- **反膨胀与风格对齐**：施工窗动笔前须先读 1~2 个相邻/样板文件对齐命名、缩进与注释风格；坚持最小 Diff（禁顺手造抽象/兼容壳或格式化无关行）与克制测试（只测核心路径与真实边界，禁堆凑数单测）；明显过度实现、冗余测试或大面积偏离项目风格按 `P1` 拦截，主控窗审 `git diff --stat` 体积兜底。
 - **收敛上限**：审查仅 `P0`（阻断）与 `P1`（必改）触发返工，`P2` 风格建议不触发返工；复审只验原问题与新回归，不移动球门。若两轮未收敛，列出证据与分歧交用户拍板。
 
 ## 3. 客观门禁与实证交付（反虚假完工）
