@@ -1,13 +1,17 @@
-name: Sanitization Gate
+name: Sanitization & Kit Integrity Gate
 
 on:
   push:
   pull_request:
 
 jobs:
-  sanitize-check:
+  gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Run sanitization gate
         run: python3 scripts/check_sanitize.py --all
+      - name: Run kit integrity & anti-regression checks
+        run: python3 scripts/check_kit_integrity.py
+      - name: Check install.sh syntax
+        run: bash -n install.sh

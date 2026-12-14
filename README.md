@@ -38,19 +38,25 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 ```
 
 <details>
-<summary>高级选项：本地克隆安装 / 非交互静默安装 / 自定义模型</summary>
+<summary>高级选项：本地克隆 / 非交互安装 / 切换档位 / 一键卸载</summary>
 
 ```powershell
-# Windows 本地克隆 + 指定档位非交互安装
+# Windows 本地克隆 + 指定档位非交互安装（切换档位时自动清理旧档位互斥模板）
 git clone https://github.com/THonour99/herdr-multi-model-kit.git
 cd herdr-multi-model-kit
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath
+
+# 一键干净卸载（不碰你的 config.toml、PATH 与自定义模板）
+.\install.ps1 -Uninstall
 ```
 
 ```bash
 # macOS / Linux 非交互安装 + 自定义模型
 curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
   | HERDR_KIT_PROFILE=gemini-gpt HERDR_KIT_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
+
+# 一键干净卸载
+./install.sh --uninstall
 ```
 
 </details>
@@ -109,6 +115,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
      > 按 `hc-multi-model-dev` 的嵌入式模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
    - **通用项目（后端 / 前端 / 工具脚本）**：
      > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+   - 也可直接参考填好的实战示例：[嵌入式示例](examples/AGENTS.embedded.example.md) · [Web/后端示例](examples/AGENTS.webapp.example.md)。
 2. **按需触发多模型协作**：
    - 极小修改/只读问答：主控窗直接完成，零多余开窗；
    - 正式功能/重构：说“按 `hc-multi-model-dev` 多模型流程推进”（0→1 重大设计加一句“先用 `codex-arch` 挑刺再施工”）；
@@ -130,9 +137,12 @@ herdr-multi-model-kit/
 │       ├── embedded-agents-template.md# 嵌入式项目 AGENTS.md 起步模板
 │       └── ledger-and-agents-template.md # 通用项目 AGENTS.md 与台账模板
 ├── herdr-templates/                   # 7 个标准 Herdr 模板（向导按设备自动选装）
-├── scripts/check_sanitize.py          # 脱敏与防泄密门禁脚本
-├── .githooks/                         # pre-commit / pre-push 自动脱敏钩子
-└── .github/workflows/sanitize-gate.yml# GitHub Actions 脱敏 CI 门禁
+├── examples/                          # 填好的脱敏 AGENTS.md 示例（嵌入式 / Web 后端）
+├── scripts/
+│   ├── check_sanitize.py              # 脱敏与防泄密门禁脚本
+│   └── check_kit_integrity.py         # 无 BOM / 模板 frontmatter / SKILL 容量防回归校验
+├── .githooks/                         # pre-commit / pre-push 自动脱敏与防回归钩子
+└── .github/workflows/sanitize-gate.yml# GitHub Actions 脱敏 + 防回归 CI 门禁
 ```
 
 ---

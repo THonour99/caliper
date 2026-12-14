@@ -6,6 +6,7 @@ param(
     [string]$CodexSearchModel = $(if ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.2-sol' }),
     [string]$Ref = $(if ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
     [switch]$FixPath,
+    [switch]$Uninstall,
     [switch]$NonInteractive
 )
 
@@ -13,6 +14,39 @@ $ErrorActionPreference = 'Stop'
 
 $repoSlug = 'THonour99/herdr-multi-model-kit'
 $tempDir = $null
+$skillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
+$tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
+$managedTemplates = @(
+    'codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-review-high.md',
+    'codex-arch.md', 'codex-search.md', 'grok-review.md', 'claude-review.md'
+)
+
+if ($Uninstall) {
+    Write-Host "==========================================================" -ForegroundColor Yellow
+    Write-Host "  Herdr Multi-Model Dev Kit - Uninstall (Windows)" -ForegroundColor Yellow
+    Write-Host "==========================================================`n" -ForegroundColor Yellow
+    if (Test-Path $skillDst) {
+        Remove-Item -Recurse -Force $skillDst
+        Write-Host "  [REMOVED] Skill -> $skillDst" -ForegroundColor Green
+    } else {
+        Write-Host "  [SKIP]    Skill not installed ($skillDst)" -ForegroundColor DarkGray
+    }
+    $removed = @()
+    foreach ($file in $managedTemplates) {
+        $p = Join-Path $tplDst $file
+        if (Test-Path $p) {
+            Remove-Item -Force $p
+            $removed += $file
+        }
+    }
+    if ($removed.Count -gt 0) {
+        Write-Host ("  [REMOVED] Templates -> {0}" -f ($removed -join ', ')) -ForegroundColor Green
+    } else {
+        Write-Host "  [SKIP]    No kit-managed templates found in $tplDst" -ForegroundColor DarkGray
+    }
+    Write-Host "`nUninstall complete (your personal config.toml, PATH, and custom templates were untouched)." -ForegroundColor Green
+    return
+}
 
 try {
     # Support both local clone (`.\install.ps1`) and remote one-liner (`irm ... | iex`)
@@ -36,8 +70,6 @@ try {
 
     $skillSrc = Join-Path $kitRoot 'skills\hc-multi-model-dev'
     $tplSrc   = Join-Path $kitRoot 'herdr-templates'
-    $skillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
-    $tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
 
     Write-Host "==========================================================" -ForegroundColor Cyan
     Write-Host "  Herdr Multi-Model Dev Kit - Guided Installer (Windows)" -ForegroundColor Cyan
@@ -142,8 +174,21 @@ try {
         'gpt-only'   { @('codex-review-high.md') }
     }
 
+    $selectedTemplates = $baseTemplates + $extraTemplates
+    # Clean up mutually exclusive kit-managed templates from a previous profile switch
+    $cleaned = @()
+    foreach ($file in $managedTemplates) {
+        if ($selectedTemplates -notcontains $file) {
+            $stale = Join-Path $tplDst $file
+            if (Test-Path $stale) {
+                Remove-Item -Force $stale
+                $cleaned += $file
+            }
+        }
+    }
+
     $installedTpls = @()
-    foreach ($file in ($baseTemplates + $extraTemplates)) {
+    foreach ($file in $selectedTemplates) {
         $srcPath = Join-Path $tplSrc $file
         $dstPath = Join-Path $tplDst $file
         $content = Get-Content -Path $srcPath -Raw -Encoding UTF8
@@ -159,6 +204,9 @@ try {
 
     Write-Host "  [OK] Skill     -> $skillDst" -ForegroundColor Green
     Write-Host ("  [OK] Templates -> {0} ({1})" -f $tplDst, ($installedTpls -join ', ')) -ForegroundColor Green
+    if ($cleaned.Count -gt 0) {
+        Write-Host ("  [CLEAN] Removed stale profile template(s): {0}" -f ($cleaned -join ', ')) -ForegroundColor DarkYellow
+    }
 
     # 4. Windows sh.exe PATH check + Codex Fast hint + Verify
     Write-Host "`n[Step 4/4] Environment Checks & Verification" -ForegroundColor Yellow

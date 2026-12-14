@@ -12,3 +12,4 @@ else
 fi
 
 "$PY" scripts/check_sanitize.py --staged --check-git-author
+"$PY" scripts/check_kit_integrity.py

@@ -7,6 +7,7 @@ PROFILE="${HERDR_KIT_PROFILE:-auto}"
 CODEX_MAIN_MODEL="${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}"
 CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.2-sol}"
 NON_INTERACTIVE=0
+UNINSTALL=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -26,12 +27,16 @@ while [[ $# -gt 0 ]]; do
       REF="${2:?missing value}"
       shift 2
       ;;
+    --uninstall)
+      UNINSTALL=1
+      shift
+      ;;
     --yes|--non-interactive)
       NON_INTERACTIVE=1
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--ref BRANCH] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--ref BRANCH] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -40,6 +45,38 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
+TPL_DST="$HOME/.config/herdr-core/templates"
+MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md)
+
+if [[ "$UNINSTALL" -eq 1 ]]; then
+  echo "=========================================================="
+  echo "  Herdr Multi-Model Dev Kit - Uninstall (Unix)"
+  echo "=========================================================="
+  echo ""
+  if [[ -d "$SKILL_DST" ]]; then
+    rm -rf "$SKILL_DST"
+    echo "  [REMOVED] Skill -> $SKILL_DST"
+  else
+    echo "  [SKIP]    Skill not installed ($SKILL_DST)"
+  fi
+  REMOVED=()
+  for f in "${MANAGED_TEMPLATES[@]}"; do
+    if [[ -f "$TPL_DST/$f" ]]; then
+      rm -f "$TPL_DST/$f"
+      REMOVED+=("$f")
+    fi
+  done
+  if [[ "${#REMOVED[@]}" -gt 0 ]]; then
+    echo "  [REMOVED] Templates -> ${REMOVED[*]}"
+  else
+    echo "  [SKIP]    No kit-managed templates found in $TPL_DST"
+  fi
+  echo ""
+  echo "Uninstall complete (your personal config.toml and custom templates were untouched)."
+  exit 0
+fi
 
 TEMP_DIR=""
 cleanup() {
@@ -73,8 +110,6 @@ fi
 
 SKILL_SRC="$KIT_ROOT/skills/hc-multi-model-dev"
 TPL_SRC="$KIT_ROOT/herdr-templates"
-SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
-TPL_DST="$HOME/.config/herdr-core/templates"
 
 echo "=========================================================="
 echo "  Herdr Multi-Model Dev Kit - Guided Installer (Unix)"
@@ -187,6 +222,18 @@ esac
 } > "$SKILL_DST/SKILL.md"
 
 TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "$EXTRA_TPL")
+CLEANED=()
+for m in "${MANAGED_TEMPLATES[@]}"; do
+  keep=0
+  for t in "${TEMPLATES[@]}"; do
+    [[ "$m" == "$t" ]] && keep=1 && break
+  done
+  if [[ "$keep" -eq 0 && -f "$TPL_DST/$m" ]]; then
+    rm -f "$TPL_DST/$m"
+    CLEANED+=("$m")
+  fi
+done
+
 for f in "${TEMPLATES[@]}"; do
   sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
     "$TPL_SRC/$f" > "$TPL_DST/$f"
@@ -194,6 +241,9 @@ done
 
 echo "  [OK] Skill     -> $SKILL_DST"
 echo "  [OK] Templates -> $TPL_DST (${TEMPLATES[*]})"
+if [[ "${#CLEANED[@]}" -gt 0 ]]; then
+  echo "  [CLEAN] Removed stale profile template(s): ${CLEANED[*]}"
+fi
 
 echo ""
 echo "[Step 4/4] Environment Checks & Verification"
