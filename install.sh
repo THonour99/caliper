@@ -1,6 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+PROFILE="auto"
+CODEX_MAIN_MODEL="gpt-6.3-astra"
+CODEX_SEARCH_MODEL="gpt-6.2-sol"
+NON_INTERACTIVE=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --profile)
+      PROFILE="${2:?missing value for --profile}"
+      shift 2
+      ;;
+    --codex-main-model)
+      CODEX_MAIN_MODEL="${2:?missing value}"
+      shift 2
+      ;;
+    --codex-search-model)
+      CODEX_SEARCH_MODEL="${2:?missing value}"
+      shift 2
+      ;;
+    --yes|--non-interactive)
+      NON_INTERACTIVE=1
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--yes]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
 KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_SRC="$KIT_ROOT/skills/hc-multi-model-dev"
 TPL_SRC="$KIT_ROOT/herdr-templates"
@@ -8,28 +42,144 @@ TPL_SRC="$KIT_ROOT/herdr-templates"
 SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
 
-mkdir -p "$SKILL_DST/references" "$TPL_DST"
+echo "=========================================================="
+echo "  Herdr Multi-Model Dev Kit - Guided Installer (Unix)"
+echo "=========================================================="
+echo ""
 
-cp -f "$SKILL_SRC/SKILL.md" "$SKILL_DST/SKILL.md"
-cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
-cp -f "$TPL_SRC/"*.md "$TPL_DST/"
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
 
-echo "[OK] Installed global skill    -> $SKILL_DST"
-echo "[OK] Installed Herdr templates -> $TPL_DST"
+HAS_HC=0;     has_cmd hc && HAS_HC=1
+HAS_CODEX=0;  has_cmd codex && HAS_CODEX=1
+HAS_GROK=0;   has_cmd grok && HAS_GROK=1
+HAS_CLAUDE=0; has_cmd claude && HAS_CLAUDE=1
+HAS_AGY=0;    (has_cmd agy || has_cmd antigravity || [[ -d "$HOME/.gemini/antigravity-cli" ]]) && HAS_AGY=1
 
-for cli in hc codex grok; do
-  if command -v "$cli" >/dev/null 2>&1; then
-    echo "[OK] CLI $cli -> $(command -v "$cli")"
+echo "[Step 1/4] Local CLI Environment Check"
+print_status() {
+  if [[ "$2" -eq 1 ]]; then
+    printf "  [FOUND]   %-18s (%s)\n" "$1" "$3"
   else
-    echo "[INFO] CLI $cli not found in PATH (optional for grok if using another reviewer)."
+    printf "  [MISSING] %-18s (%s)\n" "$1" "$3"
   fi
-done
+}
+print_status "Herdr (hc)"      "$HAS_HC"     "Required for multi-pane orchestration"
+print_status "Codex CLI (GPT)" "$HAS_CODEX"  "Required for codex-* panes"
+print_status "Antigravity"     "$HAS_AGY"    "Recommended coordinator (Gemini)"
+print_status "Grok CLI"        "$HAS_GROK"   "Optional high-risk reviewer"
+print_status "Claude Code CLI" "$HAS_CLAUDE" "Optional high-risk reviewer"
 
-if command -v hc >/dev/null 2>&1; then
-  echo ""
-  echo "Verifying 'hc templates'..."
-  hc templates || echo "[WARN] Herdr Core not running yet; open Herdr APP and run 'hc templates' to verify."
+if [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 && "$HAS_GROK" -eq 1 ]]; then
+  RECOMMENDED="grok"
+elif [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 && "$HAS_CLAUDE" -eq 1 ]]; then
+  RECOMMENDED="claude"
+elif [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 ]]; then
+  RECOMMENDED="gemini-gpt"
+elif [[ "$HAS_CODEX" -eq 1 ]]; then
+  RECOMMENDED="gpt-only"
+else
+  RECOMMENDED="gemini-gpt"
+fi
+
+SELECTED="$PROFILE"
+if [[ "$SELECTED" == "auto" ]]; then
+  if [[ "$NON_INTERACTIVE" -eq 1 || ! -t 0 ]]; then
+    SELECTED="$RECOMMENDED"
+  else
+    echo ""
+    echo "[Step 2/4] Select Collaboration Profile (press Enter for recommended)"
+    case "$RECOMMENDED" in
+      grok)       DEFAULT_KEY=1 ;;
+      claude)     DEFAULT_KEY=2 ;;
+      gemini-gpt) DEFAULT_KEY=3 ;;
+      gpt-only)   DEFAULT_KEY=4 ;;
+    esac
+    echo "  [1] Antigravity (Gemini) + Codex (GPT) + Grok       $( [[ "$RECOMMENDED" == "grok" ]] && echo "(Recommended)" )"
+    echo "  [2] Antigravity (Gemini) + Codex (GPT) + Claude     $( [[ "$RECOMMENDED" == "claude" ]] && echo "(Recommended)" )"
+    echo "  [3] Antigravity (Gemini) + Codex (GPT) only         $( [[ "$RECOMMENDED" == "gemini-gpt" ]] && echo "(Recommended)" )"
+    echo "  [4] Codex (GPT) only                                $( [[ "$RECOMMENDED" == "gpt-only" ]] && echo "(Recommended)" )"
+    read -r -p "Choose [1-4] (default $DEFAULT_KEY): " CHOICE
+    CHOICE="${CHOICE:-$DEFAULT_KEY}"
+    case "$CHOICE" in
+      1) SELECTED="grok" ;;
+      2) SELECTED="claude" ;;
+      3) SELECTED="gemini-gpt" ;;
+      4) SELECTED="gpt-only" ;;
+      *) echo "  Invalid choice '$CHOICE', using recommended: $RECOMMENDED"; SELECTED="$RECOMMENDED" ;;
+    esac
+
+    read -r -p "Codex main model (default: $CODEX_MAIN_MODEL): " CUSTOM_MAIN
+    [[ -n "$CUSTOM_MAIN" ]] && CODEX_MAIN_MODEL="$CUSTOM_MAIN"
+    read -r -p "Codex fast-search model (default: $CODEX_SEARCH_MODEL): " CUSTOM_SEARCH
+    [[ -n "$CUSTOM_SEARCH" ]] && CODEX_SEARCH_MODEL="$CUSTOM_SEARCH"
+  fi
 fi
 
 echo ""
-echo "Done! Open any project in Herdr and ask Antigravity to generate AGENTS.md from hc-multi-model-dev."
+echo "  -> Selected profile : $SELECTED"
+echo "  -> Codex models     : main=$CODEX_MAIN_MODEL, search=$CODEX_SEARCH_MODEL"
+
+echo ""
+echo "[Step 3/4] Installing Global Skill & Herdr Templates..."
+mkdir -p "$SKILL_DST/references" "$TPL_DST"
+cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
+
+case "$SELECTED" in
+  grok)
+    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `grok-review`，挑刺 `codex-arch`，调研 `codex-search`。'
+    EXTRA_TPL="grok-review.md"
+    ;;
+  claude)
+    PROFILE_NOTE='- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `claude-review`，挑刺 `codex-arch`，调研 `codex-search`。'
+    EXTRA_TPL="claude-review.md"
+    ;;
+  gemini-gpt)
+    PROFILE_NOTE='- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危异构审由 Antigravity 新开只读子代理（Gemini 视角）+ `codex-review-high` 完成（无须 Grok）**，挑刺 `codex-arch`，调研 `codex-search`。'
+    EXTRA_TPL="codex-review-high.md"
+    ;;
+  gpt-only)
+    PROFILE_NOTE='- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。'
+    EXTRA_TPL="codex-review-high.md"
+    ;;
+  *)
+    echo "Unsupported profile: $SELECTED" >&2
+    exit 1
+    ;;
+esac
+
+{
+  cat "$SKILL_SRC/SKILL.md"
+  printf "\n## 5. 本机设备绑定（由安装向导自动生成）\n\n%s\n" "$PROFILE_NOTE"
+} > "$SKILL_DST/SKILL.md"
+
+TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "$EXTRA_TPL")
+for f in "${TEMPLATES[@]}"; do
+  sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
+    "$TPL_SRC/$f" > "$TPL_DST/$f"
+done
+
+echo "  [OK] Skill     -> $SKILL_DST"
+echo "  [OK] Templates -> $TPL_DST (${TEMPLATES[*]})"
+
+echo ""
+echo "[Step 4/4] Environment Checks & Verification"
+if [[ -f "$HOME/.codex/config.toml" ]]; then
+  if grep -Eq 'service_tier[[:space:]]*=[[:space:]]*"priority"' "$HOME/.codex/config.toml"; then
+    echo '  [OK] Codex Fast mode (service_tier = "priority") is enabled.'
+  else
+    echo '  [TIP] Optional: add `service_tier = "priority"` to ~/.codex/config.toml to enable Codex Fast mode.'
+  fi
+fi
+
+if [[ "$HAS_HC" -eq 1 ]]; then
+  echo ""
+  echo "  Verifying 'hc templates'..."
+  hc templates || echo "  [WARN] Herdr Core not running yet; open Herdr APP and run 'hc templates' to verify."
+fi
+
+echo ""
+echo "=========================================================="
+echo "  Installation Complete! Next Step:"
+echo "  Open any project in Herdr and tell your coordinator:"
+echo '  "Generate AGENTS.md for this repo using hc-multi-model-dev"'
+echo "=========================================================="

@@ -32,16 +32,22 @@
 
 ---
 
-## 二、环境前提
+## 二、支持 4 种设备组合（安装向导自动检测推荐）
 
-1. **必备**：[Herdr APP / `hc`](https://herdr.dev) + **Antigravity CLI** + **Codex CLI**（可用 `gpt-6.3-astra` / `gpt-6.2-sol`）。
-2. **推荐（高危异构审查）**：**Grok CLI**（`grok-4.7`）。
-   - 如果没有 Grok 账号，直接编辑 `herdr-templates/grok-review.md` 里的 `command:` 换成其他异构模型 CLI（如 Claude Code）后再安装即可。
-3. **Codex Fast 模式（推荐）**：在个人 `~/.codex/config.toml` 中设置 `service_tier = "priority"` 即可启用 Fast；所有模板均已显式传 `-c model_reasoning_effort=...`，不会误继承本机默认 `xhigh`。
+无论你只有 GPT，还是 Gemini + GPT，或是三家全齐，安装脚本都会自动检测本机已装 CLI 并引导选择对应档位（不会安装本机没有的无效模板）：
+
+| 档位 ID | 设备已有工具 | 自动安装的审查组合 |
+|---|---|---|
+| **`grok`** | Antigravity + Codex + Grok | 常规 `codex-review` + 高危跨厂商 `grok-review` |
+| **`claude`** | Antigravity + Codex + Claude Code | 常规 `codex-review` + 高危跨厂商 `claude-review` |
+| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | 常规 `codex-review` + 高危用 Antigravity 新开只读子代理（Gemini 异构）+ `codex-review-high` |
+| **`gpt-only`** | 仅 Codex (GPT) | 常规 `codex-review` + 高危用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
+
+> **Codex Fast 模式（可选）**：在个人 `~/.codex/config.toml` 中加入 `service_tier = "priority"` 即可启用 Fast；所有模板均已显式传入 `-c model_reasoning_effort=...`，不会误继承本机默认 `xhigh`；安装向导也支持交互自定义模型名。
 
 ---
 
-## 三、一键安装
+## 三、引导式一键安装
 
 ### Windows（PowerShell）
 
@@ -50,24 +56,28 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\install.ps1
 ```
 
-- 将 Skill 复制到 `%USERPROFILE%\.agents\skills\hc-multi-model-dev\`；
-- 将 6 个 Herdr 模板复制到 `%APPDATA%\herdr-core\templates\`；
-- 自动检测 `sh.exe`（默认查找 `C:\Program Files\Git\usr\bin`）是否在用户 `PATH` 中，若缺失可加 `-FixPath` 自动追加（解决 Windows 下 `hc templates` 报 `sh: not found` 的问题）：
-  ```powershell
-  .\install.ps1 -FixPath
-  ```
+向导会自动完成 4 步：
+1. **自动检测**本机 `hc` / `codex` / `antigravity` / `grok` / `claude` 并高亮推荐档位；
+2. **引导选择组合档位**（直接回车即采用推荐项，也可按需自定义 Codex 模型名）；
+3. **精准写入** `~/.agents/skills/hc-multi-model-dev/`（附带本机档位绑定）与 `%APPDATA%\herdr-core\templates\`；
+4. **自动检查 Windows `sh.exe` PATH**（缺失时交互询问是否一键加入用户 PATH）与 `hc templates` 校验。
+
+也支持老手/脚本一键非交互安装：
+```powershell
+.\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath
+```
 
 ### macOS / Linux
 
 ```bash
 chmod +x ./install.sh
 ./install.sh
+# 或非交互指定档位：
+# ./install.sh --profile gemini-gpt --yes
 ```
 
-- 将 Skill 复制到 `~/.agents/skills/hc-multi-model-dev/`；
-- 将 6 个 Herdr 模板复制到 `~/.config/herdr-core/templates/`。
-
-安装完成后运行 `hc templates` 应能看到 6 个已注册模板。
+- 将 Skill 安装到 `~/.agents/skills/hc-multi-model-dev/`；
+- 将匹配档位的 Herdr 模板安装到 `~/.config/herdr-core/templates/`。
 
 ---
 
