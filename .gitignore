@@ -1,0 +1,18 @@
+# Local private sanitization blocklist (NEVER commit!)
+.sanitize-blocklist.local
+
+# Local secrets & private configs
+.env
+.env.*
+*.local.*
+config.toml
+settings.local.json
+
+# OS / IDE / Python caches
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/
+.tmp/

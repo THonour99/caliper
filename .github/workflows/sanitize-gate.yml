@@ -1,0 +1,13 @@
+name: Sanitization Gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  sanitize-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run sanitization gate
+        run: python3 scripts/check_sanitize.py --all
