@@ -212,16 +212,16 @@ fi
 
 case "$SELECTED" in
   grok)
-    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危首选 `codex-review` + `agy-hydrogen-review` 跨厂复核（重度底层异步加 `grok-review`），挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
-    EXTRA_TPLS=(agy-hydrogen-review.md grok-review.md)
+    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `grok-review`（`low` 档无记忆 `plan`），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。'
+    EXTRA_TPLS=(grok-review.md)
     ;;
   claude)
-    PROFILE_NOTE='- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `agy-hydrogen-review` / `claude-review`，挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
-    EXTRA_TPLS=(agy-hydrogen-review.md claude-review.md)
+    PROFILE_NOTE='- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `claude-review`（`plan` 模式），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。'
+    EXTRA_TPLS=(claude-review.md)
     ;;
   gemini-gpt)
-    PROFILE_NOTE='- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危跨厂审用 `agy-hydrogen-review`（Gemini 异构）+ 按需 `codex-review-high`**，挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
-    EXTRA_TPLS=(agy-hydrogen-review.md codex-review-high.md)
+    PROFILE_NOTE='- **本机已安装档位（`gemini-gpt` 双厂协作）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审优先用全新只读 `codex-review-high`（GPT `high` 档，禁 `xhigh`），按需由主控 Gemini 复核**，挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。'
+    EXTRA_TPLS=(codex-review-high.md)
     ;;
   gpt-only)
     PROFILE_NOTE='- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。'

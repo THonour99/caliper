@@ -70,12 +70,12 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 | 档位 ID | 设备已有工具 | 常规审查 | 高危审查（自动适配） |
 |---|---|---|---|
-| **`grok`** | Antigravity + Codex + Grok | `codex-review` | `codex-review` + `agy-hydrogen-review`；重度底层异步加 `grok-review`（`low` 档无记忆 `plan`） |
-| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `agy-hydrogen-review` / `claude-review`（`plan` 模式） |
-| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | 跨厂商 `agy-hydrogen-review`（Gemini 4 Hydrogen）+ 按需 `codex-review-high` |
-| **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新净室只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
+| **`grok`** | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`low` 档无记忆 `plan`） |
+| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（`plan` 模式） |
+| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | 全新只读 `codex-review-high`（GPT `high`，禁 `xhigh`）+ 按需主控 Gemini 复核 |
+| **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
 
-> **关于 Codex Fast 模式**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动你的 `~/.codex/config.toml`；安装向导支持交互选择关闭（或非交互传 `-DisableFast` / `--no-fast` 切回 Standard 档）。所有模板均已显式锁定思考档位与沙箱模式，绝不隐式继承本机默认 `xhigh`。
+> **关于 Codex Fast 模式**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动你的 `~/.codex/config.toml`；安装向导支持交互选择关闭（或非交互传 `-DisableFast` / `--no-fast` 切回 Standard 档）。所有模板均已显式锁定思考档位与沙箱模式，绝不隐式继承本机默认 `xhigh`。仓库另保留可选模板 `herdr-templates/agy-hydrogen-review.md`，有 Gemini 4 Hydrogen 权限的用户可按需手动复制启用。
 
 ---
 
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 | 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
 |---|---|---|---|---|
 | **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 读全库与手册、定契约、拆白名单、跑真实门禁、同轮同步文档、签核提交 |
-| **并行只读调研** | 一次性（用完即关） | 原生 `research flash` / `agy-hydrogen-review`<br>*(纯 GPT 用 `codex-search`)* | `Hydrogen` (`medium`) / `gpt-6.2-sol` (`low`) | 多方向低档并行扫代码/调用/活文档体检，快速回传主控（`Carbon` 仅留作低频深挖，不当日常主控） |
+| **并行只读调研** | 一次性（用完即关） | `codex-search` / 原生 `research flash` | `gpt-6.2-sol` (`low`) / 轻量只读探索 | 多方向低档并行扫代码/调用/活文档体检，快速回传主控（`Carbon` 仅留作低频深挖，不当日常主控） |
 | **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · 只读) | 仅 **0→1 架构/不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
 | **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内改代码 + 补测试；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |
 | **净室只读审查** | 一次性（用完即关） | `codex-review` / 高危模板 | 常规 `medium` · 高危 `medium~high`<br>**审查禁开 `xhigh`** | 干净只读上下文扫 `git diff`，仅报有实证的 `P0/P1`，收完即 `hc kill && hc rm` |

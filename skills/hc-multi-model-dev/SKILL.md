@@ -14,7 +14,7 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 | **主控窗** | 常驻（1 个） | Antigravity (`Gemini 4 Neon`) | 架构/契约 `high`<br>调度/门禁/交付 `low~medium` | 读全库与文档、定契约、派发任务、跑真实门禁、汇总实证交付 |
 | **架构挑刺窗** | 一次性（用完即关） | `gpt-6.3-astra` (Fast · 只读) | `high` | 仅 **0→1 架构或不可逆接口冻结前** 启用；只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死），不重写全文 |
 | **施工窗** | 按任务开，完工可关 | `gpt-6.3-astra` (Fast)<br>*(批量搬砖备选 `gpt-6.2-sol` Fast)* | 80% 日常 `medium`<br>20% 硬坑 `high`（卡死再 `xhigh`） | 白名单内改代码 + 补测试；遇环境/规则冲突立即停下汇报，禁止绕路或改冻结契约 |
-| **净室审查窗** | 一次性（用完即关） | 常规：`codex-review`（`gpt-6.3-astra`）<br>高危：`agy-hydrogen-review` / `claude-review`（重度底层异步加 `grok-review`） | 常规 `medium`<br>高危 `medium~high`<br>**审查禁开 `xhigh`** | 新开干净只读窗扫 `git diff`，只报有实证的 `P0/P1`；汇报后立即关窗 |
+| **净室审查窗** | 一次性（用完即关） | 常规：`codex-review`（`gpt-6.3-astra`）<br>高危：`codex-review-high` / `grok-review` / `claude-review`（可选 `agy-hydrogen-review`） | 常规 `medium`<br>高危 `medium~high`<br>**审查禁开 `xhigh`** | 新开干净只读窗扫 `git diff`，只报有实证的 `P0/P1`；汇报后立即关窗 |
 
 - **显式档位与可用性兜底**：用户或项目 `AGENTS.md` 指定的模型/参数优先；启动外部 CLI 时**必须显式传入思考档位**（Codex 用 `-c model_reasoning_effort="medium|high"` 或 `-p <profile>`；Grok 用 `--reasoning-effort low|medium`），严禁隐式继承本机默认 `xhigh`；高危异构 CLI 不可用时如实报错并按用户确认降级，严禁冒称完成独立复核。
 - **80/20 审查分流**：极小改动免独立审查直通门禁；常规改动单路净室审；改动命中项目 `AGENTS.md` 定义的“高危目录/模块”时，审查切跨厂商异构模型（与写手不同源）。
@@ -22,7 +22,7 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 ## 2. 派工与隔离硬规矩
 
 - **并行施工与单写手原则**：同一文件同一时间仅允许一个写入者；**文件白名单严格不重叠时可并行开 2~3 个施工窗**，但并行窗**禁碰共享工程配置、全局注册表及共用构建目录**，统一等交工后由主控窗收口并串行跑全量构建；受派角色**禁止再派工/起孙代理**。
-- **并行只读调研（提速）**：需多方向摸排代码/引用/文档时，有 `agy` 时**首选原生轻量只读探索**（`Hydrogen` / `research flash`，零开窗延迟）；无 `agy` 或需可视化盯屏时再并行派 Herdr `codex-search`（`gpt-6.2-sol @ low Fast`；单点直跑 `rg`），素材收齐后由主控窗 `high` 统一决策（`Carbon` 仅留作低频深挖，不当日常主控）。
+- **并行只读调研（提速）**：需多方向摸排代码/引用/文档时，优先并行派 Herdr `codex-search`（`gpt-6.2-sol @ low Fast`；单点直跑 `rg`）或主控原生轻量只读探索（`research flash`），素材收齐后由主控窗 `high` 统一决策（`Carbon` 仅留作低频深挖，不当日常主控）。
 - **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`，`agy-hydrogen-review` 由主控窗直接内联 diff 或传入 `.diff` 文件路径、全程零 shell 命令免弹窗；优先用 [scripts/hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh` 拉起 `hc templates` 自动补发 Enter 并在 `sent == false` 时显式报阻塞，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启；清理前先确认 `status == done` 再 `hc kill && hc rm`），禁止直接给施工窗下指令。
 - **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)）。
 - **反膨胀与风格对齐**：施工窗动笔前须先读 1~2 个相邻/样板文件对齐命名、缩进与注释风格；坚持最小 Diff（禁顺手造抽象/兼容壳或格式化无关行）与克制测试（只测核心路径与真实边界，禁堆凑数单测）；明显过度实现、冗余测试或大面积偏离项目风格按 `P1` 拦截，主控窗审 `git diff --stat` 体积兜底。

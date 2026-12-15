@@ -123,7 +123,7 @@ try {
             $options = @(
                 @{ Key = '1'; Id = 'grok';       Label = 'Antigravity (Gemini) + Codex (GPT) + Grok       [Full 3-vendor setup]' },
                 @{ Key = '2'; Id = 'claude';     Label = 'Antigravity (Gemini) + Codex (GPT) + Claude     [3-vendor alt]' },
-                @{ Key = '3'; Id = 'gemini-gpt'; Label = 'Antigravity (Gemini) + Codex (GPT) only         [2-vendor cross-review]' },
+                @{ Key = '3'; Id = 'gemini-gpt'; Label = 'Antigravity (Gemini) + Codex (GPT) only         [Gemini lead + GPT workers/review]' },
                 @{ Key = '4'; Id = 'gpt-only';   Label = 'Codex (GPT) only                                [Clean-room single-vendor]' }
             )
             $defaultKey = ($options | Where-Object { $_.Id -eq $recommended }).Key
@@ -170,9 +170,9 @@ try {
 
     $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
     $profileBinding = switch ($selectedProfile) {
-        'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危首选 `codex-review` + `agy-hydrogen-review` 跨厂复核（重度底层异步加 `grok-review`），挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。' }
-        'claude'     { '- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `agy-hydrogen-review` / `claude-review`，挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。' }
-        'gemini-gpt' { '- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危跨厂审用 `agy-hydrogen-review`（Gemini 异构）+ 按需 `codex-review-high`**，挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。' }
+        'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `grok-review`（`low` 档无记忆 `plan`），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。' }
+        'claude'     { '- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `claude-review`（`plan` 模式），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。' }
+        'gemini-gpt' { '- **本机已安装档位（`gemini-gpt` 双厂协作）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审优先用全新只读 `codex-review-high`（GPT `high` 档，禁 `xhigh`），按需由主控 Gemini 复核**，挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。' }
         'gpt-only'   { '- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。' }
     }
     $skillText = $skillText.TrimEnd() + "`n`n## 5. 本机设备绑定（由安装向导自动生成）`n`n$profileBinding`n"
@@ -180,9 +180,9 @@ try {
 
     $baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md')
     $extraTemplates = switch ($selectedProfile) {
-        'grok'       { @('agy-hydrogen-review.md', 'grok-review.md') }
-        'claude'     { @('agy-hydrogen-review.md', 'claude-review.md') }
-        'gemini-gpt' { @('agy-hydrogen-review.md', 'codex-review-high.md') }
+        'grok'       { @('grok-review.md') }
+        'claude'     { @('claude-review.md') }
+        'gemini-gpt' { @('codex-review-high.md') }
         'gpt-only'   { @('codex-review-high.md') }
     }
 
