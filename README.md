@@ -75,7 +75,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 | **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | 全新只读 `codex-review-high`（GPT `high`，禁 `xhigh`）+ 按需主控 Gemini 复核 |
 | **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
 
-> **关于 Codex Fast 模式**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动你的 `~/.codex/config.toml`；安装向导支持交互选择关闭（或非交互传 `-DisableFast` / `--no-fast` 切回 Standard 档）。所有模板均已显式锁定思考档位与沙箱模式，绝不隐式继承本机默认 `xhigh`。仓库另保留可选模板 `herdr-templates/agy-hydrogen-review.md`，有 Gemini 4 Hydrogen 权限的用户可按需手动复制启用。
+> **关于 Codex Fast 模式**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动你的 `~/.codex/config.toml`；安装向导支持交互选择关闭（或非交互传 `-DisableFast` / `--no-fast` 切回 Standard 档）。所有模板均已显式锁定思考档位与沙箱模式，绝不隐式继承本机默认 `xhigh`。仓库另保留可选模板 `herdr-templates/agy-hydrogen-review.md`，有 Gemini 4 Hydrogen 权限的用户可按需手动复制启用（已调优至 `gemini-4-hydrogen-high` 甜点档）。
 
 ---
 
@@ -101,7 +101,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 | 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
 |---|---|---|---|---|
-| **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 亲读核心契约/规范，聚焦架构讨论、定契约、拆白名单派单、高危终审、终验门禁与签核提交（重读库/试错/大文档改写外包 GPT 省额） |
+| **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 调度/门禁优先 `low`<br>常规 `medium` · 架构/契约 `high`（禁 `xhigh`） | 亲读核心契约/规范，聚焦架构讨论、定契约、拆白名单派单、高危终审、终验门禁与签核提交（重读库/试错/大文档改写外包 GPT 省额） |
 | **并行只读调研** | 一次性（用完即关） | `codex-search` / 原生 `research flash` | `gpt-6.3-astra` (`low`) / 轻量只读探索 | 多方向低档并行扫代码/调用/新库体检，仅回传精炼摘要，避免撑爆主控上下文（`Carbon` 仅留作低频深挖） |
 | **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · 只读) | 仅 **0→1 架构/不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
 | **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内写代码、补测试、改活文档并自闭环编译/单测试错；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |

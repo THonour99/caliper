@@ -11,12 +11,12 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 
 | Herdr 窗口 | 生命周期 | 默认模型与模式 | 思考档位 | 职责与边界 |
 |---|---|---|---|---|
-| **主控窗** | 常驻（1 个） | Antigravity (`Gemini 4 Neon`) | 架构/契约 `high`<br>调度/门禁/交付 `low~medium` | 仅亲读核心契约/规范/`AGENTS.md`，聚焦架构讨论、方案与契约定稿、派单裁决、高危终审及终验签核 |
+| **主控窗** | 常驻（1 个） | Antigravity (`Gemini 4 Neon`) | 调度/门禁/交付优先 `low`<br>常规讨论 `medium` · 架构/契约 `high`（禁 `xhigh`） | 仅亲读核心契约/规范/`AGENTS.md`，聚焦架构讨论、方案与契约定稿、派单裁决、高危终审及终验签核 |
 | **架构挑刺窗** | 一次性（用完即关） | `gpt-6.3-astra` (Fast · 只读) | `high` | 仅 **0→1 架构或不可逆接口冻结前** 启用；只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死），不重写全文 |
-| **施工窗** | 按任务开，完工可关 | `gpt-6.3-astra` (Fast)<br>*(批量搬砖备选 `gpt-6.2-sol` Fast)* | 80% 日常 `medium`<br>20% 硬坑 `high`（卡死再 `xhigh`） | 白名单内改代码/补测试/写活文档并闭环编译单测试错；遇环境/规则冲突立即停下汇报，禁止绕路或改冻结契约 |
+| **施工窗** | 按任务开，完工可关 | `gpt-6.3-astra` (Fast)<br>*(机械搬砖备选 `gpt-6.2-sol @ low` Fast，禁升档)* | 80% 日常 `medium`<br>20% 硬坑 `high`（禁 `xhigh`） | 白名单内改代码/补测试/写活文档并闭环编译单测试错；遇环境/规则冲突立即停下汇报，禁止绕路或改冻结契约 |
 | **净室审查窗** | 一次性（用完即关） | 常规：`codex-review`（`gpt-6.3-astra`）<br>高危：`codex-review-high` / `grok-review` / `claude-review`（可选 `agy-hydrogen-review`） | 常规 `medium`<br>高危 `medium~high`<br>**审查禁开 `xhigh`** | 新开干净只读窗扫 `git diff`，只报有实证的 `P0/P1`；汇报后立即关窗 |
 
-- **显式档位与可用性兜底**：用户或项目 `AGENTS.md` 指定的模型/参数优先；启动外部 CLI 时**必须显式传入思考档位**（Codex 用 `-c model_reasoning_effort="medium|high"` 或 `-p <profile>`；Grok 用 `--reasoning-effort low|medium`），严禁隐式继承本机默认 `xhigh`；高危异构 CLI 不可用时如实报错并按用户确认降级，严禁冒称完成独立复核。
+- **显式档位与可用性兜底**：用户或项目 `AGENTS.md` 指定的模型/参数优先；启动外部 CLI 时**必须显式传入思考档位**（Codex 用 `-c model_reasoning_effort="low|medium|high"`；`gpt-6.2-sol` 仅限 `low`；Grok 仅限 `--reasoning-effort low`，禁开 `medium/high`），**全线角色严禁开 `xhigh`**；高危异构 CLI 不可用时如实报错并按用户确认降级，严禁冒称完成独立复核。
 - **80/20 审查分流**：极小改动免独立审查直通门禁；常规改动单路净室审；改动命中项目 `AGENTS.md` 定义的“高危目录/模块”时，审查切跨厂商异构模型（与写手不同源）。
 
 ## 2. 派工与隔离硬规矩
