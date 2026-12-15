@@ -48,7 +48,7 @@ done
 
 SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
-MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md)
+MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md agy-hydrogen-review.md)
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
   echo "=========================================================="
@@ -200,20 +200,20 @@ fi
 
 case "$SELECTED" in
   grok)
-    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危首选 `codex-review` + `agy Hydrogen/Neon` 只读复核（重度底层异步加 `grok-review`），挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
-    EXTRA_TPL="grok-review.md"
+    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危首选 `codex-review` + `agy-hydrogen-review` 跨厂复核（重度底层异步加 `grok-review`），挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
+    EXTRA_TPLS=(agy-hydrogen-review.md grok-review.md)
     ;;
   claude)
-    PROFILE_NOTE='- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `claude-review`，挑刺 `codex-arch`，调研 `codex-search`。'
-    EXTRA_TPL="claude-review.md"
+    PROFILE_NOTE='- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `agy-hydrogen-review` / `claude-review`，挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
+    EXTRA_TPLS=(agy-hydrogen-review.md claude-review.md)
     ;;
   gemini-gpt)
-    PROFILE_NOTE='- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危异构审由 Antigravity 新开只读子代理（Gemini 视角）+ `codex-review-high` 完成（无须 Grok）**，挑刺 `codex-arch`，调研 `codex-search`。'
-    EXTRA_TPL="codex-review-high.md"
+    PROFILE_NOTE='- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危跨厂审用 `agy-hydrogen-review`（Gemini 异构）+ 按需 `codex-review-high`**，挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
+    EXTRA_TPLS=(agy-hydrogen-review.md codex-review-high.md)
     ;;
   gpt-only)
     PROFILE_NOTE='- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。'
-    EXTRA_TPL="codex-review-high.md"
+    EXTRA_TPLS=(codex-review-high.md)
     ;;
   *)
     echo "Unsupported profile: $SELECTED" >&2
@@ -226,7 +226,7 @@ esac
   printf "\n## 5. 本机设备绑定（由安装向导自动生成）\n\n%s\n" "$PROFILE_NOTE"
 } > "$SKILL_DST/SKILL.md"
 
-TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "$EXTRA_TPL")
+TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "${EXTRA_TPLS[@]}")
 CLEANED=()
 for m in "${MANAGED_TEMPLATES[@]}"; do
   keep=0

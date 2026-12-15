@@ -70,9 +70,9 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 | 档位 ID | 设备已有工具 | 常规审查 | 高危审查（自动适配） |
 |---|---|---|---|
-| **`grok`** | Antigravity + Codex + Grok | `codex-review` | `codex-review` + `agy` 只读复核；重度底层异步加 `grok-review`（`low` 档无记忆 `plan`） |
-| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（Claude Code `plan` 模式） |
-| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | Antigravity 新开只读子代理（Gemini 异构）+ `codex-review-high` |
+| **`grok`** | Antigravity + Codex + Grok | `codex-review` | `codex-review` + `agy-hydrogen-review`；重度底层异步加 `grok-review`（`low` 档无记忆 `plan`） |
+| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `agy-hydrogen-review` / `claude-review`（`plan` 模式） |
+| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | 跨厂商 `agy-hydrogen-review`（Gemini 4 Hydrogen）+ 按需 `codex-review-high` |
 | **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新净室只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
 
 > **关于 Codex Fast 模式**：安装向导不会改动你的私人 `~/.codex/config.toml`。如需极速体验，可自行在 `~/.codex/config.toml` 中加入 `service_tier = "priority"`；所有模板均已显式传入 `-c model_reasoning_effort=...`，绝不隐式继承本机默认 `xhigh`。
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 | 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
 |---|---|---|---|---|
 | **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 读全库与手册、定契约、拆白名单、跑真实门禁、同轮同步文档、签核提交 |
-| **并行只读调研** | 一次性（用完即关） | 原生 `Hydrogen` / `research flash`<br>*(纯 GPT 用 `codex-search`)* | `Hydrogen` (`medium`) / `gpt-6.2-sol` (`low`) | 多方向低档并行扫代码/调用/活文档体检，零开窗延迟快速回传主控（`Carbon` 仅留作低频深挖，不当日常主控） |
+| **并行只读调研** | 一次性（用完即关） | 原生 `research flash` / `agy-hydrogen-review`<br>*(纯 GPT 用 `codex-search`)* | `Hydrogen` (`medium`) / `gpt-6.2-sol` (`low`) | 多方向低档并行扫代码/调用/活文档体检，快速回传主控（`Carbon` 仅留作低频深挖，不当日常主控） |
 | **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · 只读) | 仅 **0→1 架构/不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
 | **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内改代码 + 补测试；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |
 | **净室只读审查** | 一次性（用完即关） | `codex-review` / 高危模板 | 常规 `medium` · 高危 `medium~high`<br>**审查禁开 `xhigh`** | 干净只读上下文扫 `git diff`，仅报有实证的 `P0/P1`，收完即 `hc kill && hc rm` |
@@ -137,7 +137,7 @@ herdr-multi-model-kit/
 │       ├── brief-reviewer.md          # 净室 P0/P1 审查 + 0→1 架构 3 问挑刺简报
 │       ├── embedded-agents-template.md# 嵌入式项目 AGENTS.md 起步模板
 │       └── ledger-and-agents-template.md # 通用项目 AGENTS.md 与台账模板
-├── herdr-templates/                   # 7 个标准 Herdr 模板（向导按设备自动选装）
+├── herdr-templates/                   # 9 个标准 Herdr 模板（向导按设备自动选装）
 ├── examples/                          # 填好的脱敏 AGENTS.md 示例（嵌入式 / Web 后端）
 ├── scripts/
 │   ├── hc-spawn.ps1 / hc-spawn.sh     # 自动拉起 Herdr 模板并在吞回车时补发 Enter 的封装脚本

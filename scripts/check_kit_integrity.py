@@ -90,6 +90,11 @@ def check_templates(errors):
         elif cmd.startswith("claude "):
             if "--permission-mode plan" not in cmd:
                 errors.append(f"[TEMPLATE] {rel}: claude review template missing '--permission-mode plan'.")
+        elif cmd.startswith("agy "):
+            if "--model " not in cmd:
+                errors.append(f"[TEMPLATE] {rel}: agy template missing '--model '.")
+            if any(tag in path.stem for tag in ("review", "arch", "search")) and "--mode plan" not in cmd:
+                errors.append(f"[TEMPLATE] {rel}: read-only agy template missing '--mode plan'.")
 
 
 def check_skill_cap(errors):
