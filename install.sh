@@ -143,9 +143,7 @@ print_status "Antigravity"     "$HAS_AGY"    "Recommended coordinator (Gemini)"
 print_status "Grok CLI"        "$HAS_GROK"   "Optional high-risk reviewer"
 print_status "Claude Code CLI" "$HAS_CLAUDE" "Optional high-risk reviewer"
 
-if [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 && "$HAS_GROK" -eq 1 ]]; then
-  RECOMMENDED="grok"
-elif [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 && "$HAS_CLAUDE" -eq 1 ]]; then
+if [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 && "$HAS_CLAUDE" -eq 1 ]]; then
   RECOMMENDED="claude"
 elif [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 ]]; then
   RECOMMENDED="gemini-gpt"
@@ -163,22 +161,22 @@ if [[ "$SELECTED" == "auto" ]]; then
     echo ""
     echo "[Step 2/4] Select Collaboration Profile (press Enter for recommended)"
     case "$RECOMMENDED" in
-      grok)       DEFAULT_KEY=1 ;;
+      gemini-gpt) DEFAULT_KEY=1 ;;
       claude)     DEFAULT_KEY=2 ;;
-      gemini-gpt) DEFAULT_KEY=3 ;;
-      gpt-only)   DEFAULT_KEY=4 ;;
+      gpt-only)   DEFAULT_KEY=3 ;;
+      grok)       DEFAULT_KEY=4 ;;
     esac
-    echo "  [1] Antigravity (Gemini) + Codex (GPT) + Grok       $( [[ "$RECOMMENDED" == "grok" ]] && echo "(Recommended)" )"
+    echo "  [1] Antigravity (Gemini) + Codex (GPT)              $( [[ "$RECOMMENDED" == "gemini-gpt" ]] && echo "(Recommended)" )"
     echo "  [2] Antigravity (Gemini) + Codex (GPT) + Claude     $( [[ "$RECOMMENDED" == "claude" ]] && echo "(Recommended)" )"
-    echo "  [3] Antigravity (Gemini) + Codex (GPT) only         $( [[ "$RECOMMENDED" == "gemini-gpt" ]] && echo "(Recommended)" )"
-    echo "  [4] Codex (GPT) only                                $( [[ "$RECOMMENDED" == "gpt-only" ]] && echo "(Recommended)" )"
+    echo "  [3] Codex (GPT) only                                $( [[ "$RECOMMENDED" == "gpt-only" ]] && echo "(Recommended)" )"
+    echo "  [4] Antigravity (Gemini) + Codex (GPT) + Grok       [Optional compat; grok low ~2-3m]"
     read -r -p "Choose [1-4] (default $DEFAULT_KEY): " CHOICE </dev/tty
     CHOICE="${CHOICE:-$DEFAULT_KEY}"
     case "$CHOICE" in
-      1) SELECTED="grok" ;;
+      1) SELECTED="gemini-gpt" ;;
       2) SELECTED="claude" ;;
-      3) SELECTED="gemini-gpt" ;;
-      4) SELECTED="gpt-only" ;;
+      3) SELECTED="gpt-only" ;;
+      4) SELECTED="grok" ;;
       *) echo "  Invalid choice '$CHOICE', using recommended: $RECOMMENDED"; SELECTED="$RECOMMENDED" ;;
     esac
 

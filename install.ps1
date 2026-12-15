@@ -99,10 +99,8 @@ try {
         }
     }
 
-    # Recommend best profile for this machine
-    if ($hasAgy -and $hasCodex -and $hasGrok) {
-        $recommended = 'grok'
-    } elseif ($hasAgy -and $hasCodex -and $hasClaude) {
+    # Recommend best profile for this machine (prefer fast Gemini+GPT / Claude; Grok kept as explicit opt-in)
+    if ($hasAgy -and $hasCodex -and $hasClaude) {
         $recommended = 'claude'
     } elseif ($hasAgy -and $hasCodex) {
         $recommended = 'gemini-gpt'
@@ -121,10 +119,10 @@ try {
         } else {
             Write-Host "`n[Step 2/4] Select Collaboration Profile (press Enter for recommended)" -ForegroundColor Yellow
             $options = @(
-                @{ Key = '1'; Id = 'grok';       Label = 'Antigravity (Gemini) + Codex (GPT) + Grok       [Full 3-vendor setup]' },
-                @{ Key = '2'; Id = 'claude';     Label = 'Antigravity (Gemini) + Codex (GPT) + Claude     [3-vendor alt]' },
-                @{ Key = '3'; Id = 'gemini-gpt'; Label = 'Antigravity (Gemini) + Codex (GPT) only         [Gemini lead + GPT workers/review]' },
-                @{ Key = '4'; Id = 'gpt-only';   Label = 'Codex (GPT) only                                [Clean-room single-vendor]' }
+                @{ Key = '1'; Id = 'gemini-gpt'; Label = 'Antigravity (Gemini) + Codex (GPT)              [Gemini lead + GPT workers/review]' },
+                @{ Key = '2'; Id = 'claude';     Label = 'Antigravity (Gemini) + Codex (GPT) + Claude     [3-vendor fast cross-review]' },
+                @{ Key = '3'; Id = 'gpt-only';   Label = 'Codex (GPT) only                                [Clean-room single-vendor]' },
+                @{ Key = '4'; Id = 'grok';       Label = 'Antigravity (Gemini) + Codex (GPT) + Grok       [Optional compat; grok low ~2-3m]' }
             )
             $defaultKey = ($options | Where-Object { $_.Id -eq $recommended }).Key
             foreach ($opt in $options) {

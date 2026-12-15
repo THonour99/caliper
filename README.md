@@ -70,10 +70,10 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 | 档位 ID | 设备已有工具 | 常规审查 | 高危审查（自动适配） |
 |---|---|---|---|
-| **`grok`** | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`low` 档无记忆 `plan`） |
-| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（`plan` 模式） |
-| **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | 全新只读 `codex-review-high`（GPT `high`，禁 `xhigh`）+ 按需主控 Gemini 复核 |
-| **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
+| **`gemini-gpt`** | Antigravity (Gemini) + Codex (GPT) | `codex-review`（`gpt-6.3-astra`） | 全新只读 `codex-review-high`（GPT `high`，禁 `xhigh`）+ 按需主控 Gemini 复核 |
+| **`claude`** | Antigravity + Codex + Claude Code | `codex-review`（`gpt-6.3-astra`） | 跨厂商 `claude-review`（`plan` 模式） |
+| **`gpt-only`** | 仅 Codex (GPT) | `codex-review`（`gpt-6.3-astra`） | 全新只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
+| **`grok`** *(可选兼容)* | Antigravity + Codex + Grok | `codex-review`（`gpt-6.3-astra`） | 跨厂商 `grok-review`（仅限 `low` 档无记忆 `plan`；实测偏慢 ~2~3min，不作为默认自动推荐） |
 
 > **关于 Codex Fast 模式**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动你的 `~/.codex/config.toml`；安装向导支持交互选择关闭（或非交互传 `-DisableFast` / `--no-fast` 切回 Standard 档）。所有模板均已显式锁定思考档位与沙箱模式，绝不隐式继承本机默认 `xhigh`。仓库另保留可选模板 `herdr-templates/agy-hydrogen-review.md`，有 Gemini 4 Hydrogen 权限的用户可按需手动复制启用（已调优至 `gemini-4-hydrogen-high` 甜点档）。
 
