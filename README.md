@@ -101,10 +101,10 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 | 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
 |---|---|---|---|---|
-| **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 读全库与手册、定契约、拆白名单、跑真实门禁、同轮同步文档、签核提交 |
-| **并行只读调研** | 一次性（用完即关） | `codex-search` / 原生 `research flash` | `gpt-6.2-sol` (`low`) / 轻量只读探索 | 多方向低档并行扫代码/调用/活文档体检，快速回传主控（`Carbon` 仅留作低频深挖，不当日常主控） |
+| **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 亲读核心契约/规范，聚焦架构讨论、定契约、拆白名单派单、高危终审、终验门禁与签核提交（重读库/试错/大文档改写外包 GPT 省额） |
+| **并行只读调研** | 一次性（用完即关） | `codex-search` / 原生 `research flash` | `gpt-6.2-sol` (`low`) / 轻量只读探索 | 多方向低档并行扫代码/调用/新库体检，仅回传精炼摘要，避免撑爆主控上下文（`Carbon` 仅留作低频深挖） |
 | **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · 只读) | 仅 **0→1 架构/不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
-| **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内改代码 + 补测试；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |
+| **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内写代码、补测试、改活文档并自闭环编译/单测试错；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |
 | **净室只读审查** | 一次性（用完即关） | `codex-review` / 高危模板 | 常规 `medium` · 高危 `medium~high`<br>**审查禁开 `xhigh`** | 干净只读上下文扫 `git diff`，仅报有实证的 `P0/P1`，收完即 `hc kill && hc rm` |
 
 ---
@@ -118,7 +118,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
      > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
    - 也可直接参考填好的实战示例：[嵌入式示例](examples/AGENTS.embedded.example.md) · [Web/后端示例](examples/AGENTS.webapp.example.md)。
 2. **按需触发多模型协作**：
-   - 极小修改/只读问答：主控窗直接完成，零多余开窗；
+   - 极小 1~2 行必过修改/纯问答：主控窗直接完成，零多余开窗；凡涉及多轮编译/单测试错或改多文件，统一派 `codex-impl`；
    - 正式功能/重构：说“按 `hc-multi-model-dev` 多模型流程推进”（0→1 重大设计加一句“先用 `codex-arch` 挑刺再施工”）；
    - 并行提速：互不重叠的独立模块可要求并行开 2~3 个 `codex-impl` 窗，共享工程文件统一交主控窗收口构建。
 
