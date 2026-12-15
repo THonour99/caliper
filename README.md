@@ -75,7 +75,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 | **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | 跨厂商 `agy-hydrogen-review`（Gemini 4 Hydrogen）+ 按需 `codex-review-high` |
 | **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新净室只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
 
-> **关于 Codex Fast 模式**：安装向导不会改动你的私人 `~/.codex/config.toml`。如需极速体验，可自行在 `~/.codex/config.toml` 中加入 `service_tier = "priority"`；所有模板均已显式传入 `-c model_reasoning_effort=...`，绝不隐式继承本机默认 `xhigh`。
+> **关于 Codex Fast 模式**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动你的 `~/.codex/config.toml`；安装向导支持交互选择关闭（或非交互传 `-DisableFast` / `--no-fast` 切回 Standard 档）。所有模板均已显式锁定思考档位与沙箱模式，绝不隐式继承本机默认 `xhigh`。
 
 ---
 

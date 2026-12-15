@@ -19,6 +19,15 @@ if [[ -z "$JSON_LINE" ]]; then
   exit 0
 fi
 
+# Surface blocked startup (e.g. new-folder trust dialog) explicitly
+if printf '%s' "$JSON_LINE" | grep -q '"sent":false'; then
+  ADDR="$(printf '%s' "$JSON_LINE" | sed -n 's/.*"address":"\([^"]*\)".*/\1/p')"
+  ADDR="${ADDR:-$NAME}"
+  printf '%s\n' "$JSON_LINE"
+  echo "[BLOCKED] Pane '$ADDR' did not receive first_message (likely trust/permission dialog). Run 'hc read $ADDR' to resolve it first." >&2
+  exit 9
+fi
+
 # Auto-kick Enter if TUI swallowed trailing submit on template paste
 if printf '%s' "$JSON_LINE" | grep -q '"started":false'; then
   ADDR="$(printf '%s' "$JSON_LINE" | sed -n 's/.*"address":"\([^"]*\)".*/\1/p')"

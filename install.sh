@@ -6,6 +6,7 @@ REF="${HERDR_KIT_REF:-main}"
 PROFILE="${HERDR_KIT_PROFILE:-auto}"
 CODEX_MAIN_MODEL="${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}"
 CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.2-sol}"
+ENABLE_FAST="${HERDR_KIT_FAST:-1}"
 NON_INTERACTIVE=0
 UNINSTALL=0
 
@@ -27,6 +28,10 @@ while [[ $# -gt 0 ]]; do
       REF="${2:?missing value}"
       shift 2
       ;;
+    --no-fast)
+      ENABLE_FAST=0
+      shift
+      ;;
     --uninstall)
       UNINSTALL=1
       shift
@@ -36,7 +41,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--ref BRANCH] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--ref BRANCH] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -177,6 +182,11 @@ if [[ "$SELECTED" == "auto" ]]; then
       *) echo "  Invalid choice '$CHOICE', using recommended: $RECOMMENDED"; SELECTED="$RECOMMENDED" ;;
     esac
 
+    read -r -p "Enable Codex Fast mode (-c service_tier=priority, ~2x quota)? [Y/n]: " FAST_ANS </dev/tty
+    if [[ "$FAST_ANS" =~ ^[Nn] ]]; then
+      ENABLE_FAST=0
+    fi
+
     read -r -p "Codex main model (default: $CODEX_MAIN_MODEL): " CUSTOM_MAIN </dev/tty
     [[ -n "$CUSTOM_MAIN" ]] && CODEX_MAIN_MODEL="$CUSTOM_MAIN"
     read -r -p "Codex fast-search model (default: $CODEX_SEARCH_MODEL): " CUSTOM_SEARCH </dev/tty
@@ -184,9 +194,11 @@ if [[ "$SELECTED" == "auto" ]]; then
   fi
 fi
 
+FAST_LABEL="ON"
+[[ "$ENABLE_FAST" == "0" || "$ENABLE_FAST" == "false" ]] && FAST_LABEL="OFF (Standard)"
 echo ""
 echo "  -> Selected profile : $SELECTED"
-echo "  -> Codex models     : main=$CODEX_MAIN_MODEL, search=$CODEX_SEARCH_MODEL"
+echo "  -> Codex models     : main=$CODEX_MAIN_MODEL, search=$CODEX_SEARCH_MODEL, fast=$FAST_LABEL"
 
 echo ""
 echo "[Step 3/4] Installing Global Skill & Herdr Templates..."
@@ -240,8 +252,14 @@ for m in "${MANAGED_TEMPLATES[@]}"; do
 done
 
 for f in "${TEMPLATES[@]}"; do
-  sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
-    "$TPL_SRC/$f" > "$TPL_DST/$f"
+  if [[ "$FAST_LABEL" != "ON" && "$f" == codex-* ]]; then
+    sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
+        -e "s/ -c service_tier=priority//g" -e "s/, Fast,/, Standard,/g" \
+      "$TPL_SRC/$f" > "$TPL_DST/$f"
+  else
+    sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
+      "$TPL_SRC/$f" > "$TPL_DST/$f"
+  fi
 done
 
 echo "  [OK] Skill     -> $SKILL_DST"
@@ -252,11 +270,12 @@ fi
 
 echo ""
 echo "[Step 4/4] Environment Checks & Verification"
-if [[ -f "$HOME/.codex/config.toml" ]]; then
-  if grep -Eq 'service_tier[[:space:]]*=[[:space:]]*"priority"' "$HOME/.codex/config.toml"; then
-    echo '  [OK] Codex Fast mode (service_tier = "priority") is enabled.'
-  else
-    echo '  [TIP] Optional: add `service_tier = "priority"` to ~/.codex/config.toml to enable Codex Fast mode.'
+if [[ "$FAST_LABEL" == "ON" ]]; then
+  echo '  [OK] Codex Fast mode (-c service_tier=priority) enabled in codex-* templates (re-run with --no-fast to switch to Standard).'
+else
+  echo '  [OK] Codex Standard mode enabled in codex-* templates (Fast disabled by user).'
+  if [[ -f "$HOME/.codex/config.toml" ]] && grep -Eq 'service_tier[[:space:]]*=[[:space:]]*"priority"' "$HOME/.codex/config.toml"; then
+    echo '  [TIP] Your ~/.codex/config.toml still sets `service_tier = "priority"`; comment it out if you want Standard tier globally.'
   fi
 fi
 

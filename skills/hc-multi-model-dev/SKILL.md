@@ -23,7 +23,7 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 
 - **并行施工与单写手原则**：同一文件同一时间仅允许一个写入者；**文件白名单严格不重叠时可并行开 2~3 个施工窗**，但并行窗**禁碰共享工程配置、全局注册表及共用构建目录**，统一等交工后由主控窗收口并串行跑全量构建；受派角色**禁止再派工/起孙代理**。
 - **并行只读调研（提速）**：需多方向摸排代码/引用/文档时，有 `agy` 时**首选原生轻量只读探索**（`Hydrogen` / `research flash`，零开窗延迟）；无 `agy` 或需可视化盯屏时再并行派 Herdr `codex-search`（`gpt-6.2-sol @ low Fast`；单点直跑 `rg`），素材收齐后由主控窗 `high` 统一决策（`Carbon` 仅留作低频深挖，不当日常主控）。
-- **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`；优先通过 [scripts/hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh` 拉起 `hc templates` 以自动处理 Windows `first_message.started == false` 补发 `hc keys <t> enter`，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启，收完结果后立即 `hc kill && hc rm`），禁止直接给施工窗下指令。
+- **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`，`agy-hydrogen-review` 由主控窗直接内联 diff 或传入 `.diff` 文件路径、全程零 shell 命令免弹窗；优先用 [scripts/hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh` 拉起 `hc templates` 自动补发 Enter 并在 `sent == false` 时显式报阻塞，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启；清理前先确认 `status == done` 再 `hc kill && hc rm`），禁止直接给施工窗下指令。
 - **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)）。
 - **反膨胀与风格对齐**：施工窗动笔前须先读 1~2 个相邻/样板文件对齐命名、缩进与注释风格；坚持最小 Diff（禁顺手造抽象/兼容壳或格式化无关行）与克制测试（只测核心路径与真实边界，禁堆凑数单测）；明显过度实现、冗余测试或大面积偏离项目风格按 `P1` 拦截，主控窗审 `git diff --stat` 体积兜底。
 - **收敛上限**：审查仅 `P0`（阻断）与 `P1`（必改）触发返工，`P2` 风格建议不触发返工；复审只验原问题与新回归，不移动球门。若两轮未收敛，列出证据与分歧交用户拍板。

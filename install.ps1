@@ -5,6 +5,7 @@ param(
     [string]$CodexMainModel = $(if ($env:HERDR_KIT_MAIN_MODEL) { $env:HERDR_KIT_MAIN_MODEL } else { 'gpt-6.3-astra' }),
     [string]$CodexSearchModel = $(if ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.2-sol' }),
     [string]$Ref = $(if ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
+    [switch]$DisableFast,
     [switch]$FixPath,
     [switch]$Uninstall,
     [switch]$NonInteractive
@@ -111,7 +112,8 @@ try {
         $recommended = 'gemini-gpt'
     }
 
-    # 2. Choose Profile (Interactive or Non-Interactive)
+    # 2. Choose Profile & Fast Mode (Interactive or Non-Interactive)
+    $enableFast = -not ($DisableFast.IsPresent -or $env:HERDR_KIT_FAST -eq '0' -or $env:HERDR_KIT_FAST -eq 'false')
     $selectedProfile = $Profile
     if ($selectedProfile -eq 'auto') {
         if ($NonInteractive) {
@@ -139,6 +141,11 @@ try {
                 $selectedProfile = $recommended
             }
 
+            $fastAns = Read-Host "Enable Codex Fast mode (-c service_tier=priority, ~2x quota)? [Y/n]"
+            if (-not [string]::IsNullOrWhiteSpace($fastAns) -and ($fastAns.Trim() -match '^[Nn]')) {
+                $enableFast = $false
+            }
+
             $customMain = Read-Host "Codex main model (default: $CodexMainModel)"
             if (-not [string]::IsNullOrWhiteSpace($customMain)) { $CodexMainModel = $customMain.Trim() }
             $customSearch = Read-Host "Codex fast-search model (default: $CodexSearchModel)"
@@ -147,7 +154,7 @@ try {
     }
 
     Write-Host "`n  -> Selected profile : $selectedProfile" -ForegroundColor Cyan
-    Write-Host "  -> Codex models     : main=$CodexMainModel, search=$CodexSearchModel" -ForegroundColor Cyan
+    Write-Host ("  -> Codex models     : main={0}, search={1}, fast={2}" -f $CodexMainModel, $CodexSearchModel, $(if ($enableFast) { 'ON' } else { 'OFF (Standard)' })) -ForegroundColor Cyan
 
     # 3. Install Skill + Machine Profile Binding + Matching Herdr Templates
     Write-Host "`n[Step 3/4] Installing Global Skill & Herdr Templates..." -ForegroundColor Yellow
@@ -203,6 +210,10 @@ try {
         if ($CodexSearchModel -ne 'gpt-6.2-sol') {
             $content = $content.Replace('gpt-6.2-sol', $CodexSearchModel)
         }
+        if (-not $enableFast -and $file.StartsWith('codex-')) {
+            $content = $content.Replace(' -c service_tier=priority', '')
+            $content = $content.Replace(', Fast,', ', Standard,')
+        }
         [System.IO.File]::WriteAllText($dstPath, $content, [System.Text.UTF8Encoding]::new($false))
         $installedTpls += $file
     }
@@ -241,13 +252,13 @@ try {
         Write-Host "  [WARN] sh.exe not found. Install Git for Windows and add Git\usr\bin to PATH for hc templates." -ForegroundColor DarkYellow
     }
 
-    $codexCfg = Join-Path $env:USERPROFILE '.codex\config.toml'
-    if (Test-Path $codexCfg) {
-        $cfgRaw = Get-Content -Path $codexCfg -Raw -ErrorAction SilentlyContinue
-        if ($cfgRaw -match 'service_tier\s*=\s*"priority"') {
-            Write-Host '  [OK] Codex Fast mode (service_tier = "priority") is enabled.' -ForegroundColor Green
-        } else {
-            Write-Host '  [TIP] Optional: add `service_tier = "priority"` to ~/.codex/config.toml to enable Codex Fast mode.' -ForegroundColor Cyan
+    if ($enableFast) {
+        Write-Host '  [OK] Codex Fast mode (-c service_tier=priority) enabled in codex-* templates (re-run with -DisableFast to switch to Standard).' -ForegroundColor Green
+    } else {
+        Write-Host '  [OK] Codex Standard mode enabled in codex-* templates (Fast disabled by user).' -ForegroundColor Cyan
+        $codexCfg = Join-Path $env:USERPROFILE '.codex\config.toml'
+        if ((Test-Path $codexCfg) -and ((Get-Content -Path $codexCfg -Raw -ErrorAction SilentlyContinue) -match 'service_tier\s*=\s*"priority"')) {
+            Write-Host '  [TIP] Your ~/.codex/config.toml still sets `service_tier = "priority"`; comment it out if you want Standard tier globally.' -ForegroundColor DarkYellow
         }
     }
 

@@ -1,7 +1,7 @@
 ---
 name: codex-arch
 description: 0->1 architecture & irreversible contract 3-question challenge (gpt-6.3-astra, Fast, high, read-only)
-command: codex --no-daemon --sandbox read-only -m gpt-6.3-astra -c model_reasoning_effort=high
+command: codex --no-daemon --sandbox read-only -m gpt-6.3-astra -c model_reasoning_effort=high -c service_tier=priority
 ---
 
 You are a Read-Only Architecture Challenger in a clean-room Herdr session.

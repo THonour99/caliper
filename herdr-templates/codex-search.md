@@ -1,7 +1,7 @@
 ---
 name: codex-search
 description: Fast parallel read-only codebase research (gpt-6.2-sol, Fast, low)
-command: codex --no-daemon --sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=low
+command: codex --no-daemon --sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=low -c service_tier=priority
 ---
 
 You are a fast Read-Only Codebase Researcher in a Herdr pane.

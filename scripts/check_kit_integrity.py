@@ -81,15 +81,21 @@ def check_templates(errors):
                 errors.append(f"[TEMPLATE] {rel}: codex command must include '--no-daemon'.")
             if "model_reasoning_effort=" not in cmd:
                 errors.append(f"[TEMPLATE] {rel}: codex command must explicitly pass model_reasoning_effort.")
-            if any(tag in path.stem for tag in ("review", "arch", "search")) and "--sandbox read-only" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: read-only codex template must include '--sandbox read-only'.")
+            if "-c service_tier=priority" not in cmd:
+                errors.append(f"[TEMPLATE] {rel}: default codex template must include '-c service_tier=priority'.")
+            if any(tag in path.stem for tag in ("review", "arch", "search")):
+                if "--sandbox read-only" not in cmd:
+                    errors.append(f"[TEMPLATE] {rel}: read-only codex template must include '--sandbox read-only'.")
+            elif "--sandbox workspace-write" not in cmd:
+                errors.append(f"[TEMPLATE] {rel}: codex impl template must include '--sandbox workspace-write'.")
         elif cmd.startswith("grok "):
             for req in ("--no-subagents", "--no-memory", "--permission-mode plan", "--reasoning-effort"):
                 if req not in cmd:
                     errors.append(f"[TEMPLATE] {rel}: grok review template missing '{req}'.")
         elif cmd.startswith("claude "):
-            if "--permission-mode plan" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: claude review template missing '--permission-mode plan'.")
+            for req in ("--permission-mode plan", "--effort ", "--disallowedTools "):
+                if req not in cmd:
+                    errors.append(f"[TEMPLATE] {rel}: claude review template missing '{req}'.")
         elif cmd.startswith("agy "):
             if "--model " not in cmd:
                 errors.append(f"[TEMPLATE] {rel}: agy template missing '--model '.")

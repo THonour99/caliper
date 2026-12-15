@@ -32,6 +32,13 @@ if (-not $jsonLine) {
 $info = $jsonLine | ConvertFrom-Json
 $addr = if ($info.address) { $info.address } else { $Name }
 
+# Surface blocked startup (e.g. new-folder trust dialog) explicitly instead of returning silently
+if ($info.first_message -and $info.first_message.sent -eq $false) {
+    Write-Output $jsonLine
+    Write-Error ("[BLOCKED] Pane '$addr' did not receive first_message (reason: {0}). Run 'hc read {1}' to resolve any trust/permission dialog, then send the task." -f $info.first_message.reason, $addr)
+    exit 9
+}
+
 # Work around Windows Codex TUI swallowing trailing Enter on bracketed paste
 if ($info.first_message -and $info.first_message.sent -eq $true -and $info.first_message.started -eq $false) {
     $stateLine = $jsonLine
