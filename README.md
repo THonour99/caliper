@@ -6,13 +6,14 @@
 
 一套面向 **Herdr APP (`hc`)** 的轻量级多模型工程协作工具包，将 **全局纯净协作骨架、按设备自适配的 Herdr 模板、净室只读审查、客观实证门禁、文档同轮同步、有界自纠正** 打包为开箱即用的工程标准。
 
-> 适用于嵌入式固件（MCU / RTOS / BSP）、后端、前端及多语言工程仓库；**项目规则与全局骨架严格隔离，跨项目复用零污染**。
+> 适用于嵌入式固件（MCU / RTOS / BSP）、后端、前端及多语言工程仓库；**项目规则与全局骨架严格隔离，跨项目复用零污染**。  
+> 📖 **完整实战手册**：[docs/USAGE.md](docs/USAGE.md)（前置准备、一键切档/全 GPT 指南、分屏控制、思考档位选型与高频口令速查）
 
 ---
 
 ## 为什么需要这套 Kit？
 
-AI 辅助开发中最常见的 4 类失控，在本工具包中都有对应工程防线：
+AI 辅助开发中最常见的 5 类失控，在本工具包中都有对应工程防线：
 
 1. **防“虚假完工”**：不采信任何模型口头宣称“搞好了”，也**禁止引用磁盘历史构建日志（如旧 `.build_log.htm`）代替本次实跑验证**；主控窗必须现场重跑构建/单测并核对退出码，未执行项强制标注 `UNVERIFIED`。
 2. **防“代码/测试膨胀与风格跑偏”**：施工前强制先读相邻/样板文件对齐项目风格，严守最小 Diff 与克制测试（只测核心路径与真实边界）；明显过度抽象、凑数单测或大面积偏离项目风格按 `P1` 拦截，主控窗结合 `git diff --stat` 兜底。
@@ -41,10 +42,13 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 > **后续升级**：直接重跑上面同一行命令即可原地覆盖更新到最新版本（不会修改你的 `~/.codex/config.toml` 或自定义模板）。
 
 <details>
-<summary>高级选项：本地克隆 / 非交互安装 / 切换档位 / 一键卸载</summary>
+<summary>高级选项：一行切全 GPT / 关闭 Fast 省额 / 本地克隆 / 一键卸载</summary>
 
 ```powershell
-# Windows 本地克隆 + 指定档位非交互安装（切换档位时自动清理旧档位互斥模板）
+# Windows 一行免克隆直接切到全 GPT（gpt-only，自动清理旧档位互斥模板）
+$env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+
+# Windows 本地克隆 + 指定档位非交互安装（加 -DisableFast 可切回 Standard 省额）
 git clone https://github.com/THonour99/herdr-multi-model-kit.git
 cd herdr-multi-model-kit
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath
@@ -54,9 +58,9 @@ cd herdr-multi-model-kit
 ```
 
 ```bash
-# macOS / Linux 非交互安装 + 自定义模型
+# macOS / Linux 一行切到全 GPT（加 HERDR_KIT_FAST=0 可切回 Standard 省额）
 curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
-  | HERDR_KIT_PROFILE=gemini-gpt HERDR_KIT_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
+  | HERDR_KIT_PROFILE=gpt-only bash -s -- --yes
 
 # 一键干净卸载
 ./install.sh --uninstall
@@ -124,6 +128,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
    - 极小 1~2 行必过修改/纯问答：主控窗直接完成，零多余开窗；凡涉及多轮编译/单测试错或改多文件，统一派 `codex-impl`；
    - 正式功能/重构：说“按 `hc-multi-model-dev` 多模型流程推进”（0→1 重大设计加一句“先用 `codex-arch` 挑刺再施工”）；
    - 并行提速：互不重叠的独立模块可要求并行开 2~3 个 `codex-impl` 窗，共享工程文件统一交主控窗收口构建。
+   - 更多场景（0→1 挑刺、分屏盯屏、档位省额口诀、10 条常用口令）见 **[完整使用教程 docs/USAGE.md](docs/USAGE.md)**。
 
 ---
 
@@ -131,8 +136,10 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 ```text
 herdr-multi-model-kit/
-├── install.ps1                        # Windows 远程/本地双模引导安装向导
+├── install.ps1                        # Windows 远程/本地双模引导安装向导（纯 ASCII，兼容 PS 5.1/7）
 ├── install.sh                         # macOS/Linux 远程/本地双模引导安装向导
+├── docs/
+│   └── USAGE.md                       # 完整实战使用教程、分屏技巧、档位选型与高频口令速查
 ├── skills/hc-multi-model-dev/
 │   ├── SKILL.md                       # 全局多模型协作骨架（严格 ≤ 120 行）
 │   └── references/
@@ -172,7 +179,7 @@ python scripts/check_sanitize.py --all --check-git-author
 ## 常见问题（Troubleshooting）
 
 - **Windows 下 `hc run <template>` 报 `cannot start "sh": sh: not found on PATH`**：  
-  安装向导第 4 步会提示将 `C:\Program Files\Git\usr\bin` 加入用户 `PATH`（或运行 `.\install.ps1 -FixPath`）。无 `sh` 环境下也可降级使用 `hc run --bg --name <pane> --cwd <repo> -- codex ...` 直启。
+  安装向导第 4 步会自动从 `git` 位置探测 `Git\usr\bin\sh.exe` 并提示加入用户 `PATH`（或运行 `.\install.ps1 -FixPath`），更新后重启 Herdr / 终端即可生效。无 `sh` 环境下也可降级使用 `hc run --bg --name <pane> --cwd <repo> -- codex ...` 直启。
 - **Windows 下 Codex 模板启动后停在 `idle`（`first_message.started == false`）**：  
   多行模板粘贴进 Codex TUI 时末尾回车可能被吞；使用内置的 `scripts/hc-spawn.ps1`（自动检测并补发 `hc keys <pane> enter`）即可彻底无感启动，或手动补发 `hc keys <pane> enter`。
 - **Windows 下 Antigravity 调 `hc` 报命名管道 `拒绝访问`**：  

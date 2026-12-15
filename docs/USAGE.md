@@ -1,0 +1,209 @@
+# Herdr Multi-Model Dev Kit 完整使用教程
+
+这份教程面向首次上手的开发者，覆盖 **环境准备 → 安装/切档 → 30 秒验通 → 完整任务实战 → 分屏控制 → 思考档位与省额口诀 → 高频口令速查**。
+
+---
+
+## 1. 前置准备（1 分钟核对）
+
+| 工具 | 必须？ | 作用与注意事项 |
+|---|---|---|
+| **Herdr APP (`hc`)** | **必装** | 多终端编排核心；确保 `hc ls` 在终端可用 |
+| **Codex CLI (`codex`)** | **必装** | 驱动全部 `codex-*` 施工/审查/调研模板（`npm install -g @openai/codex`） |
+| **Antigravity (`agy`)** | 推荐 | 常驻主控窗（Gemini）；**Windows 用户请放行 `hc` 命令或关闭终端沙箱**，否则会报命名管道 `拒绝访问` |
+| **Git for Windows** | Windows 必装 | Herdr 执行模板依赖 `sh.exe`；安装向导会自动探测 `Git\usr\bin` 并提示加入用户 `PATH`（更新后需重启 Herdr/终端生效） |
+| **Claude Code (`claude`)** | 可选 | `claude` 档位跨厂商高危审查 |
+
+---
+
+## 2. 安装、切档、省额与升级
+
+### 2.1 首次交互安装（自动检测本机 CLI 并推荐档位）
+
+- **Windows（PowerShell 5.1 / PowerShell 7 均可）**：
+  ```powershell
+  irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+  ```
+- **macOS / Linux**：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
+  ```
+
+向导会自动完成：
+1. 检测本机已安装 CLI（缺失 `hc` / `codex` 时给安装提示）；
+2. 引导选择协作档位、是否启用 Codex Fast 模式（默认开启）、自定义模型 ID（修改主模型后，搜索模型默认值自动跟随）；
+3. 安装全局技能至 `~/.agents/skills/hc-multi-model-dev/`，并按所选档位部署对应 Herdr 模板；
+4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`。
+
+### 2.2 一键切换档位（如切到全 GPT `gpt-only`）
+
+重跑安装命令并指定目标档位即可；脚本会**自动删除旧档位遗留的互斥模板**，不会留下垃圾文件：
+
+```powershell
+# Windows：一行切到全 GPT（gpt-only）
+$env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+
+# Windows：切到全 GPT 且关闭 Fast 模式（省约一半 Codex 额度）
+$env:HERDR_KIT_PROFILE='gpt-only'; $env:HERDR_KIT_FAST='0'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+```
+
+```bash
+# macOS / Linux：一行切到全 GPT（gpt-only）
+curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
+  | HERDR_KIT_PROFILE=gpt-only bash -s -- --yes
+
+# macOS / Linux：关闭 Fast 模式并自定义模型
+curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
+  | HERDR_KIT_PROFILE=gpt-only HERDR_KIT_FAST=0 HERDR_KIT_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
+```
+
+> **提示**：如果你关闭了 Fast 模式，但个人 `~/.codex/config.toml` 里仍写着 `service_tier = "priority"`，安装向导会在第 4 步提醒你按需注释该行。
+
+### 2.3 原地升级与干净卸载
+
+- **升级到最新版**：直接重跑同一行 `irm ... | iex` 或 `curl ... | bash` 即可原地覆盖更新，不碰 `~/.codex/config.toml` 与你自定义的模板。
+- **干净卸载**：
+  ```powershell
+  # Windows（本地克隆目录）
+  .\install.ps1 -Uninstall
+  ```
+  ```bash
+  # macOS / Linux（本地克隆目录）
+  ./install.sh --uninstall
+  ```
+
+---
+
+## 3. 启动主控窗 & 30 秒首测验通
+
+### Step 1：在 Herdr 中启动主控窗
+- **`gemini-gpt` / `claude` 用户**：在 Herdr 中用目标仓库目录打开 Antigravity 会话作为常驻主控。
+- **`gpt-only`（纯 GPT）用户**：在 Herdr 终端中**务必带 `--no-daemon`** 启动 Codex 当主控，否则子命令会脱离 `hc` 上下文丢失 `$HC_TERMINAL_ID`：
+  ```bash
+  codex --no-daemon -m gpt-6.3-astra -c model_reasoning_effort=medium
+  ```
+
+### Step 2：30 秒首测 `hc` 真开子窗
+在主控窗中直接发送：
+> 用 `codex-search` 扫一下本仓库的构建与测试命令并回报。
+
+预期效果：
+1. Herdr 侧栏会在当前主对话下方挂载一个只读子会话（`codex-search`）；
+2. 子会话完成后自动回传带 `file:line` 的精炼摘要，并被主控 `hc kill && hc rm` 清理干净；
+3. 如果这一步 30 秒内跑通，说明整套多模型编排链路已完全就绪。
+
+### Step 3：60 秒给当前仓库生成 `AGENTS.md`
+每个项目根目录只需一份 ~25~40 行的薄配置 `AGENTS.md`（与全局规则严格隔离）。在主控窗发送对应口令：
+- **嵌入式项目（MCU / RTOS / BSP / 固件）**：
+  > 按 `hc-multi-model-dev` 的嵌入式模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+- **通用项目（后端 / 前端 / 工具脚本）**：
+  > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+
+审完草案确认落盘后，该项目即具备专属的硬红线、构建/单测门禁、高危目录清单与活文档同步映射（可参考 [嵌入式示例](../examples/AGENTS.embedded.example.md) 与 [Web/后端示例](../examples/AGENTS.webapp.example.md)）。
+
+---
+
+## 4. 四类典型开发场景实战流程
+
+### 场景 A：常规功能开发 / Bug 修复（80% 日常）
+1. **重调研外包**：需要摸排多个文件或调用链时，主控派 `codex-search`（`low`）扫完回传精炼摘要，避免撑爆主控上下文。
+2. **主控定范围**：主控确认目标、文件白名单与参考样板文件。
+3. **施工闭环**：派 `codex-impl`（`medium`）在白名单内改代码、补核心单测，并在子窗内自闭环编译/单测试错。
+4. **净室审查**：新开一次性只读 `codex-review`（`medium`）扫 `git diff`，仅报有实证的 `P0/P1`（含明显过度设计与凑数测试拦截），确认无问题返回 `APPROVE` 后立即关窗。
+5. **实证交付**：主控亲自跑一遍构建/单测核对原始退出码、对照 `AGENTS.md` 同步活文档（大文档可列要点交 `codex-impl` 落盘再审 diff），经你授权后显式 `git add <paths> && git commit`。
+
+### 场景 B：0→1 新架构 / 不可逆公共接口 / 高危底层改动（20% 硬核）
+1. **架构挑刺（冻结接口前）**：主控起草设计/头文件契约后，先开一次性只读 `codex-arch`（`high`）只问 3 个问题（致命硬伤 / 可砍过度设计 / 未来扩展锁死），收敛后再冻结接口。
+2. **高危施工**：命中项目 `AGENTS.md` 高危目录（如 DMA/IRQ/锁/鉴权/迁移/核心支付）时，派 `codex-impl-high`（`high`）施工。
+3. **高危净室审查**：按本机档位自动走 `codex-review-high`（+ 主控 Gemini 异构终审一眼）或跨厂商 `claude-review`；两轮未收敛时由主控列出代码证据与分歧交你拍板。
+
+### 场景 C：多模块并行提速
+当 2~3 个子任务的文件白名单**严格不重叠**时，主控可同时派 2~3 个 `codex-impl` 并行施工：
+- 并行子窗严禁触碰共享工程配置文件、全局注册表及共用构建目录；
+- 所有子窗完工汇报后，由主控窗统一收口改共享配置并串行跑全量构建与测试。
+
+### 场景 D：极小改动（1~2 行必过修改）
+- 不必大动干戈开窗：主控窗直接修改并跑构建/单测核验；
+- 一旦发现需要多轮编译试错或波及多文件，立刻转派 `codex-impl` 闭环，避免污染常驻主控上下文。
+
+---
+
+## 5. Herdr 子会话与分屏盯屏控制
+
+Herdr 原生支持两种视图形态，且运行中可随时无损互转：
+
+1. **主对话下的子会话（本 Kit 默认）**：`hc run --bg` 拉起的终端自动挂在父会话下面，不抢主屏幕空间，侧栏实时显示 `working / done / blocked`。
+2. **拉出来实时分屏盯屏**：想亲眼看某个子窗（如 `t12` 或名称 `impl-spi`）怎么写代码时，让主控执行或在终端运行：
+   ```bash
+   herdr-app do terminal.keep --terminal <id-or-name> --place right   # 也支持 down / tab
+   ```
+3. **看完收回去（不中断进程）**：
+   ```bash
+   herdr-app do terminal.park --terminal <id-or-name>
+   ```
+
+---
+
+## 6. 思考档位选型与省额口诀
+
+基于多轮真实代码与并发/硬件缺陷基准测试，各模型甜点档位如下：
+
+| 角色 / 模型 | 推荐档位 | 适用场景 | 避坑红线 |
+|---|---|---|---|
+| **主控（Gemini 4 Neon）** | 调度/门禁 **`low`** · 讨论 `medium` · 架构/契约 `high` | 定方案、定契约、拆白名单、高危终审、终验签核 | 勿全程挂 `high` 干派单杂活；**禁 `xhigh`**；每阶段收尾建议 `/compact` |
+| **主力（`gpt-6.3-astra`）** | 扫库 **`low`** · 日常写/审 **`medium`** · 硬坑/挑刺/高危 **`high`** | 承担 85%~90% 扫库、编码、单测、文档落盘与净室审查 | **全线禁 `xhigh`**（慢且易添吹毛求疵） |
+| **机械搬砖（`gpt-6.2-sol`）** | **仅限 `low`** | 廉价大批量模板化改写、单文件快整理 | **严禁升 `medium/high/xhigh`**（耗时暴涨且全面弱于 `astra`） |
+| **可选跨厂审（`Claude` / `Hydrogen`）** | `claude` `medium` / `hydrogen` `high` | 高危路径跨厂商异构复核 | 均走只读 `plan` 模式，禁 `xhigh` |
+| **可选兼容（`grok-4.7`）** | **仅限 `low`** | 极低频离线第三厂盲审 | 实测耗时 ~2~3 分钟，**禁 `medium/high`** |
+
+> **轻主控省额原则**：让主控只亲读核心契约、规范与 `AGENTS.md`；多文件扫库甩 `codex-search`，编译试错与大段活文档改写甩 `codex-impl`，主控只收精炼结论并审 diff / 退出码。
+
+---
+
+## 7. 高频实战口令速查表（直接复制发给主控）
+
+| 想要做什么 | 直接对主控说 |
+|---|---|
+| 首次验通开窗 | `用 codex-search 扫一下本仓库的构建与测试命令并回报` |
+| 生成项目规则（嵌入式） | `按 hc-multi-model-dev 的嵌入式模板，结合当前仓库生成 AGENTS.md（先出草案给我过目）` |
+| 生成项目规则（通用） | `按 hc-multi-model-dev 的通用模板，结合当前仓库生成 AGENTS.md（先出草案给我过目）` |
+| 正式功能开发 | `按 hc-multi-model-dev 多模型流程实现 <需求>：先出接口/文件白名单方案给我确认，再派 codex-impl 施工并走净室审查` |
+| 0→1 重大架构 | `先起草 <模块> 架构与接口草案，用 codex-arch 做 1 轮 3 问挑刺后再给我拍板` |
+| 并行多模块开发 | `把 <模块A> 和 <模块B> 拆成互斥白名单，并行开 2 个 codex-impl 施工，共享配置最后你统一收口构建` |
+| 高危改动复核 | `本次改动命中高危路径，完工后走高危净室审查，实跑构建和单测后再汇报` |
+| 分屏实时盯屏 | `把当前正在跑的 codex-impl 子会话用 terminal.keep 分屏放到右侧` |
+| 委派同步大文档 | `核对 git diff --name-only 命中的活文档，定出修改要点后白名单派 codex-impl 落盘，你审完 diff 再汇报` |
+| 阶段收尾体检 | `本阶段已验收，按 hc-multi-model-dev 有界自纠正规则做一次规则体检（没踩坑就跳过）` |
+
+---
+
+## 8. 进阶：手动启用 `agy-hydrogen-review` 与团队二次维护
+
+### 8.1 启用可选模板 `agy-hydrogen-review`（适用于有 Gemini 4 Hydrogen 权限的用户）
+公开安装默认不强依赖 `gemini-4-hydrogen-high`。如果你本机 Antigravity 具备 Hydrogen 权限，可手动复制仓库中的可选模板获得约 30~80 秒、零弹窗的跨厂商高危快审：
+
+```powershell
+# Windows（在本地克隆目录执行）
+Copy-Item .\herdr-templates\agy-hydrogen-review.md "$env:APPDATA\herdr-core\templates\agy-hydrogen-review.md" -Force
+hc templates
+```
+```bash
+# macOS / Linux
+cp ./herdr-templates/agy-hydrogen-review.md "$HOME/.config/herdr-core/templates/agy-hydrogen-review.md"
+hc templates
+```
+
+> 使用 `agy-hydrogen-review` 时，由主控直接把 `git diff` 内联或写入临时 `.diff` 文件传给它，模板会禁掉全部 Shell 调用，从而在 `--mode plan` 下做到 **0 权限弹窗**。
+
+### 8.2 Fork 后的团队规范维护与防泄密门禁
+```bash
+# 启用 pre-commit / pre-push 双钩子（自动跑脱敏 + 完整性 + .ps1 纯 ASCII 校验）
+git config core.hooksPath .githooks
+
+# 可选：在仓库根创建 .sanitize-blocklist.local（已被 .gitignore 忽略）
+# 每行写 1 个内部词或 re:<正则>，提交/推送前自动拦截泄密
+
+# 手动全量门禁体检
+python scripts/check_kit_integrity.py
+python scripts/check_sanitize.py --all --check-git-author
+```
