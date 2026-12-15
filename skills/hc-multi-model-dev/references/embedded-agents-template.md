@@ -20,7 +20,7 @@ Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32,
 5. **Manual & Errata First**: `<verify RM/DS/Errata before changing clocks, pin AF, DMA, flags, or recovery state machines>`
 6. **Toolchain Compatibility**: `<e.g., ARMCC V5 C99 / GCC / Clang compatibility & golden sample path>`
 
-## 3. High-Risk Paths (Auto-Trigger High-Risk Tier: `codex-impl-high` + `grok-review`)
+## 3. High-Risk Paths (Auto-Trigger High-Risk Tier: `codex-impl-high` + high-risk clean-room review)
 - Safety-critical state machines, actuator/release triggers, and external command/maintenance gates
 - Bootloader handoff, linker scripts (`.sct`/`.ld`), OTA/XMODEM/packaging scripts
 - DMA/IRQ/WWDG/clock/pin-mux/startup code, MPU/Cache config, and IDE/build project files (`.uvprojx`/`CMakeLists.txt`)

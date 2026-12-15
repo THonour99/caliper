@@ -38,6 +38,8 @@ irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/insta
 curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
 ```
 
+> **后续升级**：直接重跑上面同一行命令即可原地覆盖更新到最新版本（不会修改你的 `~/.codex/config.toml` 或自定义模板）。
+
 <details>
 <summary>高级选项：本地克隆 / 非交互安装 / 切换档位 / 一键卸载</summary>
 
@@ -117,7 +119,8 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
    - **通用项目（后端 / 前端 / 工具脚本）**：
      > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
    - 也可直接参考填好的实战示例：[嵌入式示例](examples/AGENTS.embedded.example.md) · [Web/后端示例](examples/AGENTS.webapp.example.md)。
-2. **按需触发多模型协作**：
+2. **30 秒首测开窗 & 按需触发多模型协作**：
+   - 首次安装验通 `hc` 真开子窗：直接发送 `用 codex-search 扫一下本仓库的构建与测试命令并回报`（侧栏主对话下会出现子会话并回传结果，需要分屏盯屏时可让主控执行 `herdr-app do terminal.keep --terminal <id> --place right`）；
    - 极小 1~2 行必过修改/纯问答：主控窗直接完成，零多余开窗；凡涉及多轮编译/单测试错或改多文件，统一派 `codex-impl`；
    - 正式功能/重构：说“按 `hc-multi-model-dev` 多模型流程推进”（0→1 重大设计加一句“先用 `codex-arch` 挑刺再施工”）；
    - 并行提速：互不重叠的独立模块可要求并行开 2~3 个 `codex-impl` 窗，共享工程文件统一交主控窗收口构建。
@@ -174,6 +177,8 @@ python scripts/check_sanitize.py --all --check-git-author
   多行模板粘贴进 Codex TUI 时末尾回车可能被吞；使用内置的 `scripts/hc-spawn.ps1`（自动检测并补发 `hc keys <pane> enter`）即可彻底无感启动，或手动补发 `hc keys <pane> enter`。
 - **Windows 下 Antigravity 调 `hc` 报命名管道 `拒绝访问`**：  
   放行 `hc` 命令或关闭终端沙箱即可正常控制 Herdr 窗口。
+- **`gpt-only` 用户手动启动 Codex 主控窗时找不到 `$HC_TERMINAL_ID`**：  
+  在 Herdr 内启动 Codex 当主控时请务必带上 `--no-daemon`（如 `codex --no-daemon`），否则其子命令可能脱离 `hc` 上下文执行。
 
 ---
 
