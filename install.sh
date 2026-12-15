@@ -190,12 +190,17 @@ echo "  -> Codex models     : main=$CODEX_MAIN_MODEL, search=$CODEX_SEARCH_MODEL
 
 echo ""
 echo "[Step 3/4] Installing Global Skill & Herdr Templates..."
-mkdir -p "$SKILL_DST/references" "$TPL_DST"
+mkdir -p "$SKILL_DST/references" "$SKILL_DST/scripts" "$TPL_DST"
 cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
+[[ -f "$KIT_ROOT/scripts/hc-spawn.ps1" ]] && cp -f "$KIT_ROOT/scripts/hc-spawn.ps1" "$SKILL_DST/scripts/hc-spawn.ps1"
+if [[ -f "$KIT_ROOT/scripts/hc-spawn.sh" ]]; then
+  cp -f "$KIT_ROOT/scripts/hc-spawn.sh" "$SKILL_DST/scripts/hc-spawn.sh"
+  chmod +x "$SKILL_DST/scripts/hc-spawn.sh"
+fi
 
 case "$SELECTED" in
   grok)
-    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `grok-review`，挑刺 `codex-arch`，调研 `codex-search`。'
+    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危首选 `codex-review` + `agy Hydrogen/Neon` 只读复核（重度底层异步加 `grok-review`），挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。'
     EXTRA_TPL="grok-review.md"
     ;;
   claude)

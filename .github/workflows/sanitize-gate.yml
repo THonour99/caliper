@@ -13,5 +13,5 @@ jobs:
         run: python3 scripts/check_sanitize.py --all
       - name: Run kit integrity & anti-regression checks
         run: python3 scripts/check_kit_integrity.py
-      - name: Check install.sh syntax
-        run: bash -n install.sh
+      - name: Check shell script syntax
+        run: bash -n install.sh && bash -n scripts/hc-spawn.sh

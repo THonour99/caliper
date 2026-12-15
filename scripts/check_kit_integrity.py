@@ -23,6 +23,8 @@ def check_no_bom(errors):
         REPO_ROOT / "install.sh",
         REPO_ROOT / "skills" / "hc-multi-model-dev" / "SKILL.md",
         *sorted((REPO_ROOT / "scripts").glob("*.py")),
+        *sorted((REPO_ROOT / "scripts").glob("*.ps1")),
+        *sorted((REPO_ROOT / "scripts").glob("*.sh")),
         *sorted((REPO_ROOT / "herdr-templates").glob("*.md")),
     ]
     for path in targets:

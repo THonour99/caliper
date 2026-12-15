@@ -14,7 +14,7 @@
 
 AI 辅助开发中最常见的 4 类失控，在本工具包中都有对应工程防线：
 
-1. **防“虚假完工”**：不采信任何模型口头宣称“搞好了”，主控窗必须核对 `git diff --stat` 与真实构建/单测退出码，未执行项强制标注 `UNVERIFIED`。
+1. **防“虚假完工”**：不采信任何模型口头宣称“搞好了”，也**禁止引用磁盘历史构建日志（如旧 `.build_log.htm`）代替本次实跑验证**；主控窗必须现场重跑构建/单测并核对退出码，未执行项强制标注 `UNVERIFIED`。
 2. **防“代码/测试膨胀与风格跑偏”**：施工前强制先读相邻/样板文件对齐项目风格，严守最小 Diff 与克制测试（只测核心路径与真实边界）；明显过度抽象、凑数单测或大面积偏离项目风格按 `P1` 拦截，主控窗结合 `git diff --stat` 兜底。
 3. **防“审代码过度内耗”**：80/20 风险分级（极小改动免审 / 常规单路净室 `medium` 审 / 高危切跨厂商异构审），审查窗严格一次性只读、禁开 `xhigh`、只报有实证的 `P0/P1`。
 4. **防“文档滞后于代码”**：API 以代码头文件/注释为唯一真相；项目 `AGENTS.md` 配 3~5 行“代码路径 → 必更活文档”映射，交付前由主控窗同轮增量同步。
@@ -70,7 +70,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 | 档位 ID | 设备已有工具 | 常规审查 | 高危审查（自动适配） |
 |---|---|---|---|
-| **`grok`** | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`grok-4.7` 无记忆 `plan` 模式） |
+| **`grok`** | Antigravity + Codex + Grok | `codex-review` | `codex-review` + `agy` 只读复核；重度底层异步加 `grok-review`（`low` 档无记忆 `plan`） |
 | **`claude`** | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（Claude Code `plan` 模式） |
 | **`gemini-gpt`** | 仅 Antigravity (Gemini) + Codex (GPT) | `codex-review` | Antigravity 新开只读子代理（Gemini 异构）+ `codex-review-high` |
 | **`gpt-only`** | 仅 Codex (GPT) | `codex-review` | 全新净室只读 `codex-review-high`（`high` 档，禁 `xhigh`） |
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 | 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
 |---|---|---|---|---|
 | **主控与门禁** | 常驻（1 个） | Antigravity 主会话 | 架构/契约 `high`<br>调度/门禁 `low~medium` | 读全库与手册、定契约、拆白名单、跑真实门禁、同轮同步文档、签核提交 |
-| **并行只读调研** | 一次性（用完即关） | `codex-search` / 原生 `research flash` | `gpt-6.2-sol` (`low`) / `flash` | 2~4 路低档并行扫代码/调用/活文档体检，快速收齐素材回传主控 |
+| **并行只读调研** | 一次性（用完即关） | 原生 `Hydrogen` / `research flash`<br>*(纯 GPT 用 `codex-search`)* | `Hydrogen` (`medium`) / `gpt-6.2-sol` (`low`) | 多方向低档并行扫代码/调用/活文档体检，零开窗延迟快速回传主控（`Carbon` 仅留作低频深挖，不当日常主控） |
 | **关键架构挑刺** | 一次性（用完即关） | `codex-arch` | `gpt-6.3-astra` (`high` · 只读) | 仅 **0→1 架构/不可逆接口冻结前** 启用，只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死） |
 | **主力施工** | 按任务开（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`<br>80% 日常 `medium` · 20% 硬坑 `high` | 白名单内改代码 + 补测试；遇阻即停不绕路；并行窗禁碰共享配置与构建目录 |
 | **净室只读审查** | 一次性（用完即关） | `codex-review` / 高危模板 | 常规 `medium` · 高危 `medium~high`<br>**审查禁开 `xhigh`** | 干净只读上下文扫 `git diff`，仅报有实证的 `P0/P1`，收完即 `hc kill && hc rm` |
@@ -140,6 +140,7 @@ herdr-multi-model-kit/
 ├── herdr-templates/                   # 7 个标准 Herdr 模板（向导按设备自动选装）
 ├── examples/                          # 填好的脱敏 AGENTS.md 示例（嵌入式 / Web 后端）
 ├── scripts/
+│   ├── hc-spawn.ps1 / hc-spawn.sh     # 自动拉起 Herdr 模板并在吞回车时补发 Enter 的封装脚本
 │   ├── check_sanitize.py              # 脱敏与防泄密门禁脚本
 │   └── check_kit_integrity.py         # 无 BOM / 模板 frontmatter / SKILL 容量防回归校验
 ├── .githooks/                         # pre-commit / pre-push 自动脱敏与防回归钩子
@@ -170,7 +171,7 @@ python scripts/check_sanitize.py --all --check-git-author
 - **Windows 下 `hc run <template>` 报 `cannot start "sh": sh: not found on PATH`**：  
   安装向导第 4 步会提示将 `C:\Program Files\Git\usr\bin` 加入用户 `PATH`（或运行 `.\install.ps1 -FixPath`）。无 `sh` 环境下也可降级使用 `hc run --bg --name <pane> --cwd <repo> -- codex ...` 直启。
 - **Windows 下 Codex 模板启动后停在 `idle`（`first_message.started == false`）**：  
-  多行模板粘贴进 Codex TUI 时末尾回车可能被吞，补发 `hc keys <pane> enter` 即可立即启动（全局 `SKILL.md` 已内置该恢复规则）。
+  多行模板粘贴进 Codex TUI 时末尾回车可能被吞；使用内置的 `scripts/hc-spawn.ps1`（自动检测并补发 `hc keys <pane> enter`）即可彻底无感启动，或手动补发 `hc keys <pane> enter`。
 - **Windows 下 Antigravity 调 `hc` 报命名管道 `拒绝访问`**：  
   放行 `hc` 命令或关闭终端沙箱即可正常控制 Herdr 窗口。
 

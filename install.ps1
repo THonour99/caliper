@@ -151,14 +151,18 @@ try {
     # 3. Install Skill + Machine Profile Binding + Matching Herdr Templates
     Write-Host "`n[Step 3/4] Installing Global Skill & Herdr Templates..." -ForegroundColor Yellow
 
-    New-Item -ItemType Directory -Force -Path (Join-Path $skillDst 'references') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $skillDst 'references'), (Join-Path $skillDst 'scripts') | Out-Null
     New-Item -ItemType Directory -Force -Path $tplDst | Out-Null
 
     Copy-Item -Path (Join-Path $skillSrc 'references\*.md') -Destination (Join-Path $skillDst 'references\') -Force
+    $spawnPs1 = Join-Path $kitRoot 'scripts\hc-spawn.ps1'
+    $spawnSh  = Join-Path $kitRoot 'scripts\hc-spawn.sh'
+    if (Test-Path $spawnPs1) { Copy-Item -Path $spawnPs1 -Destination (Join-Path $skillDst 'scripts\hc-spawn.ps1') -Force }
+    if (Test-Path $spawnSh)  { Copy-Item -Path $spawnSh  -Destination (Join-Path $skillDst 'scripts\hc-spawn.sh')  -Force }
 
     $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
     $profileBinding = switch ($selectedProfile) {
-        'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `grok-review`，挑刺 `codex-arch`，调研 `codex-search`。' }
+        'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危首选 `codex-review` + `agy Hydrogen/Neon` 只读复核（重度底层异步加 `grok-review`），挑刺 `codex-arch`，调研优先 `Hydrogen` / 备选 `codex-search`。' }
         'claude'     { '- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危异构审 `claude-review`，挑刺 `codex-arch`，调研 `codex-search`。' }
         'gemini-gpt' { '- **本机已安装档位（`gemini-gpt` 双厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危异构审由 Antigravity 新开只读子代理（Gemini 视角）+ `codex-review-high` 完成（无须 Grok）**，挑刺 `codex-arch`，调研 `codex-search`。' }
         'gpt-only'   { '- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。' }
