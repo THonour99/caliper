@@ -6,6 +6,8 @@ REF="${HERDR_KIT_REF:-main}"
 PROFILE="${HERDR_KIT_PROFILE:-auto}"
 CODEX_MAIN_MODEL="${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}"
 CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.3-astra}"
+EXPLICIT_SEARCH=0
+[[ -n "${HERDR_KIT_SEARCH_MODEL:-}" ]] && EXPLICIT_SEARCH=1
 ENABLE_FAST="${HERDR_KIT_FAST:-1}"
 NON_INTERACTIVE=0
 UNINSTALL=0
@@ -22,6 +24,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --codex-search-model)
       CODEX_SEARCH_MODEL="${2:?missing value}"
+      EXPLICIT_SEARCH=1
       shift 2
       ;;
     --ref)
@@ -105,7 +108,7 @@ if [[ -z "$KIT_ROOT" ]]; then
   TAR_URL="https://github.com/$REPO_SLUG/archive/refs/heads/$REF.tar.gz"
   echo "[Bootstrap] Downloading $REPO_SLUG ($REF)..."
   curl -fsSL "$TAR_URL" | tar -xz -C "$TEMP_DIR"
-  KIT_ROOT="$(find "$TEMP_DIR" -maxdepth 2 -name SKILL.md -path '*/skills/hc-multi-model-dev/SKILL.md' -exec dirname {} \; | head -n 1)"
+  KIT_ROOT="$(find "$TEMP_DIR" -maxdepth 4 -name SKILL.md -path '*/skills/hc-multi-model-dev/SKILL.md' -exec dirname {} \; | head -n 1)"
   if [[ -z "$KIT_ROOT" ]]; then
     echo "[ERROR] Downloaded archive did not contain skills/hc-multi-model-dev/SKILL.md" >&2
     exit 1
@@ -142,6 +145,12 @@ print_status "Codex CLI (GPT)" "$HAS_CODEX"  "Required for codex-* panes"
 print_status "Antigravity"     "$HAS_AGY"    "Recommended coordinator (Gemini)"
 print_status "Grok CLI"        "$HAS_GROK"   "Optional high-risk reviewer"
 print_status "Claude Code CLI" "$HAS_CLAUDE" "Optional high-risk reviewer"
+if [[ "$HAS_HC" -eq 0 ]]; then
+  echo "  [HINT] Install Herdr APP / herdr-core so 'hc' is available on PATH."
+fi
+if [[ "$HAS_CODEX" -eq 0 ]]; then
+  echo "  [HINT] Install Codex CLI (e.g. 'npm install -g @openai/codex') for codex-* templates."
+fi
 
 if [[ "$HAS_AGY" -eq 1 && "$HAS_CODEX" -eq 1 && "$HAS_CLAUDE" -eq 1 ]]; then
   RECOMMENDED="claude"
@@ -186,7 +195,10 @@ if [[ "$SELECTED" == "auto" ]]; then
     fi
 
     read -r -p "Codex main model (default: $CODEX_MAIN_MODEL): " CUSTOM_MAIN </dev/tty
-    [[ -n "$CUSTOM_MAIN" ]] && CODEX_MAIN_MODEL="$CUSTOM_MAIN"
+    if [[ -n "$CUSTOM_MAIN" ]]; then
+      CODEX_MAIN_MODEL="$CUSTOM_MAIN"
+      [[ "$EXPLICIT_SEARCH" -eq 0 ]] && CODEX_SEARCH_MODEL="$CODEX_MAIN_MODEL"
+    fi
     read -r -p "Codex fast-search model (default: $CODEX_SEARCH_MODEL): " CUSTOM_SEARCH </dev/tty
     [[ -n "$CUSTOM_SEARCH" ]] && CODEX_SEARCH_MODEL="$CUSTOM_SEARCH"
   fi
@@ -210,19 +222,19 @@ fi
 
 case "$SELECTED" in
   grok)
-    PROFILE_NOTE='- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `grok-review`（`low` 档无记忆 `plan`），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。'
+    PROFILE_NOTE='- **Local profile (`grok` optional 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk review `grok-review` (`low` no-memory `plan`), arch `codex-arch`, search `codex-search` / native read-only research.'
     EXTRA_TPLS=(grok-review.md)
     ;;
   claude)
-    PROFILE_NOTE='- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `claude-review`（`plan` 模式），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。'
+    PROFILE_NOTE='- **Local profile (`claude` 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk cross-review `claude-review` (`plan` mode), arch `codex-arch`, search `codex-search` / native read-only research.'
     EXTRA_TPLS=(claude-review.md)
     ;;
   gemini-gpt)
-    PROFILE_NOTE='- **本机已安装档位（`gemini-gpt` 双厂协作）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审优先用全新只读 `codex-review-high`（GPT `high` 档，禁 `xhigh`），按需由主控 Gemini 复核**，挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。'
+    PROFILE_NOTE='- **Local profile (`gemini-gpt` 2-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (GPT `high`, no `xhigh`) + coordinator Gemini final check**, arch `codex-arch`, search `codex-search` / native read-only research.'
     EXTRA_TPLS=(codex-review-high.md)
     ;;
   gpt-only)
-    PROFILE_NOTE='- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。'
+    PROFILE_NOTE='- **Local profile (`gpt-only` clean-room Codex)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (`high`, no `xhigh`)**, arch `codex-arch`, search `codex-search`.'
     EXTRA_TPLS=(codex-review-high.md)
     ;;
   *)
@@ -233,7 +245,7 @@ esac
 
 {
   cat "$SKILL_SRC/SKILL.md"
-  printf "\n## 5. 本机设备绑定（由安装向导自动生成）\n\n%s\n" "$PROFILE_NOTE"
+  printf "\n## 5. Local Machine Profile Binding (Auto-Generated)\n\n%s\n" "$PROFILE_NOTE"
 } > "$SKILL_DST/SKILL.md"
 
 TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "${EXTRA_TPLS[@]}")

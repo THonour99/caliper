@@ -4,9 +4,10 @@ Kit integrity & anti-regression check for herdr-multi-model-kit.
 
 Validates:
   1. No UTF-8 BOM in scripts or templates (prevents Windows `irm | iex` parse failure)
-  2. Every `herdr-templates/*.md` has valid frontmatter (`name`, `description`, `command`)
+  2. All `.ps1` scripts are pure ASCII (prevents Windows PowerShell 5.1 CP936/ANSI parse crashes on BOM-less files)
+  3. Every `herdr-templates/*.md` has valid frontmatter (`name`, `description`, `command`)
      without literal outer quotes and with required safety/effort flags
-  3. Global `SKILL.md` stays within the 120-line bounded capacity cap
+  4. Global `SKILL.md` stays within the 120-line bounded capacity cap
 """
 
 import re
@@ -34,6 +35,24 @@ def check_no_bom(errors):
         if raw.startswith(b"\xef\xbb\xbf"):
             rel = path.relative_to(REPO_ROOT).as_posix()
             errors.append(f"[BOM] {rel} starts with UTF-8 BOM (breaks Windows irm | iex or shebang).")
+
+
+def check_ps1_ascii(errors):
+    ps1_files = [
+        REPO_ROOT / "install.ps1",
+        *sorted((REPO_ROOT / "scripts").glob("*.ps1")),
+    ]
+    for path in ps1_files:
+        if not path.is_file():
+            continue
+        raw = path.read_bytes()
+        try:
+            raw.decode("ascii")
+        except UnicodeDecodeError as exc:
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            errors.append(
+                f"[PS1_ASCII] {rel} contains non-ASCII bytes at offset {exc.start} (breaks Windows PowerShell 5.1 without BOM)."
+            )
 
 
 def check_templates(errors):
@@ -118,6 +137,7 @@ def check_skill_cap(errors):
 def main():
     errors = []
     check_no_bom(errors)
+    check_ps1_ascii(errors)
     check_templates(errors)
     check_skill_cap(errors)
 

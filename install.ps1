@@ -61,6 +61,7 @@ try {
         $zipPath = Join-Path $tempDir 'kit.zip'
         $zipUrl = "https://github.com/$repoSlug/archive/refs/heads/$Ref.zip"
         Write-Host "[Bootstrap] Downloading $repoSlug ($Ref)..." -ForegroundColor Cyan
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
         Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
         Expand-Archive -Path $zipPath -DestinationPath $tempDir -Force
         $extracted = Get-ChildItem -Path $tempDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'skills\hc-multi-model-dev\SKILL.md') } | Select-Object -First 1
@@ -97,6 +98,13 @@ try {
         } else {
             Write-Host ("  [MISSING] {0,-18} ({1})" -f $item.Name, $item.Req) -ForegroundColor DarkYellow
         }
+    }
+
+    if (-not $hasHc) {
+        Write-Host "  [HINT] Install Herdr APP / herdr-core so 'hc' is available on PATH." -ForegroundColor DarkYellow
+    }
+    if (-not $hasCodex) {
+        Write-Host "  [HINT] Install Codex CLI (e.g. 'npm install -g @openai/codex') for codex-* templates." -ForegroundColor DarkYellow
     }
 
     # Recommend best profile for this machine (prefer fast Gemini+GPT / Claude; Grok kept as explicit opt-in)
@@ -144,8 +152,12 @@ try {
                 $enableFast = $false
             }
 
+            $explicitSearch = $PSBoundParameters.ContainsKey('CodexSearchModel') -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_SEARCH_MODEL))
             $customMain = Read-Host "Codex main model (default: $CodexMainModel)"
-            if (-not [string]::IsNullOrWhiteSpace($customMain)) { $CodexMainModel = $customMain.Trim() }
+            if (-not [string]::IsNullOrWhiteSpace($customMain)) {
+                $CodexMainModel = $customMain.Trim()
+                if (-not $explicitSearch) { $CodexSearchModel = $CodexMainModel }
+            }
             $customSearch = Read-Host "Codex fast-search model (default: $CodexSearchModel)"
             if (-not [string]::IsNullOrWhiteSpace($customSearch)) { $CodexSearchModel = $customSearch.Trim() }
         }
@@ -168,12 +180,12 @@ try {
 
     $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
     $profileBinding = switch ($selectedProfile) {
-        'grok'       { '- **本机已安装档位（`grok` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `grok-review`（`low` 档无记忆 `plan`），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。' }
-        'claude'     { '- **本机已安装档位（`claude` 三厂异构）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，高危跨厂审 `claude-review`（`plan` 模式），挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。' }
-        'gemini-gpt' { '- **本机已安装档位（`gemini-gpt` 双厂协作）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审优先用全新只读 `codex-review-high`（GPT `high` 档，禁 `xhigh`），按需由主控 Gemini 复核**，挑刺 `codex-arch`，调研优先 `codex-search` / 主控原生只读探索。' }
-        'gpt-only'   { '- **本机已安装档位（`gpt-only` 纯 Codex）**：施工 `codex-impl` / `codex-impl-high`，常规审 `codex-review`，**高危审用全新只读 `codex-review-high`（`high` 档，禁 `xhigh`）**，挑刺 `codex-arch`，调研 `codex-search`。' }
+        'grok'       { '- **Local profile (`grok` optional 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk review `grok-review` (`low` no-memory `plan`), arch `codex-arch`, search `codex-search` / native read-only research.' }
+        'claude'     { '- **Local profile (`claude` 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk cross-review `claude-review` (`plan` mode), arch `codex-arch`, search `codex-search` / native read-only research.' }
+        'gemini-gpt' { '- **Local profile (`gemini-gpt` 2-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (GPT `high`, no `xhigh`) + coordinator Gemini final check**, arch `codex-arch`, search `codex-search` / native read-only research.' }
+        'gpt-only'   { '- **Local profile (`gpt-only` clean-room Codex)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (`high`, no `xhigh`)**, arch `codex-arch`, search `codex-search`.' }
     }
-    $skillText = $skillText.TrimEnd() + "`n`n## 5. 本机设备绑定（由安装向导自动生成）`n`n$profileBinding`n"
+    $skillText = $skillText.TrimEnd() + "`n`n## 5. Local Machine Profile Binding (Auto-Generated)`n`n$profileBinding`n"
     [System.IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), $skillText, [System.Text.UTF8Encoding]::new($false))
 
     $baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md')
@@ -227,13 +239,34 @@ try {
     Write-Host "`n[Step 4/4] Environment Checks & Verification" -ForegroundColor Yellow
 
     $shCmd = Get-Command sh -ErrorAction SilentlyContinue
-    $gitUsrBin = 'C:\Program Files\Git\usr\bin'
-    $userPathParts = @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_ -ne '' })
+    $gitUsrBin = $null
+    if (-not $shCmd -and $env:OS -eq 'Windows_NT') {
+        $gitCmd = Get-Command git -ErrorAction SilentlyContinue
+        if ($gitCmd -and $gitCmd.Source) {
+            $gitDir = Split-Path -Parent $gitCmd.Source
+            foreach ($rel in @('..\usr\bin', '..\..\usr\bin')) {
+                $cand = [System.IO.Path]::GetFullPath((Join-Path $gitDir $rel))
+                if (Test-Path (Join-Path $cand 'sh.exe')) {
+                    $gitUsrBin = $cand
+                    break
+                }
+            }
+        }
+        if (-not $gitUsrBin) {
+            foreach ($fallback in @('C:\Program Files\Git\usr\bin', 'C:\Program Files (x86)\Git\usr\bin')) {
+                if (Test-Path (Join-Path $fallback 'sh.exe')) {
+                    $gitUsrBin = $fallback
+                    break
+                }
+            }
+        }
+    }
+    $userPathParts = @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_ -ne '' } | ForEach-Object { $_.TrimEnd('\') })
     if ($shCmd) {
         Write-Host "  [OK] Found sh -> $($shCmd.Source)" -ForegroundColor Green
-    } elseif ($userPathParts -contains $gitUsrBin -and (Test-Path (Join-Path $gitUsrBin 'sh.exe'))) {
-        Write-Host "  [OK] $gitUsrBin is already in User PATH (sh.exe ready for new terminals/Herdr)." -ForegroundColor Green
-    } elseif (Test-Path (Join-Path $gitUsrBin 'sh.exe')) {
+    } elseif ($gitUsrBin -and ($userPathParts -contains $gitUsrBin.TrimEnd('\'))) {
+        Write-Host "  [OK] $gitUsrBin is already in User PATH (restart Herdr/terminal if 'hc run <template>' still reports sh not found)." -ForegroundColor Green
+    } elseif ($gitUsrBin) {
         $doFix = $FixPath.IsPresent
         if (-not $doFix -and -not $NonInteractive) {
             $ans = Read-Host "  Windows hc templates need sh.exe. Add '$gitUsrBin' to your User PATH now? [Y/n]"
@@ -243,7 +276,7 @@ try {
             $newPath = ($userPathParts + $gitUsrBin) -join ';'
             [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
             $env:PATH = "$env:PATH;$gitUsrBin"
-            Write-Host "  [OK] Added $gitUsrBin to User PATH." -ForegroundColor Green
+            Write-Host "  [OK] Added $gitUsrBin to User PATH. Restart Herdr/terminal for new PATH to take effect." -ForegroundColor Green
         } else {
             Write-Host "  [WARN] Skipped PATH update. Re-run with -FixPath if 'hc run <template>' reports sh not found." -ForegroundColor DarkYellow
         }
