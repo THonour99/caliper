@@ -3,7 +3,7 @@ param(
     [ValidateSet('auto', 'grok', 'claude', 'gemini-gpt', 'gpt-only')]
     [string]$Profile = $(if ($env:HERDR_KIT_PROFILE) { $env:HERDR_KIT_PROFILE } else { 'auto' }),
     [string]$CodexMainModel = $(if ($env:HERDR_KIT_MAIN_MODEL) { $env:HERDR_KIT_MAIN_MODEL } else { 'gpt-6.3-astra' }),
-    [string]$CodexSearchModel = $(if ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.2-sol' }),
+    [string]$CodexSearchModel = $(if ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.3-astra' }),
     [string]$Ref = $(if ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
     [switch]$DisableFast,
     [switch]$FixPath,
@@ -204,11 +204,12 @@ try {
         $srcPath = Join-Path $tplSrc $file
         $dstPath = Join-Path $tplDst $file
         $content = Get-Content -Path $srcPath -Raw -Encoding UTF8
-        if ($CodexMainModel -ne 'gpt-6.3-astra') {
+        if ($file -eq 'codex-search.md') {
+            if ($CodexSearchModel -ne 'gpt-6.3-astra') {
+                $content = $content.Replace('gpt-6.3-astra', $CodexSearchModel)
+            }
+        } elseif ($file.StartsWith('codex-') -and $CodexMainModel -ne 'gpt-6.3-astra') {
             $content = $content.Replace('gpt-6.3-astra', $CodexMainModel)
-        }
-        if ($CodexSearchModel -ne 'gpt-6.2-sol') {
-            $content = $content.Replace('gpt-6.2-sol', $CodexSearchModel)
         }
         if (-not $enableFast -and $file.StartsWith('codex-')) {
             $content = $content.Replace(' -c service_tier=priority', '')

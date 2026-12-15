@@ -5,7 +5,7 @@ REPO_SLUG="THonour99/herdr-multi-model-kit"
 REF="${HERDR_KIT_REF:-main}"
 PROFILE="${HERDR_KIT_PROFILE:-auto}"
 CODEX_MAIN_MODEL="${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}"
-CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.2-sol}"
+CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.3-astra}"
 ENABLE_FAST="${HERDR_KIT_FAST:-1}"
 NON_INTERACTIVE=0
 UNINSTALL=0
@@ -252,13 +252,17 @@ for m in "${MANAGED_TEMPLATES[@]}"; do
 done
 
 for f in "${TEMPLATES[@]}"; do
+  TARGET_MODEL="$CODEX_MAIN_MODEL"
+  [[ "$f" == "codex-search.md" ]] && TARGET_MODEL="$CODEX_SEARCH_MODEL"
   if [[ "$FAST_LABEL" != "ON" && "$f" == codex-* ]]; then
-    sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
+    sed -e "s/gpt-6\.3-astra/$TARGET_MODEL/g" \
         -e "s/ -c service_tier=priority//g" -e "s/, Fast,/, Standard,/g" \
       "$TPL_SRC/$f" > "$TPL_DST/$f"
-  else
-    sed -e "s/gpt-6\.3-astra/$CODEX_MAIN_MODEL/g" -e "s/gpt-6\.2-sol/$CODEX_SEARCH_MODEL/g" \
+  elif [[ "$f" == codex-* ]]; then
+    sed -e "s/gpt-6\.3-astra/$TARGET_MODEL/g" \
       "$TPL_SRC/$f" > "$TPL_DST/$f"
+  else
+    cp -f "$TPL_SRC/$f" "$TPL_DST/$f"
   fi
 done
 

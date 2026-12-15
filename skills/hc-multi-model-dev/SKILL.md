@@ -22,7 +22,7 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 ## 2. 派工与隔离硬规矩
 
 - **并行施工与单写手原则**：同一文件同一时间仅允许一个写入者；**文件白名单严格不重叠时可并行开 2~3 个施工窗**，但并行窗**禁碰共享工程配置、全局注册表及共用构建目录**，统一等交工后由主控窗收口并串行跑全量构建；受派角色**禁止再派工/起孙代理**。
-- **轻主控与重活外包（省额提速）**：大面积扫库、查调用链与多文件调研优先派一次性 `codex-search`（`gpt-6.2-sol @ low Fast`，仅回传 `file:line` 与精炼结论；单点直跑 `rg`）；带编译/单测试错循环的中小修改与大段活文档改写也交 `codex-impl` 闭环，避免撑爆主控常驻上下文（`Carbon` 仅留作低频深挖，不当日常主控）；每阶段结束建议 `/compact` 或开新主控窗。
+- **轻主控与重活外包（省额提速）**：大面积扫库、查调用链与多文件调研优先派一次性 `codex-search`（`gpt-6.3-astra @ low Fast`，仅回传 `file:line` 与精炼结论；单点直跑 `rg`）；带编译/单测试错循环的中小修改与大段活文档改写也交 `codex-impl` 闭环，避免撑爆主控常驻上下文（`Carbon` 仅留作低频深挖，不当日常主控）；每阶段结束建议 `/compact` 或开新主控窗。
 - **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`，`agy-hydrogen-review` 由主控窗直接内联 diff 或传入 `.diff` 文件路径、全程零 shell 命令免弹窗；优先用 [scripts/hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh` 拉起 `hc templates` 自动补发 Enter 并在 `sent == false` 时显式报阻塞，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启；清理前先确认 `status == done` 再 `hc kill && hc rm`），禁止直接给施工窗下指令。
 - **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)）。
 - **反膨胀与风格对齐**：施工窗动笔前须先读 1~2 个相邻/样板文件对齐命名、缩进与注释风格；坚持最小 Diff（禁顺手造抽象/兼容壳或格式化无关行）与克制测试（只测核心路径与真实边界，禁堆凑数单测）；明显过度实现、冗余测试或大面积偏离项目风格按 `P1` 拦截，主控窗审 `git diff --stat` 体积兜底。
