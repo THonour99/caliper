@@ -1,6 +1,6 @@
 # AGENTS.md — `sensor-node-fw`（嵌入式固件示例）
 
-> 本文件为脱敏示例，展示如何在 STM32 / FreeRTOS 固件仓库中对接全局 `hc-multi-model-dev`。
+> 本文件为脱敏示例，展示如何在 STM32 / FreeRTOS 固件仓库中对接全局 `caliper`。
 
 ## 1. 目标硬件与客观验收门禁
 - **目标 MCU / RTOS**：`STM32G474RE`（LQFP64, Cortex-M4），FreeRTOS 10.5。
@@ -27,6 +27,6 @@
 - 顶部标明 `Status: Historical / Frozen` 的早期评审文档只作背景参考，不再维护
 
 ## 5. 协作与 Git 卫生
-- 遵循全局 `hc-multi-model-dev`；未经明确确认不改代码、不刷写实机、不 `git commit/push`。
+- 遵循全局 `caliper`；未经明确确认不改代码、不刷写实机、不 `git commit/push`。
 - 提交格式：`<type>(<scope>): <简明中文单行摘要>`；显式按路径 `git add <paths>`，禁 `git add -A`。
 - 排除入库：`AGENTS.md`、`build/`、本地调试配置与临时日志。

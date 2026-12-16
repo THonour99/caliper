@@ -2,7 +2,7 @@
 
 ## 1. Compact Universal Project `AGENTS.md` Starter (~20-30 lines)
 
-Place at a new repository's root. Keep generic multi-model orchestration in global `hc-multi-model-dev`, and put **only project-specific rules** here (cap core invariants at ≤ 15 items). For MCU/RTOS/BSP embedded projects, use [embedded-agents-template.md](embedded-agents-template.md) instead.
+Place at a new repository's root. Keep generic multi-model orchestration in global `caliper`, and put **only project-specific rules** here (cap core invariants at ≤ 15 items). For MCU/RTOS/BSP embedded projects, use [embedded-agents-template.md](embedded-agents-template.md) instead.
 
 ```markdown
 # AGENTS.md — <Project Name>
@@ -25,7 +25,7 @@ Place at a new repository's root. Keep generic multi-model orchestration in glob
 - Historical/design proposals marked `Frozen` are read-only background, never maintained.
 
 ## 5. Collaboration & Local Overrides
-- Follow global `hc-multi-model-dev` (Neon orchestrates/gates -> `gpt-6.3-astra` Fast implements -> clean-room P0/P1 review -> evidence-based sign-off).
+- Follow global `caliper` (Neon orchestrates/gates -> `gpt-6.3-astra` Fast implements -> clean-room P0/P1 review -> evidence-based sign-off).
 - Local overrides (if any): `<optional project-only deviation from global defaults>`
 - Never modify code or `git commit/push` without explicit user approval.
 

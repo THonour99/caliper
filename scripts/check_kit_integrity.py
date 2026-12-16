@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kit integrity & anti-regression check for herdr-multi-model-kit.
+Kit integrity & anti-regression check for caliper.
 
 Validates:
   1. No UTF-8 BOM in scripts or templates (prevents Windows `irm | iex` parse failure)
@@ -25,7 +25,7 @@ def check_no_bom(errors):
         REPO_ROOT / "CHANGELOG.md",
         REPO_ROOT / "install.ps1",
         REPO_ROOT / "install.sh",
-        REPO_ROOT / "skills" / "hc-multi-model-dev" / "SKILL.md",
+        REPO_ROOT / "skills" / "caliper" / "SKILL.md",
         *sorted((REPO_ROOT / "scripts").glob("*.py")),
         *sorted((REPO_ROOT / "scripts").glob("*.ps1")),
         *sorted((REPO_ROOT / "scripts").glob("*.sh")),
@@ -126,9 +126,9 @@ def check_templates(errors):
 
 
 def check_skill_cap(errors):
-    skill = REPO_ROOT / "skills" / "hc-multi-model-dev" / "SKILL.md"
+    skill = REPO_ROOT / "skills" / "caliper" / "SKILL.md"
     if not skill.is_file():
-        errors.append("[SKILL] skills/hc-multi-model-dev/SKILL.md not found.")
+        errors.append("[SKILL] skills/caliper/SKILL.md not found.")
         return
     lines = skill.read_text(encoding="utf-8").splitlines()
     if len(lines) > MAX_SKILL_LINES:

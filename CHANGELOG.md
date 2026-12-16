@@ -1,11 +1,33 @@
 # Changelog / 变更记录
 
-All notable changes to `herdr-multi-model-kit` are documented in this file (bilingual: 中文 / English).
+All notable changes to `caliper` (formerly `herdr-multi-model-kit`) are documented in this file (bilingual: 中文 / English).
 本项目的所有重要变更均记录于此文件（中英双语）。
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-16
+
+### 中文说明 (Chinese)
+
+#### 品牌与架构升级 (Changed & Added)
+- **正式更名为 `caliper`**（仓库 `THonour99/caliper`，全局 Skill `skills/caliper` -> `~/.agents/skills/caliper`，Codex 放行规则 `~/.codex/rules/caliper.rules`），脱离上游 `herdr` 名称，建立独立工程套件品牌。
+- **平滑向下兼容与自动迁移**（`install.ps1`、`install.sh`）：
+  - 新增 `CALIPER_*` 环境变量（`CALIPER_PROFILE`、`CALIPER_REF`、`CALIPER_FAST` 等），同时继续兼容旧 `HERDR_KIT_*` 环境变量；
+  - 老用户重装升级时，自动检测并清理旧版 `~/.agents/skills/hc-multi-model-dev` 目录与 `~/.codex/rules/herdr-multi-model-kit.rules`，做到零残留无缝迁移；
+  - 三平台 CI（Ubuntu / macOS / Windows）同步加入旧名到 `caliper` 的完整迁移回归测试。
+
+---
+
+### English
+
+#### Changed & Added
+- **Renamed to `caliper`** (repository `THonour99/caliper`, global Skill `skills/caliper` -> `~/.agents/skills/caliper`, Codex execpolicy rule `~/.codex/rules/caliper.rules`), establishing a standalone engineering brand independent of `herdr`.
+- **Backward-Compatible Auto-Migration** (`install.ps1`, `install.sh`):
+  - Introduced `CALIPER_*` environment variables (`CALIPER_PROFILE`, `CALIPER_REF`, `CALIPER_FAST`, etc.) while preserving fallback compatibility for legacy `HERDR_KIT_*` variables;
+  - Automatically migrates and removes legacy `~/.agents/skills/hc-multi-model-dev` and `~/.codex/rules/herdr-multi-model-kit.rules` on upgrade and uninstall;
+  - Added 3-OS CI migration regression coverage (Ubuntu, macOS, Windows).
 
 ## [1.0.2] - 2026-12-16
 

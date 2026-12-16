@@ -1,9 +1,9 @@
 ---
-name: hc-multi-model-dev
-description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立净室审查时使用。极小局部修复、普通构建与只读解释无需编排多模型。"
+name: caliper
+description: "Caliper 多模型工程协作骨架。用户要求使用 caliper、Herdr 多模型开发、关键架构挑刺或独立净室审查时使用。极小局部修复、普通构建与只读解释无需编排多模型。"
 ---
 
-# Herdr 多模型工程协作（全局通用骨架）
+# Caliper — 多模型工程协作骨架（基于 Herdr）
 
 开工前先读当前项目根目录 `AGENTS.md`（**项目规则 > 全局默认**），确认目标、红线、文件白名单、高危目录与客观验收命令。调用 `hc` 前遵循 `hc --skill`；涉及窗口布局遵循 `herdr-app --skill`。
 

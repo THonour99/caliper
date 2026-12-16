@@ -1,11 +1,11 @@
 <div align="center">
 
-# Herdr Multi-Model Dev Kit
+# Caliper
 
-**A lightweight multi-model engineering kit for Herdr (`hc`) — contracts, parallel implementation, clean-room reviews, and live verification gates out of the box**
+**A lightweight multi-model engineering kit for Herdr (`hc`) — objective baselines, parallel implementation, clean-room reviews, and live verification gates out of the box**
 
-[![Sanitization Gate](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml)
-[![Latest Release](https://img.shields.io/github/v/release/THonour99/herdr-multi-model-kit?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/herdr-multi-model-kit/releases)
+[![Sanitization Gate](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml)
+[![Latest Release](https://img.shields.io/github/v/release/THonour99/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/caliper/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-second-quick-install-no-git-clone)
 
@@ -20,11 +20,11 @@
 
 ---
 
-## Raw Multi-Agent vs. With This Kit
+## Raw Multi-Agent vs. With Caliper
 
-The biggest risk in AI-assisted engineering isn't failing to generate code—it's **"looks done on the surface, breaks on build"**. This kit hardens the 6 most common failure modes:
+The biggest risk in AI-assisted engineering isn't failing to generate code—it's **"looks done on the surface, breaks on build"**. Caliper hardens the 6 most common failure modes:
 
-| Raw Multi-Agent Pain Points | With Herdr Multi-Model Kit |
+| Raw Multi-Agent Pain Points | With Caliper |
 |---|---|
 | **Verbal "done" claims**, or citing stale on-disk build logs | **Objective Live Gates**: Coordinator re-runs build/test commands live and checks exit codes; skipped checks must be marked `UNVERIFIED` |
 | **Self-review bias** within the same authoring context | **Ephemeral Clean-Room Review**: Fresh read-only pane audits `git diff`, reports only evidence-backed `P0/P1` (`file:line`), then shuts down |
@@ -42,31 +42,31 @@ The guided installer detects local CLIs (`hc` / `codex` / `agy` / `claude` / `gr
 ### Windows (PowerShell 5.1 / 7)
 
 ```powershell
-irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
 ```
 
 ### macOS / Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh | bash
 ```
 
 > [!NOTE]
-> **Safe in-place upgrades**: Re-run the same command anytime to update without touching `~/.codex/config.toml` or custom templates.
+> **Clean-slate upgrades**: Re-run the same command anytime to update (auto-cleans stale `references/` & `scripts/` and auto-migrates legacy `hc-multi-model-dev`) without touching `~/.codex/config.toml` or custom templates.
 
 <details>
 <summary><b>Advanced Options</b>: Pin Release Tag / Switch to GPT-Only / Disable Fast / Clean Uninstall</summary>
 
 ```powershell
 # Windows: pin a specific release tag (supports branch, vX.Y.Z tag, or commit SHA)
-$env:HERDR_KIT_REF='v1.0.1'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.ps1 | iex
+$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.ps1 | iex
 
 # Windows: switch directly to GPT-only (auto-cleans stale templates)
-$env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
 
 # Windows: local clone + non-interactive setup (add -DisableFast for Standard tier)
-git clone https://github.com/THonour99/herdr-multi-model-kit.git
-cd herdr-multi-model-kit
+git clone https://github.com/THonour99/caliper.git
+cd caliper
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath -SetupAgyTitle -SetupAgyAllowHc
 
 # Clean uninstall (preserves config.toml, PATH, and custom templates)
@@ -75,12 +75,12 @@ cd herdr-multi-model-kit
 
 ```bash
 # macOS / Linux: pin a specific release tag
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.sh \
-  | HERDR_KIT_REF=v1.0.1 bash
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.sh \
+  | CALIPER_REF=v1.1.0 bash
 
-# macOS / Linux: switch to GPT-only (add HERDR_KIT_FAST=0 for Standard tier)
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
-  | HERDR_KIT_PROFILE=gpt-only bash -s -- --yes
+# macOS / Linux: switch to GPT-only (add CALIPER_FAST=0 for Standard tier)
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+  | CALIPER_PROFILE=gpt-only bash -s -- --yes
 
 # Clean uninstall
 ./install.sh --uninstall
@@ -124,18 +124,18 @@ In the same coordinator session, send one of the prompts below (it drafts `AGENT
 
 - **Embedded repos (MCU / RTOS / BSP / firmware)**:
   ```text
-  Generate a draft AGENTS.md for this repository using hc-multi-model-dev's embedded template for my review first
+  Generate a draft AGENTS.md for this repository using caliper's embedded template for my review first
   ```
 - **General repos (backend / frontend / CLI)**:
   ```text
-  Generate a draft AGENTS.md for this repository using hc-multi-model-dev's universal template for my review first
+  Generate a draft AGENTS.md for this repository using caliper's universal template for my review first
   ```
 
 > Want to preview finished examples? See [Embedded Example](examples/AGENTS.embedded.example.md) · [Web/Backend Example](examples/AGENTS.webapp.example.md).
 
 Once `AGENTS.md` is in place, drive daily work with one sentence:
 - **Trivial 1-2 line fixes / Q&A**: ask the coordinator directly (no extra panes);
-- **Multi-file features / refactors**: `Follow hc-multi-model-dev multi-model workflow: <your task>`;
+- **Multi-file features / refactors**: `Follow caliper multi-model workflow: <your task>`;
 - **0->1 interface design**: add `Run codex-arch 3-question critique before implementing`;
 - **Long session nearing context cap**: run `scripts/hc-handoff.ps1` (or `.sh`) to generate a 15-line handoff snapshot for a fresh tab.
 
@@ -168,7 +168,7 @@ flowchart LR
 
 ```text
 [Global Layer · Installed by this Kit · Shared Across All Repos]
-├─ ~/.agents/skills/hc-multi-model-dev/
+├─ ~/.agents/skills/caliper/
 │   ├─ SKILL.md                           # Core orchestration skeleton (hard cap <= 120 lines)
 │   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff helpers
 │   └─ references/                        # Implementer, reviewer, diagnostics/handoff briefs & AGENTS starters
@@ -202,7 +202,7 @@ flowchart LR
 One sentence to your Herdr coordinator kicks off the full pipeline automatically:
 
 ```text
-> You: Follow hc-multi-model-dev to add timeout retries to Module A without impacting Module B.
+> You: Follow caliper to add timeout retries to Module A without impacting Module B.
 
 [Coordinator]
   1. Pre-check  hc-spawn -> codex-search maps Module A call sites & blast radius (15s, closed)
@@ -238,7 +238,7 @@ One sentence to your Herdr coordinator kicks off the full pipeline automatically
 <summary><b>Full Repository Directory Tree</b></summary>
 
 ```text
-herdr-multi-model-kit/
+caliper/
 ├── VERSION                                  # Single source of truth SemVer (synced with CHANGELOG & Git tags)
 ├── CHANGELOG.md                             # Bilingual (Chinese + English) Keep a Changelog history
 ├── CONTRIBUTING.md                          # Contributor workflow & PR gate checklist
@@ -246,7 +246,7 @@ herdr-multi-model-kit/
 ├── README.md / README.en.md                 # Chinese & English homepages
 ├── install.ps1 / install.sh                 # Cross-platform guided installers (branch / tag / commit SHA)
 ├── docs/USAGE.md                            # Full usage handbook (Chinese)
-├── skills/hc-multi-model-dev/
+├── skills/caliper/
 │   ├── SKILL.md                             # Global orchestration skeleton (hard cap <= 120 lines)
 │   └── references/                          # Implementer, reviewer, diagnostics/handoff briefs & AGENTS starters
 ├── herdr-templates/                         # 9 standardized Herdr templates

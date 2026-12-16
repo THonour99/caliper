@@ -88,10 +88,11 @@ jobs:
           chmod +x "$MOCK_BIN/agy" "$MOCK_BIN/codex" "$MOCK_BIN/hc"
           export PATH="$MOCK_BIN:$PATH"
 
-          # 1. Test dirty-upgrade cleanup (orphan files, opt-in hydrogen template, legacy allowlist migration) + uninstall
+          # 1. Test legacy migration + dirty-upgrade cleanup (hc-multi-model-dev -> caliper, opt-in hydrogen, legacy allowlist) + uninstall
           HOME_A="$WORK/home-a"
           mkdir -p "$HOME_A/.agents/skills/hc-multi-model-dev/references" "$HOME_A/.agents/skills/hc-multi-model-dev/scripts" "$HOME_A/.config/herdr-core/templates" "$HOME_A/.gemini/antigravity-cli"
           printf 'old\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/SKILL.md"
+          printf '1.0.2\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/.kit-version"
           printf 'orphan\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/references/deprecated-old.md"
           printf 'orphan\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/old-helper.sh"
           printf 'opt-in\n' > "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
@@ -106,14 +107,15 @@ jobs:
           }
           EOF
           HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
-          test -f "$HOME_A/.agents/skills/hc-multi-model-dev/SKILL.md"
-          test -f "$HOME_A/.agents/skills/hc-multi-model-dev/.kit-version"
-          test ! -f "$HOME_A/.agents/skills/hc-multi-model-dev/references/deprecated-old.md"
-          test ! -f "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/old-helper.sh"
+          test ! -d "$HOME_A/.agents/skills/hc-multi-model-dev"
+          test -f "$HOME_A/.agents/skills/caliper/SKILL.md"
+          test -f "$HOME_A/.agents/skills/caliper/.kit-version"
+          test ! -f "$HOME_A/.agents/skills/caliper/references/deprecated-old.md"
+          test ! -f "$HOME_A/.agents/skills/caliper/scripts/old-helper.sh"
           test -f "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
-          test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-spawn.sh"
-          test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-send.sh"
-          test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-handoff.sh"
+          test -x "$HOME_A/.agents/skills/caliper/scripts/hc-spawn.sh"
+          test -x "$HOME_A/.agents/skills/caliper/scripts/hc-send.sh"
+          test -x "$HOME_A/.agents/skills/caliper/scripts/hc-handoff.sh"
           test -f "$HOME_A/.gemini/antigravity-cli/settings.json.bak"
           python3 -c '
           import json, sys
@@ -123,21 +125,25 @@ jobs:
           assert "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))" not in allow, "Legacy rule not pruned"
           assert len(allow) == 7, f"Expected 1 custom + 6 anchored rules, got {len(allow)}: {allow}"
           ' "$HOME_A/.gemini/antigravity-cli/settings.json"
+          printf 'orphan2\n' > "$HOME_A/.agents/skills/caliper/references/orphan2.md"
           HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
+          test ! -f "$HOME_A/.agents/skills/caliper/references/orphan2.md"
           HOME="$HOME_A" ./install.sh --profile gpt-only --yes
           test ! -f "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
           HOME="$HOME_A" ./install.sh --uninstall
-          test ! -d "$HOME_A/.agents/skills/hc-multi-model-dev"
+          test ! -d "$HOME_A/.agents/skills/caliper"
 
-          # 2. Test gpt-only isolation + Codex execpolicy rule + clean uninstall
+          # 2. Test gpt-only isolation + legacy Codex rule migration + clean uninstall
           HOME_B="$WORK/home-b"
-          mkdir -p "$HOME_B"
+          mkdir -p "$HOME_B/.codex/rules"
+          printf '# legacy\n' > "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
           HOME="$HOME_B" ./install.sh --profile gpt-only --yes --setup-agy-title --setup-agy-allow-hc --setup-codex-allow-hc
           test ! -d "$HOME_B/.gemini"
-          test -f "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
-          grep -q 'prefix_rule(' "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
-          HOME="$HOME_B" ./install.sh --uninstall
           test ! -f "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
+          test -f "$HOME_B/.codex/rules/caliper.rules"
+          grep -q 'prefix_rule(' "$HOME_B/.codex/rules/caliper.rules"
+          HOME="$HOME_B" ./install.sh --uninstall
+          test ! -f "$HOME_B/.codex/rules/caliper.rules"
 
           # 3. Test hc-spawn.sh, hc-send.sh (spill + stuck exit 10), and hc-handoff.sh
           LONG_PROMPT="$(printf 'line1\nline2\n%.0s' {1..40})"
@@ -211,27 +217,31 @@ jobs:
 
           $origHome = $env:USERPROFILE; $origApp = $env:APPDATA
           try {
-            # 1. Dirty-upgrade cleanup (orphan files, opt-in hydrogen template, legacy allowlist migration) + uninstall
+            # 1. Legacy migration + dirty-upgrade cleanup (hc-multi-model-dev -> caliper, opt-in hydrogen, legacy allowlist) + uninstall
             $homeA = Join-Path $work 'homeA'; $appA = Join-Path $work 'appA'
-            $skillA = Join-Path $homeA '.agents\skills\hc-multi-model-dev'
+            $legacySkillA = Join-Path $homeA '.agents\skills\hc-multi-model-dev'
+            $skillA = Join-Path $homeA '.agents\skills\caliper'
             $tplA = Join-Path $appA 'herdr-core\templates'
             $agyA = Join-Path $homeA '.gemini\antigravity-cli'
-            New-Item -ItemType Directory -Force -Path (Join-Path $skillA 'references'), (Join-Path $skillA 'scripts'), $tplA, $agyA | Out-Null
-            Set-Content -Path (Join-Path $skillA 'SKILL.md') -Value 'old' -Encoding Ascii
-            Set-Content -Path (Join-Path $skillA 'references\deprecated-old.md') -Value 'orphan' -Encoding Ascii
-            Set-Content -Path (Join-Path $skillA 'scripts\old-helper.ps1') -Value 'orphan' -Encoding Ascii
+            New-Item -ItemType Directory -Force -Path (Join-Path $legacySkillA 'references'), (Join-Path $legacySkillA 'scripts'), $tplA, $agyA | Out-Null
+            Set-Content -Path (Join-Path $legacySkillA 'SKILL.md') -Value 'old' -Encoding Ascii
+            Set-Content -Path (Join-Path $legacySkillA '.kit-version') -Value '1.0.2' -Encoding Ascii
+            Set-Content -Path (Join-Path $legacySkillA 'references\deprecated-old.md') -Value 'orphan' -Encoding Ascii
+            Set-Content -Path (Join-Path $legacySkillA 'scripts\old-helper.ps1') -Value 'orphan' -Encoding Ascii
             Set-Content -Path (Join-Path $tplA 'agy-hydrogen-review.md') -Value 'opt-in' -Encoding Ascii
             $dirtyCfg = '{"permissions":{"allow":["command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))","command(my-custom-tool --version)"]}}'
             Set-Content -Path (Join-Path $agyA 'settings.json') -Value $dirtyCfg -Encoding Ascii
             $env:USERPROFILE = $homeA; $env:APPDATA = $appA
             & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
-            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt dirty-upgrade run 1 failed" }
-            if (Test-Path (Join-Path $skillA 'references\deprecated-old.md')) { throw "Orphan reference not cleaned" }
-            if (Test-Path (Join-Path $skillA 'scripts\old-helper.ps1')) { throw "Orphan script not cleaned" }
+            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt legacy migration run 1 failed" }
+            if (Test-Path $legacySkillA) { throw "Legacy hc-multi-model-dev dir was not migrated/removed" }
+            if (-not (Test-Path (Join-Path $skillA 'SKILL.md'))) { throw "Missing caliper SKILL.md" }
             if (-not (Test-Path (Join-Path $skillA '.kit-version'))) { throw "Missing .kit-version" }
             if (-not (Test-Path (Join-Path $tplA 'agy-hydrogen-review.md'))) { throw "Opt-in agy-hydrogen-review.md was wiped" }
+            Set-Content -Path (Join-Path $skillA 'references\orphan2.md') -Value 'orphan2' -Encoding Ascii
             & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
             if ($LASTEXITCODE -ne 0) { throw "gemini-gpt idempotency run 2 failed" }
+            if (Test-Path (Join-Path $skillA 'references\orphan2.md')) { throw "Orphan reference not cleaned on re-install" }
             $cfgA = Get-Content (Join-Path $agyA 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
             if (-not $cfgA.title.enabled) { throw "Missing title hook" }
             if ($cfgA.permissions.allow -notcontains 'command(my-custom-tool --version)') { throw "User custom allow rule lost" }
@@ -243,16 +253,19 @@ jobs:
             & .\install.ps1 -Uninstall
             if (Test-Path $skillA) { throw "Uninstall left skill dir" }
 
-            # 2. gpt-only isolation + Codex execpolicy rule + uninstall
+            # 2. gpt-only isolation + legacy Codex rule migration + uninstall
             $homeB = Join-Path $work 'homeB'; $appB = Join-Path $work 'appB'
-            New-Item -ItemType Directory -Force -Path $homeB, $appB | Out-Null
+            $rulesB = Join-Path $homeB '.codex\rules'
+            New-Item -ItemType Directory -Force -Path $homeB, $appB, $rulesB | Out-Null
+            Set-Content -Path (Join-Path $rulesB 'herdr-multi-model-kit.rules') -Value '# legacy' -Encoding Ascii
             $env:USERPROFILE = $homeB; $env:APPDATA = $appB
             & .\install.ps1 -Profile gpt-only -NonInteractive -SetupAgyTitle -SetupAgyAllowHc -SetupCodexAllowHc
             if (Test-Path (Join-Path $homeB '.gemini')) { throw "gpt-only leaked .gemini" }
-            $ruleFile = Join-Path $homeB '.codex\rules\herdr-multi-model-kit.rules'
-            if (-not (Test-Path $ruleFile)) { throw "Missing Codex rules file" }
+            if (Test-Path (Join-Path $rulesB 'herdr-multi-model-kit.rules')) { throw "Legacy Codex rule was not migrated/removed" }
+            $ruleFile = Join-Path $rulesB 'caliper.rules'
+            if (-not (Test-Path $ruleFile)) { throw "Missing caliper.rules file" }
             & .\install.ps1 -Uninstall
-            if (Test-Path $ruleFile) { throw "Uninstall left Codex rules file" }
+            if (Test-Path $ruleFile) { throw "Uninstall left caliper.rules file" }
 
             # 3. hc-spawn.ps1, hc-send.ps1 (spill + stuck exit 10), hc-handoff.ps1
             $longPrompt = ("line1`nline2`n" * 40)

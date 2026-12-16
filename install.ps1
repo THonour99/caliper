@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
     [ValidateSet('auto', 'grok', 'claude', 'gemini-gpt', 'gpt-only')]
-    [string]$Profile = $(if ($env:HERDR_KIT_PROFILE) { $env:HERDR_KIT_PROFILE } else { 'auto' }),
-    [string]$CodexMainModel = $(if ($env:HERDR_KIT_MAIN_MODEL) { $env:HERDR_KIT_MAIN_MODEL } else { 'gpt-6.3-astra' }),
-    [string]$CodexSearchModel = $(if ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.3-astra' }),
-    [string]$Ref = $(if ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
+    [string]$Profile = $(if ($env:CALIPER_PROFILE) { $env:CALIPER_PROFILE } elseif ($env:HERDR_KIT_PROFILE) { $env:HERDR_KIT_PROFILE } else { 'auto' }),
+    [string]$CodexMainModel = $(if ($env:CALIPER_MAIN_MODEL) { $env:CALIPER_MAIN_MODEL } elseif ($env:HERDR_KIT_MAIN_MODEL) { $env:HERDR_KIT_MAIN_MODEL } else { 'gpt-6.3-astra' }),
+    [string]$CodexSearchModel = $(if ($env:CALIPER_SEARCH_MODEL) { $env:CALIPER_SEARCH_MODEL } elseif ($env:HERDR_KIT_SEARCH_MODEL) { $env:HERDR_KIT_SEARCH_MODEL } else { 'gpt-6.3-astra' }),
+    [string]$Ref = $(if ($env:CALIPER_REF) { $env:CALIPER_REF } elseif ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
     [switch]$DisableFast,
     [switch]$FixPath,
     [switch]$SetupAgyTitle,
@@ -16,9 +16,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repoSlug = 'THonour99/herdr-multi-model-kit'
+$repoSlug = 'THonour99/caliper'
 $tempDir = $null
-$skillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
+$skillDst = Join-Path $env:USERPROFILE '.agents\skills\caliper'
+$legacySkillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
 $tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
 $managedTemplates = @(
     'codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-review-high.md',
@@ -28,13 +29,17 @@ $managedTemplates = @(
 
 if ($Uninstall) {
     Write-Host "==========================================================" -ForegroundColor Yellow
-    Write-Host "  Herdr Multi-Model Dev Kit - Uninstall (Windows)" -ForegroundColor Yellow
+    Write-Host "  Caliper - Uninstall (Windows)" -ForegroundColor Yellow
     Write-Host "==========================================================`n" -ForegroundColor Yellow
     if (Test-Path $skillDst) {
         Remove-Item -Recurse -Force $skillDst
         Write-Host "  [REMOVED] Skill -> $skillDst" -ForegroundColor Green
     } else {
         Write-Host "  [SKIP]    Skill not installed ($skillDst)" -ForegroundColor DarkGray
+    }
+    if (Test-Path $legacySkillDst) {
+        Remove-Item -Recurse -Force $legacySkillDst
+        Write-Host "  [REMOVED] Legacy skill -> $legacySkillDst" -ForegroundColor Green
     }
     $removed = @()
     foreach ($file in $managedTemplates) {
@@ -47,12 +52,14 @@ if ($Uninstall) {
     if ($removed.Count -gt 0) {
         Write-Host ("  [REMOVED] Templates -> {0}" -f ($removed -join ', ')) -ForegroundColor Green
     } else {
-        Write-Host "  [SKIP]    No kit-managed templates found in $tplDst" -ForegroundColor DarkGray
+        Write-Host "  [SKIP]    No Caliper-managed templates found in $tplDst" -ForegroundColor DarkGray
     }
-    $codexRuleFile = Join-Path $env:USERPROFILE '.codex\rules\herdr-multi-model-kit.rules'
-    if (Test-Path $codexRuleFile) {
-        Remove-Item -Force $codexRuleFile
-        Write-Host "  [REMOVED] Codex rule -> $codexRuleFile" -ForegroundColor Green
+    foreach ($ruleName in @('caliper.rules', 'herdr-multi-model-kit.rules')) {
+        $codexRuleFile = Join-Path $env:USERPROFILE (".codex\rules\$ruleName")
+        if (Test-Path $codexRuleFile) {
+            Remove-Item -Force $codexRuleFile
+            Write-Host "  [REMOVED] Codex rule -> $codexRuleFile" -ForegroundColor Green
+        }
     }
     Write-Host "`nUninstall complete (your personal config.toml, PATH, and custom templates were untouched)." -ForegroundColor Green
     return
@@ -63,10 +70,10 @@ try {
     $scriptPath = $MyInvocation.MyCommand.Path
     $kitRoot = if (-not [string]::IsNullOrWhiteSpace($scriptPath)) { Split-Path -Parent $scriptPath } else { $null }
 
-    if ([string]::IsNullOrWhiteSpace($kitRoot) -or -not (Test-Path (Join-Path $kitRoot 'skills\hc-multi-model-dev\SKILL.md'))) {
-        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("herdr-multi-model-kit-" + [guid]::NewGuid().ToString('N'))
+    if ([string]::IsNullOrWhiteSpace($kitRoot) -or -not (Test-Path (Join-Path $kitRoot 'skills\caliper\SKILL.md'))) {
+        $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("caliper-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
-        $zipPath = Join-Path $tempDir 'kit.zip'
+        $zipPath = Join-Path $tempDir 'caliper.zip'
         if ($Ref -match '^refs/') {
             $zipUrl = "https://github.com/$repoSlug/archive/$Ref.zip"
         } elseif ($Ref -match '^v\d+\.\d+\.\d+') {
@@ -78,18 +85,18 @@ try {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
         Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
         Expand-Archive -Path $zipPath -DestinationPath $tempDir -Force
-        $extracted = Get-ChildItem -Path $tempDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'skills\hc-multi-model-dev\SKILL.md') } | Select-Object -First 1
+        $extracted = Get-ChildItem -Path $tempDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'skills\caliper\SKILL.md') } | Select-Object -First 1
         if (-not $extracted) {
-            throw "Downloaded archive did not contain skills/hc-multi-model-dev/SKILL.md."
+            throw "Downloaded archive did not contain skills/caliper/SKILL.md."
         }
         $kitRoot = $extracted.FullName
     }
 
-    $skillSrc = Join-Path $kitRoot 'skills\hc-multi-model-dev'
+    $skillSrc = Join-Path $kitRoot 'skills\caliper'
     $tplSrc   = Join-Path $kitRoot 'herdr-templates'
 
     Write-Host "==========================================================" -ForegroundColor Cyan
-    Write-Host "  Herdr Multi-Model Dev Kit - Guided Installer (Windows)" -ForegroundColor Cyan
+    Write-Host "  Caliper - Guided Installer (Windows)" -ForegroundColor Cyan
     Write-Host "==========================================================`n" -ForegroundColor Cyan
 
     # 1. Detect installed CLIs
@@ -133,7 +140,8 @@ try {
     }
 
     # 2. Choose Profile & Fast Mode (Interactive or Non-Interactive)
-    $enableFast = -not ($DisableFast.IsPresent -or $env:HERDR_KIT_FAST -eq '0' -or $env:HERDR_KIT_FAST -eq 'false')
+    $fastEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_FAST)) { $env:CALIPER_FAST } else { $env:HERDR_KIT_FAST }
+    $enableFast = -not ($DisableFast.IsPresent -or $fastEnv -eq '0' -or $fastEnv -eq 'false')
     $selectedProfile = $Profile
     if ($selectedProfile -eq 'auto') {
         if ($NonInteractive) {
@@ -166,7 +174,7 @@ try {
                 $enableFast = $false
             }
 
-            $explicitSearch = $PSBoundParameters.ContainsKey('CodexSearchModel') -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_SEARCH_MODEL))
+            $explicitSearch = $PSBoundParameters.ContainsKey('CodexSearchModel') -or (-not [string]::IsNullOrWhiteSpace($env:CALIPER_SEARCH_MODEL)) -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_SEARCH_MODEL))
             $customMain = Read-Host "Codex main model (default: $CodexMainModel)"
             if (-not [string]::IsNullOrWhiteSpace($customMain)) {
                 $CodexMainModel = $customMain.Trim()
@@ -185,11 +193,16 @@ try {
 
     $kitVersionFile = Join-Path $kitRoot 'VERSION'
     $kitVersion = if (Test-Path $kitVersionFile) { (Get-Content -Path $kitVersionFile -Raw -Encoding UTF8).Trim() } else { 'unknown' }
-    $isUpgrade = Test-Path (Join-Path $skillDst 'SKILL.md')
+    $hasLegacySkill = Test-Path $legacySkillDst
+    $isUpgrade = (Test-Path (Join-Path $skillDst 'SKILL.md')) -or $hasLegacySkill
     $prevVersionFile = Join-Path $skillDst '.kit-version'
-    $prevVersion = if (Test-Path $prevVersionFile) { (Get-Content -Path $prevVersionFile -Raw -Encoding UTF8).Trim() } elseif ($isUpgrade) { 'pre-1.0.2' } else { '' }
-    if ($isUpgrade) {
-        Write-Host "  [UPGRADE] Updating hc-multi-model-dev ($prevVersion -> $kitVersion) with clean references/scripts sync." -ForegroundColor Cyan
+    $legacyVersionFile = Join-Path $legacySkillDst '.kit-version'
+    $prevVersion = if (Test-Path $prevVersionFile) { (Get-Content -Path $prevVersionFile -Raw -Encoding UTF8).Trim() } elseif (Test-Path $legacyVersionFile) { (Get-Content -Path $legacyVersionFile -Raw -Encoding UTF8).Trim() } elseif ($isUpgrade) { 'pre-1.0.2' } else { '' }
+    if ($hasLegacySkill) {
+        Remove-Item -Recurse -Force $legacySkillDst
+        Write-Host "  [MIGRATE] Removed legacy skill 'hc-multi-model-dev' ($prevVersion) -> installing 'caliper' ($kitVersion)." -ForegroundColor Cyan
+    } elseif ($isUpgrade) {
+        Write-Host "  [UPGRADE] Updating caliper ($prevVersion -> $kitVersion) with clean references/scripts sync." -ForegroundColor Cyan
     }
 
     # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
@@ -338,8 +351,10 @@ try {
         $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
         $pyCmd   = Get-Command python -ErrorAction SilentlyContinue
 
-        $wantTitle = $SetupAgyTitle.IsPresent -or ($env:HERDR_KIT_AGY_TITLE -eq '1') -or ($env:HERDR_KIT_AGY_TITLE -eq 'true')
-        $wantAllow = $SetupAgyAllowHc.IsPresent -or ($env:HERDR_KIT_AGY_ALLOW_HC -eq '1') -or ($env:HERDR_KIT_AGY_ALLOW_HC -eq 'true')
+        $titleEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_AGY_TITLE)) { $env:CALIPER_AGY_TITLE } else { $env:HERDR_KIT_AGY_TITLE }
+        $allowEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_AGY_ALLOW_HC)) { $env:CALIPER_AGY_ALLOW_HC } else { $env:HERDR_KIT_AGY_ALLOW_HC }
+        $wantTitle = $SetupAgyTitle.IsPresent -or ($titleEnv -eq '1') -or ($titleEnv -eq 'true')
+        $wantAllow = $SetupAgyAllowHc.IsPresent -or ($allowEnv -eq '1') -or ($allowEnv -eq 'true')
 
         if (-not $NonInteractive) {
             if (-not $wantTitle) {
@@ -536,16 +551,22 @@ print(", ".join(changed))
     }
 
     # Optional Codex execpolicy rule for gpt-only / Codex coordinators (excludes hc server/exec/file)
-    $wantCodexAllow = $SetupCodexAllowHc.IsPresent -or ($env:HERDR_KIT_CODEX_ALLOW_HC -eq '1') -or ($env:HERDR_KIT_CODEX_ALLOW_HC -eq 'true')
+    $codexAllowEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_CODEX_ALLOW_HC)) { $env:CALIPER_CODEX_ALLOW_HC } else { $env:HERDR_KIT_CODEX_ALLOW_HC }
+    $wantCodexAllow = $SetupCodexAllowHc.IsPresent -or ($codexAllowEnv -eq '1') -or ($codexAllowEnv -eq 'true')
+    $codexRulesDir = Join-Path $env:USERPROFILE '.codex\rules'
+    $legacyCodexRule = Join-Path $codexRulesDir 'herdr-multi-model-kit.rules'
     if ($hasCodex -and ($selectedProfile -eq 'gpt-only' -or $wantCodexAllow)) {
         if (-not $NonInteractive -and -not $wantCodexAllow) {
-            $ansCodex = Read-Host "  Add minimal hc collaboration rule to ~/.codex/rules/herdr-multi-model-kit.rules (for Codex coordinator)? [Y/n]"
+            $ansCodex = Read-Host "  Add minimal hc collaboration rule to ~/.codex/rules/caliper.rules (for Codex coordinator)? [Y/n]"
             $wantCodexAllow = [string]::IsNullOrWhiteSpace($ansCodex) -or ($ansCodex.Trim() -match '^[Yy]')
         }
         if ($wantCodexAllow) {
-            $codexRulesDir = Join-Path $env:USERPROFILE '.codex\rules'
             New-Item -ItemType Directory -Force -Path $codexRulesDir | Out-Null
-            $codexRulePath = Join-Path $codexRulesDir 'herdr-multi-model-kit.rules'
+            if (Test-Path $legacyCodexRule) {
+                Remove-Item -Force $legacyCodexRule
+                Write-Host "  [MIGRATE] Removed legacy Codex rule -> $legacyCodexRule" -ForegroundColor Cyan
+            }
+            $codexRulePath = Join-Path $codexRulesDir 'caliper.rules'
             $hcCandidates = @('"hc"', '"hc.exe"')
             $hcCmdObj = Get-Command hc -ErrorAction SilentlyContinue
             if ($hcCmdObj -and $hcCmdObj.Source) {
@@ -554,7 +575,7 @@ print(", ".join(changed))
             }
             $hcList = ($hcCandidates | Select-Object -Unique) -join ', '
             $ruleBody = @(
-                '# Managed by herdr-multi-model-kit (safe to remove via install.ps1 -Uninstall).',
+                '# Managed by caliper (safe to remove via install.ps1 -Uninstall).',
                 '# Allows Herdr multi-pane collaboration subcommands outside sandbox, excluding',
                 '# destructive/host-wide subcommands like hc server, hc exec, and hc file.',
                 'prefix_rule(',
@@ -583,13 +604,13 @@ print(", ".join(changed))
 
     if ($isUpgrade) {
         Write-Host "`n  [UPGRADE NOTE] Restart any running 'agy' / 'codex' sessions to load the updated skill & templates." -ForegroundColor Cyan
-        Write-Host "  [UPGRADE NOTE] Project AGENTS.md overrides global SKILL.md: check existing repos for outdated model/template names." -ForegroundColor Cyan
+        Write-Host "  [UPGRADE NOTE] Project AGENTS.md overrides global SKILL.md: check existing repos for outdated skill/model names." -ForegroundColor Cyan
     }
 
     Write-Host "`n==========================================================" -ForegroundColor Green
     Write-Host "  Installation Complete! Next Step:" -ForegroundColor Green
     Write-Host "  Open any project in Herdr and tell your coordinator:" -ForegroundColor Green
-    Write-Host '  "Generate AGENTS.md for this repo using hc-multi-model-dev"' -ForegroundColor White
+    Write-Host '  "Generate AGENTS.md for this repo using caliper"' -ForegroundColor White
     Write-Host "==========================================================" -ForegroundColor Green
 } finally {
     if ($tempDir -and (Test-Path $tempDir)) {

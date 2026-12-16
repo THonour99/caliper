@@ -1,4 +1,4 @@
-# Herdr Multi-Model Dev Kit 完整使用教程
+# Caliper 完整使用教程
 
 这份教程面向首次上手的开发者，覆盖 **环境准备 → 安装/切档 → 30 秒验通 → 完整任务实战 → 分屏控制 → 思考档位与省额口诀 → 高频口令速查**。
 
@@ -22,19 +22,19 @@
 
 - **Windows（PowerShell 5.1 / PowerShell 7 均可）**：
   ```powershell
-  irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
   ```
 - **macOS / Linux**：
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh | bash
   ```
 
 向导会自动完成：
 1. 检测本机已安装 CLI（缺失 `hc` / `codex` 时给安装提示）；
 2. 引导选择协作档位、是否启用 Codex Fast 模式（默认开启）、自定义模型 ID（修改主模型后，搜索模型默认值自动跟随）；
-3. 安装全局技能至 `~/.agents/skills/hc-multi-model-dev/`，并按所选档位部署对应 Herdr 模板；
+3. 安装全局技能至 `~/.agents/skills/caliper/`，并按所选档位部署对应 Herdr 模板；
 4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`；
-5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`）；若选择 `gpt-only`（或显式传 `-SetupCodexAllowHc` / `--setup-codex-allow-hc`），可选一键写入 `~/.codex/rules/herdr-multi-model-kit.rules` 放行 Codex 主控调用 `hc` 协作子命令（自动排除 `server/exec/file`，且不碰 `.gemini`）。
+5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`）；若选择 `gpt-only`（或显式传 `-SetupCodexAllowHc` / `--setup-codex-allow-hc`），可选一键写入 `~/.codex/rules/caliper.rules` 放行 Codex 主控调用 `hc` 协作子命令（自动排除 `server/exec/file`，且不碰 `.gemini`）。
 
 ### 2.2 一键切换档位（如切到全 GPT `gpt-only`）
 
@@ -42,20 +42,20 @@
 
 ```powershell
 # Windows：一行切到全 GPT（gpt-only）
-$env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
 
 # Windows：切到全 GPT 且关闭 Fast 模式（省约一半 Codex 额度）
-$env:HERDR_KIT_PROFILE='gpt-only'; $env:HERDR_KIT_FAST='0'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; $env:CALIPER_FAST='0'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
 ```
 
 ```bash
 # macOS / Linux：一行切到全 GPT（gpt-only）
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
-  | HERDR_KIT_PROFILE=gpt-only bash -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+  | CALIPER_PROFILE=gpt-only bash -s -- --yes
 
 # macOS / Linux：关闭 Fast 模式并自定义模型
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
-  | HERDR_KIT_PROFILE=gpt-only HERDR_KIT_FAST=0 HERDR_KIT_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+  | CALIPER_PROFILE=gpt-only CALIPER_FAST=0 CALIPER_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
 ```
 
 > **提示**：如果你关闭了 Fast 模式，但个人 `~/.codex/config.toml` 里仍写着 `service_tier = "priority"`，安装向导会在第 4 步提醒你按需注释该行。
@@ -83,7 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
   ```bash
   codex --no-daemon -m gpt-6.3-astra -c model_reasoning_effort=medium
   ```
-  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；安装向导在 `gpt-only` 下支持一键写入 `~/.codex/rules/herdr-multi-model-kit.rules` 放行 `hc` 协作子命令。派发与续发长任务时同样推荐走 `hc-spawn` / `hc-send`，自动规避 Windows ConPTY 粘贴吞回车。
+  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；安装向导在 `gpt-only` 下支持一键写入 `~/.codex/rules/caliper.rules` 放行 `hc` 协作子命令。派发与续发长任务时同样推荐走 `hc-spawn` / `hc-send`，自动规避 Windows ConPTY 粘贴吞回车。
 
 ### Step 2：30 秒首测 `hc` 真开子窗
 在主控窗中直接发送：
@@ -97,9 +97,9 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 ### Step 3：60 秒给当前仓库生成 `AGENTS.md`
 每个项目根目录只需一份 ~25~40 行的薄配置 `AGENTS.md`（与全局规则严格隔离）。在主控窗发送对应口令：
 - **嵌入式项目（MCU / RTOS / BSP / 固件）**：
-  > 按 `hc-multi-model-dev` 的嵌入式模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+  > 按 `caliper` 的嵌入式模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
 - **通用项目（后端 / 前端 / 工具脚本）**：
-  > 按 `hc-multi-model-dev` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
+  > 按 `caliper` 的通用模板，结合当前仓库生成一份 `AGENTS.md`（先出草案给我过目）。
 
 审完草案确认落盘后，该项目即具备专属的硬红线、构建/单测门禁、高危目录清单与活文档同步映射（可参考 [嵌入式示例](../examples/AGENTS.embedded.example.md) 与 [Web/后端示例](../examples/AGENTS.webapp.example.md)）。
 
@@ -171,9 +171,9 @@ Herdr 原生支持两种视图形态，且运行中可随时无损互转：
 | 想要做什么 | 直接对主控说 |
 |---|---|
 | 首次验通开窗 | `用 codex-search 扫一下本仓库的构建与测试命令并回报` |
-| 生成项目规则（嵌入式） | `按 hc-multi-model-dev 的嵌入式模板，结合当前仓库生成 AGENTS.md（先出草案给我过目）` |
-| 生成项目规则（通用） | `按 hc-multi-model-dev 的通用模板，结合当前仓库生成 AGENTS.md（先出草案给我过目）` |
-| 正式功能开发 | `按 hc-multi-model-dev 多模型流程实现 <需求>：先出接口/文件白名单方案给我确认，再派 codex-impl 施工并走净室审查` |
+| 生成项目规则（嵌入式） | `按 caliper 的嵌入式模板，结合当前仓库生成 AGENTS.md（先出草案给我过目）` |
+| 生成项目规则（通用） | `按 caliper 的通用模板，结合当前仓库生成 AGENTS.md（先出草案给我过目）` |
+| 正式功能开发 | `按 caliper 多模型流程实现 <需求>：先出接口/文件白名单方案给我确认，再派 codex-impl 施工并走净室审查` |
 | 0→1 重大架构 | `先起草 <模块> 架构与接口草案，用 codex-arch 做 1 轮 3 问挑刺后再给我拍板` |
 | 并行多模块开发 | `把 <模块A> 和 <模块B> 拆成互斥白名单，并行开 2 个 codex-impl 施工，共享配置最后你统一收口构建` |
 | 高危改动复核 | `本次改动命中高危路径，完工后走高危净室审查，实跑构建和单测后再汇报` |
@@ -183,7 +183,7 @@ Herdr 原生支持两种视图形态，且运行中可随时无损互转：
 | 改前爆炸半径预查 | `改 <接口/配置> 前先派 codex-search 扫一遍所有下游调用方、实际构建链接路径和关联测试，再定白名单` |
 | 性能/资源优化验收 | `本次优化前后按同口径采集基线并对比数字，有异常波动或测量局限请显式解释` |
 | 阶段末换清爽主控 | `用 hc-handoff 自动采集当前分支/HEAD/存活子窗并生成 15 行交接快照（加 -OpenTab 直接开新主控窗接棒）` |
-| 阶段收尾体检 | `本阶段已验收，按 hc-multi-model-dev 有界自纠正规则做一次规则体检（没踩坑就跳过）` |
+| 阶段收尾体检 | `本阶段已验收，按 caliper 有界自纠正规则做一次规则体检（没踩坑就跳过）` |
 
 ---
 

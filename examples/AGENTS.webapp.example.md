@@ -1,6 +1,6 @@
 # AGENTS.md — `order-service`（Web / 后端项目示例）
 
-> 本文件为脱敏示例，展示如何在 TypeScript / Node 或 Python 服务端仓库中对接全局 `hc-multi-model-dev`。
+> 本文件为脱敏示例，展示如何在 TypeScript / Node 或 Python 服务端仓库中对接全局 `caliper`。
 
 ## 1. 技术栈与客观验收门禁
 - **运行栈**：Node.js 22 + TypeScript + PostgreSQL（Prisma）。
@@ -27,6 +27,6 @@
 - 顶部标明 `Status: Historical / Frozen` 的 RFC/方案评审稿不再维护
 
 ## 5. 协作与 Git 卫生
-- 遵循全局 `hc-multi-model-dev`；未经明确确认不改代码、不执行生产迁移、不 `git commit/push`。
+- 遵循全局 `caliper`；未经明确确认不改代码、不执行生产迁移、不 `git commit/push`。
 - 提交格式：`<type>(<scope>): <简明摘要>`；显式按路径 `git add <paths>`，禁 `git add -A`。
 - 排除入库：`AGENTS.md`、`.env`、`.env.local`、本地覆盖日志与构建产物。

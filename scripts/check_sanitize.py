@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pre-commit / pre-push / CI sanitization gate for herdr-multi-model-kit.
+Pre-commit / pre-push / CI sanitization gate for caliper.
 
 Blocks accidental leaks of:
   1. Forbidden local/secret filenames (.env, config.toml, *.local.*, keys)

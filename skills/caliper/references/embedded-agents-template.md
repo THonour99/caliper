@@ -1,6 +1,6 @@
 # Embedded Project `AGENTS.md` Starter Template (MCU / RTOS / BSP / Safety-Critical Firmware)
 
-Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32, RISC-V, etc.). Keep generic Herdr orchestration, Fast/thinking tiers, and bounded self-correction in global `hc-multi-model-dev`; keep **only this project's hardware invariants, gates, high-risk paths, and doc sync map** here.
+Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32, RISC-V, etc.). Keep generic Herdr orchestration, Fast/thinking tiers, and bounded self-correction in global `caliper`; keep **only this project's hardware invariants, gates, high-risk paths, and doc sync map** here.
 
 ```markdown
 # AGENTS.md — <Embedded Project Name>
@@ -33,7 +33,7 @@ Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32,
 - Draft proposals (`待确认`) or old blueprints (`Status: Historical / Frozen`) are not maintained as current truth.
 
 ## 5. Collaboration & Git Hygiene
-- Follow global `hc-multi-model-dev` (Neon orchestrates/gates -> `codex-impl` implements -> clean-room P0/P1 review -> evidence-based sign-off).
+- Follow global `caliper` (Neon orchestrates/gates -> `codex-impl` implements -> clean-room P0/P1 review -> evidence-based sign-off).
 - On-board flashing / HIL verification requires explicit user authorization (`embedded-hw-verify`).
 - Never modify code, flash hardware, or `git commit/push` without explicit user approval.
 - Commit format: `<type>(<scope>): <concise summary>`；stage explicitly (`git add <paths>`), never `git add -A`.

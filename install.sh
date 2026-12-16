@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_SLUG="THonour99/herdr-multi-model-kit"
-REF="${HERDR_KIT_REF:-main}"
-PROFILE="${HERDR_KIT_PROFILE:-auto}"
-CODEX_MAIN_MODEL="${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}"
-CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.3-astra}"
+REPO_SLUG="THonour99/caliper"
+REF="${CALIPER_REF:-${HERDR_KIT_REF:-main}}"
+PROFILE="${CALIPER_PROFILE:-${HERDR_KIT_PROFILE:-auto}}"
+CODEX_MAIN_MODEL="${CALIPER_MAIN_MODEL:-${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}}"
+CODEX_SEARCH_MODEL="${CALIPER_SEARCH_MODEL:-${HERDR_KIT_SEARCH_MODEL:-gpt-6.3-astra}}"
 EXPLICIT_SEARCH=0
-[[ -n "${HERDR_KIT_SEARCH_MODEL:-}" ]] && EXPLICIT_SEARCH=1
-ENABLE_FAST="${HERDR_KIT_FAST:-1}"
-SETUP_AGY_TITLE="${HERDR_KIT_AGY_TITLE:-0}"
-SETUP_AGY_ALLOW_HC="${HERDR_KIT_AGY_ALLOW_HC:-0}"
-SETUP_CODEX_ALLOW_HC="${HERDR_KIT_CODEX_ALLOW_HC:-0}"
+[[ -n "${CALIPER_SEARCH_MODEL:-${HERDR_KIT_SEARCH_MODEL:-}}" ]] && EXPLICIT_SEARCH=1
+ENABLE_FAST="${CALIPER_FAST:-${HERDR_KIT_FAST:-1}}"
+SETUP_AGY_TITLE="${CALIPER_AGY_TITLE:-${HERDR_KIT_AGY_TITLE:-0}}"
+SETUP_AGY_ALLOW_HC="${CALIPER_AGY_ALLOW_HC:-${HERDR_KIT_AGY_ALLOW_HC:-0}}"
+SETUP_CODEX_ALLOW_HC="${CALIPER_CODEX_ALLOW_HC:-${HERDR_KIT_CODEX_ALLOW_HC:-0}}"
 NON_INTERACTIVE=0
 UNINSTALL=0
 
@@ -69,13 +69,14 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
+SKILL_DST="$HOME/.agents/skills/caliper"
+LEGACY_SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
 MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md agy-hydrogen-review.md)
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
   echo "=========================================================="
-  echo "  Herdr Multi-Model Dev Kit - Uninstall (Unix)"
+  echo "  Caliper - Uninstall (Unix)"
   echo "=========================================================="
   echo ""
   if [[ -d "$SKILL_DST" ]]; then
@@ -83,6 +84,10 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
     echo "  [REMOVED] Skill -> $SKILL_DST"
   else
     echo "  [SKIP]    Skill not installed ($SKILL_DST)"
+  fi
+  if [[ -d "$LEGACY_SKILL_DST" ]]; then
+    rm -rf "$LEGACY_SKILL_DST"
+    echo "  [REMOVED] Legacy skill -> $LEGACY_SKILL_DST"
   fi
   REMOVED=()
   for f in "${MANAGED_TEMPLATES[@]}"; do
@@ -94,12 +99,14 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   if [[ "${#REMOVED[@]}" -gt 0 ]]; then
     echo "  [REMOVED] Templates -> ${REMOVED[*]}"
   else
-    echo "  [SKIP]    No kit-managed templates found in $TPL_DST"
+    echo "  [SKIP]    No Caliper-managed templates found in $TPL_DST"
   fi
-  if [[ -f "$HOME/.codex/rules/herdr-multi-model-kit.rules" ]]; then
-    rm -f "$HOME/.codex/rules/herdr-multi-model-kit.rules"
-    echo "  [REMOVED] Codex rule -> $HOME/.codex/rules/herdr-multi-model-kit.rules"
-  fi
+  for rule_name in caliper.rules herdr-multi-model-kit.rules; do
+    if [[ -f "$HOME/.codex/rules/$rule_name" ]]; then
+      rm -f "$HOME/.codex/rules/$rule_name"
+      echo "  [REMOVED] Codex rule -> $HOME/.codex/rules/$rule_name"
+    fi
+  done
   echo ""
   echo "Uninstall complete (your personal config.toml and custom templates were untouched)."
   exit 0
@@ -117,7 +124,7 @@ trap cleanup EXIT
 KIT_ROOT=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   CANDIDATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  if [[ -f "$CANDIDATE_ROOT/skills/hc-multi-model-dev/SKILL.md" ]]; then
+  if [[ -f "$CANDIDATE_ROOT/skills/caliper/SKILL.md" ]]; then
     KIT_ROOT="$CANDIDATE_ROOT"
   fi
 fi
@@ -133,19 +140,19 @@ if [[ -z "$KIT_ROOT" ]]; then
   fi
   echo "[Bootstrap] Downloading $REPO_SLUG ($REF)..."
   curl -fsSL "$TAR_URL" | tar -xz -C "$TEMP_DIR"
-  KIT_ROOT="$(find "$TEMP_DIR" -maxdepth 4 -name SKILL.md -path '*/skills/hc-multi-model-dev/SKILL.md' -exec dirname {} \; | head -n 1)"
+  KIT_ROOT="$(find "$TEMP_DIR" -maxdepth 4 -name SKILL.md -path '*/skills/caliper/SKILL.md' -exec dirname {} \; | head -n 1)"
   if [[ -z "$KIT_ROOT" ]]; then
-    echo "[ERROR] Downloaded archive did not contain skills/hc-multi-model-dev/SKILL.md" >&2
+    echo "[ERROR] Downloaded archive did not contain skills/caliper/SKILL.md" >&2
     exit 1
   fi
   KIT_ROOT="$(cd "$KIT_ROOT/../.." && pwd)"
 fi
 
-SKILL_SRC="$KIT_ROOT/skills/hc-multi-model-dev"
+SKILL_SRC="$KIT_ROOT/skills/caliper"
 TPL_SRC="$KIT_ROOT/herdr-templates"
 
 echo "=========================================================="
-echo "  Herdr Multi-Model Dev Kit - Guided Installer (Unix)"
+echo "  Caliper - Guided Installer (Unix)"
 echo "=========================================================="
 echo ""
 
@@ -241,14 +248,21 @@ KIT_VERSION="unknown"
 [[ -f "$KIT_ROOT/VERSION" ]] && KIT_VERSION="$(tr -d '\r\n' < "$KIT_ROOT/VERSION")"
 IS_UPGRADE=0
 PREV_VERSION=""
-if [[ -f "$SKILL_DST/SKILL.md" ]]; then
+if [[ -f "$SKILL_DST/SKILL.md" || -d "$LEGACY_SKILL_DST" ]]; then
   IS_UPGRADE=1
   if [[ -f "$SKILL_DST/.kit-version" ]]; then
     PREV_VERSION="$(tr -d '\r\n' < "$SKILL_DST/.kit-version")"
+  elif [[ -f "$LEGACY_SKILL_DST/.kit-version" ]]; then
+    PREV_VERSION="$(tr -d '\r\n' < "$LEGACY_SKILL_DST/.kit-version")"
   else
     PREV_VERSION="pre-1.0.2"
   fi
-  echo "  [UPGRADE] Updating hc-multi-model-dev ($PREV_VERSION -> $KIT_VERSION) with clean references/scripts sync."
+  if [[ -d "$LEGACY_SKILL_DST" ]]; then
+    rm -rf "$LEGACY_SKILL_DST"
+    echo "  [MIGRATE] Removed legacy skill 'hc-multi-model-dev' ($PREV_VERSION) -> installing 'caliper' ($KIT_VERSION)."
+  else
+    echo "  [UPGRADE] Updating caliper ($PREV_VERSION -> $KIT_VERSION) with clean references/scripts sync."
+  fi
 fi
 
 # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
@@ -519,13 +533,17 @@ WANT_CODEX_ALLOW=0
 [[ "$SETUP_CODEX_ALLOW_HC" == "1" || "$SETUP_CODEX_ALLOW_HC" == "true" ]] && WANT_CODEX_ALLOW=1
 if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_ALLOW" -eq 1 ) ]]; then
   if [[ "$NON_INTERACTIVE" -eq 0 && "$WANT_CODEX_ALLOW" -eq 0 && -r /dev/tty ]]; then
-    read -r -p "  Add minimal hc collaboration rule to ~/.codex/rules/herdr-multi-model-kit.rules (for Codex coordinator)? [Y/n]: " ANS_CODEX </dev/tty
+    read -r -p "  Add minimal hc collaboration rule to ~/.codex/rules/caliper.rules (for Codex coordinator)? [Y/n]: " ANS_CODEX </dev/tty
     [[ -z "$ANS_CODEX" || "$ANS_CODEX" =~ ^[Yy] ]] && WANT_CODEX_ALLOW=1
   fi
   if [[ "$WANT_CODEX_ALLOW" -eq 1 ]]; then
     CODEX_RULES_DIR="$HOME/.codex/rules"
     mkdir -p "$CODEX_RULES_DIR"
-    CODEX_RULE_PATH="$CODEX_RULES_DIR/herdr-multi-model-kit.rules"
+    if [[ -f "$CODEX_RULES_DIR/herdr-multi-model-kit.rules" ]]; then
+      rm -f "$CODEX_RULES_DIR/herdr-multi-model-kit.rules"
+      echo "  [MIGRATE] Removed legacy Codex rule -> $CODEX_RULES_DIR/herdr-multi-model-kit.rules"
+    fi
+    CODEX_RULE_PATH="$CODEX_RULES_DIR/caliper.rules"
     HC_BIN="$(command -v hc 2>/dev/null || true)"
     if [[ -n "$HC_BIN" && "$HC_BIN" != "hc" ]]; then
       HC_LIST="\"hc\", \"$HC_BIN\""
@@ -533,7 +551,7 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_ALLOW" -
       HC_LIST="\"hc\""
     fi
     cat > "$CODEX_RULE_PATH" <<EOF
-# Managed by herdr-multi-model-kit (safe to remove via ./install.sh --uninstall).
+# Managed by caliper (safe to remove via ./install.sh --uninstall).
 # Allows Herdr multi-pane collaboration subcommands outside sandbox, excluding
 # destructive/host-wide subcommands like hc server, hc exec, and hc file.
 prefix_rule(
@@ -558,12 +576,12 @@ fi
 if [[ "$IS_UPGRADE" -eq 1 ]]; then
   echo ""
   echo "  [UPGRADE NOTE] Restart any running 'agy' / 'codex' sessions to load the updated skill & templates."
-  echo "  [UPGRADE NOTE] Project AGENTS.md overrides global SKILL.md: check existing repos for outdated model/template names."
+  echo "  [UPGRADE NOTE] Project AGENTS.md overrides global SKILL.md: check existing repos for outdated skill/model names."
 fi
 
 echo ""
 echo "=========================================================="
 echo "  Installation Complete! Next Step:"
 echo "  Open any project in Herdr and tell your coordinator:"
-echo '  "Generate AGENTS.md for this repo using hc-multi-model-dev"'
+echo '  "Generate AGENTS.md for this repo using caliper"'
 echo "=========================================================="

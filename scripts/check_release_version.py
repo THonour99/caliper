@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Deterministic SemVer & Changelog release advisor / gate for herdr-multi-model-kit.
+Deterministic SemVer & Changelog release advisor / gate for caliper.
 
 Inspects commits since the latest `vX.Y.Z` Git tag using Conventional Commits:
   - BREAKING CHANGE or `<type>!:` -> MAJOR

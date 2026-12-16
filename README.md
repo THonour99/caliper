@@ -1,11 +1,11 @@
 <div align="center">
 
-# Herdr Multi-Model Dev Kit
+# Caliper
 
-**面向 Herdr (`hc`) 的轻量级多模型工程协作套件——把契约、并行施工、净室审查与实跑门禁做成开箱即用的流水线**
+**面向 Herdr (`hc`) 的轻量级多模型工程协作套件——用卡尺般的客观基线、并行施工、净室审查与实跑门禁约束 AI 交付**
 
-[![Sanitization Gate](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml)
-[![Latest Release](https://img.shields.io/github/v/release/THonour99/herdr-multi-model-kit?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/herdr-multi-model-kit/releases)
+[![Sanitization Gate](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml)
+[![Latest Release](https://img.shields.io/github/v/release/THonour99/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/caliper/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-秒极速安装免-git-clone)
 
@@ -20,11 +20,11 @@
 
 ---
 
-## 裸用多模型 vs 装上本 Kit
+## 裸用多模型 vs 使用 Caliper
 
-AI 协作最常见的事故不是写不出代码，而是**“看起来完工了，实测一跑就炸”**。本工具包把 6 类高频翻车点逐一做成了硬护栏：
+AI 协作最常见的事故不是写不出代码，而是**“看起来完工了，实测一跑就炸”**。Caliper 把 6 类高频翻车点逐一做成了硬护栏：
 
-| 裸用多模型时的常见痛点 | 使用 Herdr Multi-Model Kit 之后 |
+| 裸用多模型时的常见痛点 | 使用 Caliper 之后 |
 |---|---|
 | **口头宣称完工**，或误把旧构建日志当本次验证 | **客观实证门禁**：主控窗必须现场重跑构建/单测并核对退出码，未执行项强制标注 `UNVERIFIED` |
 | **同上下文自审**，写完代码顺着自己思路一路放行 | **一次性净室只读审查**：新开干净只读窗扫 `git diff`，仅报带 `file:line` 实证的 `P0/P1`，收完即销毁 |
@@ -42,45 +42,45 @@ AI 协作最常见的事故不是写不出代码，而是**“看起来完工了
 ### Windows（PowerShell 5.1 / 7）
 
 ```powershell
-irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
 ```
 
 ### macOS / Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh | bash
 ```
 
 > [!NOTE]
-> **原地升级零破坏**：随时重跑同一行命令即可升级到最新版，绝不改动你的 `~/.codex/config.toml` 或自定义模板。
+> **原地升级零残留**：随时重跑同一行命令即可升级到最新版（自动净空旧版 `references/` 与 `scripts/`、自动迁移旧名 `hc-multi-model-dev`），绝不改动你的 `~/.codex/config.toml` 或自定义模板。
 
 <details>
 <summary><b>高级安装选项</b>：锁定 Release 版本 / 一行切全 GPT / 关 Fast 省额 / 一键卸载</summary>
 
 ```powershell
 # Windows：锁定指定 Release Tag 安装（支持分支、vX.Y.Z 标签或 Commit SHA）
-$env:HERDR_KIT_REF='v1.0.1'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.ps1 | iex
+$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.ps1 | iex
 
 # Windows：一行免克隆直接切到全 GPT（gpt-only，自动清理互斥旧模板）
-$env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
 
 # Windows：本地克隆 + 非交互全配（加 -DisableFast 切回 Standard 省额）
-git clone https://github.com/THonour99/herdr-multi-model-kit.git
-cd herdr-multi-model-kit
+git clone https://github.com/THonour99/caliper.git
+cd caliper
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath -SetupAgyTitle -SetupAgyAllowHc
 
-# 一键干净卸载（仅清理 Kit 托管文件，不碰 config.toml / PATH / 自定义模板）
+# 一键干净卸载（仅清理 Caliper 托管文件，不碰 config.toml / PATH / 自定义模板）
 .\install.ps1 -Uninstall
 ```
 
 ```bash
 # macOS / Linux：锁定指定 Release Tag 安装
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.sh \
-  | HERDR_KIT_REF=v1.0.1 bash
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.sh \
+  | CALIPER_REF=v1.1.0 bash
 
-# macOS / Linux：一行切全 GPT（加 HERDR_KIT_FAST=0 切回 Standard 省额）
-curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
-  | HERDR_KIT_PROFILE=gpt-only bash -s -- --yes
+# macOS / Linux：一行切全 GPT（加 CALIPER_FAST=0 切回 Standard 省额）
+curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+  | CALIPER_PROFILE=gpt-only bash -s -- --yes
 
 # 一键干净卸载
 ./install.sh --uninstall
@@ -124,18 +124,18 @@ hc templates
 
 - **嵌入式仓库（MCU / RTOS / BSP / 固件）**：
   ```text
-  按 hc-multi-model-dev 的嵌入式模板，结合当前仓库生成一份 AGENTS.md（先出草案给我过目）
+  按 caliper 的嵌入式模板，结合当前仓库生成一份 AGENTS.md（先出草案给我过目）
   ```
 - **通用仓库（后端 / 前端 / 工具脚本）**：
   ```text
-  按 hc-multi-model-dev 的通用模板，结合当前仓库生成一份 AGENTS.md（先出草案给我过目）
+  按 caliper 的通用模板，结合当前仓库生成一份 AGENTS.md（先出草案给我过目）
   ```
 
 > 想先看成品长什么样？可参考脱敏示例：[嵌入式示例](examples/AGENTS.embedded.example.md) · [Web/后端示例](examples/AGENTS.webapp.example.md)。
 
 `AGENTS.md` 确认落盘后，日常开发按任务体量直接一句话驱动即可：
 - **1~2 行小改 / 纯问答**：直接问主控窗，零多余开窗；
-- **多文件功能开发 / 重构**：`按 hc-multi-model-dev 多模型流程推进：<你的需求>`；
+- **多文件功能开发 / 重构**：`按 caliper 多模型流程推进：<你的需求>`；
 - **0->1 重大接口冻结前**：加一句 `先用 codex-arch 3 问挑刺再施工`；
 - **长会话上下文快满**：运行 `scripts/hc-handoff.ps1`（或 `.sh`）一键生成 15 行交接快照，无缝切新窗。
 
@@ -170,7 +170,7 @@ flowchart LR
 
 ```text
 [全局层 · 由本 Kit 安装 · 跨项目共享零污染]
-├─ ~/.agents/skills/hc-multi-model-dev/
+├─ ~/.agents/skills/caliper/
 │   ├─ SKILL.md                           # 核心协作骨架（严格 <= 120 行）
 │   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff 辅助脚本
 │   └─ references/                        # 施工 / 审查 / 根因诊断 / 交接简报 + AGENTS.md 起步模板
@@ -206,7 +206,7 @@ flowchart LR
 在 Herdr 中对主控窗发出一句话，整条流水线自动闭环运转：
 
 ```text
-> 你：按 hc-multi-model-dev 多模型流程，给模块 A 补齐超时重试，别影响模块 B。
+> 你：按 caliper 多模型流程，给模块 A 补齐超时重试，别影响模块 B。
 
 [主控窗]
   1. 预检  hc-spawn 启动 codex-search 核对模块 A 调用链与爆炸半径（15s，用完即关）
@@ -242,7 +242,7 @@ flowchart LR
 <summary><b>完整仓库目录结构</b></summary>
 
 ```text
-herdr-multi-model-kit/
+caliper/
 ├── VERSION                                  # 单一真相 SemVer 版本号（与 CHANGELOG / Git Tag 对齐）
 ├── CHANGELOG.md                             # Keep a Changelog 中英双语变更记录
 ├── CONTRIBUTING.md                          # 贡献规范与 PR 门禁清单
@@ -250,7 +250,7 @@ herdr-multi-model-kit/
 ├── README.md / README.en.md                 # 中英双语项目主页
 ├── install.ps1 / install.sh                 # 跨平台远程/本地双模引导安装向导（支持分支/Tag/SHA）
 ├── docs/USAGE.md                            # 完整实战使用教程、分屏技巧、档位选型与高频口令速查
-├── skills/hc-multi-model-dev/
+├── skills/caliper/
 │   ├── SKILL.md                             # 全局多模型协作骨架（严格 <= 120 行）
 │   └── references/
 │       ├── brief-implementer.md             # 施工简报（含 Bug 复现与性能实测基线）
