@@ -1,34 +1,43 @@
+<div align="center">
+
 # Herdr Multi-Model Dev Kit
 
+**A lightweight multi-model engineering kit for Herdr (`hc`) — contracts, parallel implementation, clean-room reviews, and live verification gates out of the box**
+
 [![Sanitization Gate](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml)
-[![Latest Release](https://img.shields.io/github/v/release/THonour99/herdr-multi-model-kit?color=brightgreen)](https://github.com/THonour99/herdr-multi-model-kit/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#quick-install-one-liner-no-git-clone)
+[![Latest Release](https://img.shields.io/github/v/release/THonour99/herdr-multi-model-kit?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/herdr-multi-model-kit/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-second-quick-install-no-git-clone)
 
-[简体中文](README.md) | **English** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.md) · **English** · [Quick Install](#30-second-quick-install-no-git-clone) · [First 3 Steps](#what-to-do-right-after-install-3-steps) · [Architecture](#orchestration-pipeline) · [Session Preview](#what-a-real-session-looks-like) · [Handbook (CN)](docs/USAGE.md) · [Changelog](CHANGELOG.md)
 
-A lightweight multi-model engineering orchestration kit built for **Herdr APP (`hc`)**. It packages a **clean global orchestration skeleton, auto-adapted Herdr templates, clean-room read-only code review, objective verification gates, same-round doc sync, and bounded self-correction** into a drop-in engineering standard.
-
-> Built for embedded firmware (MCU / RTOS / BSP), backend, frontend, and multi-language repositories; **project rules stay strictly isolated from global rules with zero cross-project pollution**.  
-> Full handbook (Chinese): [docs/USAGE.md](docs/USAGE.md)
+</div>
 
 ---
 
-## Why This Kit?
-
-Addresses the 5 most common failure modes in AI-assisted multi-agent development with hard engineering guardrails:
-
-1. **No "Fake Done"**: Never trusts verbal completion claims or stale on-disk build logs; the coordinator must re-run objective build/test gates live and verify exit codes, explicitly marking unexecuted checks `UNVERIFIED`.
-2. **No Code/Test Bloat or Style Drift**: Implementers inspect adjacent golden samples before editing, keep minimal diffs and targeted tests, and clean-room reviewers flag over-engineering or broad style drift as `P1`.
-3. **No Review Churn (80/20 Risk Tiering)**: Trivial edits skip review; normal changes take a single clean-room `medium` pass; high-risk paths trigger cross-vendor or elevated clean-room review—strictly read-only, never `xhigh`, reporting only evidence-backed `P0/P1`.
-4. **No Stale Docs**: Code headers and comments remain the API source of truth; each repo's `AGENTS.md` defines a 3-5 line `code path -> living doc` map synced in the same delivery round.
-5. **No Rule Bloat or Cross-Project Leakage**: Enforces **bounded self-correction** (`SKILL.md <= 120` lines, project invariants `<= 15` items, preferring script/test enforcement over prose) and strict global vs. project separation.
+> [!TIP]
+> **In one sentence**: Packages **"Lead sets contracts -> Parallel implementation -> Clean-room read-only review -> Live build/test gates -> Same-round doc sync"** into a cross-platform CLI kit & Herdr template suite. Works automatically whether you run **Antigravity + Codex + Claude** or **Codex only (`gpt-only`)**, while keeping global and project rules strictly isolated.
 
 ---
 
-## Quick Install (One-Liner, No `git clone`)
+## Raw Multi-Agent vs. With This Kit
 
-The guided installer detects installed CLIs (`hc` / `codex` / `antigravity` / `grok` / `claude`), recommends the matching profile, installs only valid templates, and optionally configures coordinator integrations:
+The biggest risk in AI-assisted engineering isn't failing to generate code—it's **"looks done on the surface, breaks on build"**. This kit hardens the 6 most common failure modes:
+
+| Raw Multi-Agent Pain Points | With Herdr Multi-Model Kit |
+|---|---|
+| **Verbal "done" claims**, or citing stale on-disk build logs | **Objective Live Gates**: Coordinator re-runs build/test commands live and checks exit codes; skipped checks must be marked `UNVERIFIED` |
+| **Self-review bias** within the same authoring context | **Ephemeral Clean-Room Review**: Fresh read-only pane audits `git diff`, reports only evidence-backed `P0/P1` (`file:line`), then shuts down |
+| **Windows ConPTY swallows Enter** on long prompts (`idle` hang) | **`hc-spawn` / `hc-send` Recovery**: Auto-spills >300-char or multiline prompts to brief files + 3-step `hc keys enter` fallback + exit code `10` (`[STUCK]`) |
+| **Runaway quota burn & `xhigh` stalls** during reviews | **80/20 Risk Tiering + Explicit Effort Pins**: Trivial edits skip review, normal uses `medium`, high-risk escalates cleanly—never `xhigh` |
+| **Bloated prompts & cross-project rule leakage** | **Two-Layer Decoupling + Bounded Self-Correction**: Global `SKILL.md <= 120` lines hard cap; project quirks stay in each repo's ~30-line `AGENTS.md` |
+| **Lost context across sessions & stale docs** | **`hc-handoff` 15-Line Snapshot + Doc Sync Map**: Collects live Git & `hc` panes in one command and updates living docs in the same round |
+
+---
+
+## 30-Second Quick Install (No `git clone`)
+
+The guided installer detects local CLIs (`hc` / `codex` / `agy` / `claude` / `grok`), recommends the matching profile, and optionally sets up **Herdr dynamic sidebar titles** and **minimal `hc` allowlists**:
 
 ### Windows (PowerShell 5.1 / 7)
 
@@ -42,19 +51,20 @@ irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/insta
 curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh | bash
 ```
 
-> **Upgrading**: Re-run the same command to update in place (never modifies `~/.codex/config.toml` or custom templates).
+> [!NOTE]
+> **Safe in-place upgrades**: Re-run the same command anytime to update without touching `~/.codex/config.toml` or custom templates.
 
 <details>
-<summary>Advanced Options: Pin Release Tag / GPT-Only / Disable Fast / Local Clone / Uninstall</summary>
+<summary><b>Advanced Options</b>: Pin Release Tag / Switch to GPT-Only / Disable Fast / Clean Uninstall</summary>
 
 ```powershell
 # Windows: pin a specific release tag (supports branch, vX.Y.Z tag, or commit SHA)
 $env:HERDR_KIT_REF='v1.0.1'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.ps1 | iex
 
-# Windows: switch directly to GPT-only (cleans stale templates automatically)
+# Windows: switch directly to GPT-only (auto-cleans stale templates)
 $env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
 
-# Windows: local clone + non-interactive setup with Antigravity title sync & minimal hc allowlist
+# Windows: local clone + non-interactive setup (add -DisableFast for Standard tier)
 git clone https://github.com/THonour99/herdr-multi-model-kit.git
 cd herdr-multi-model-kit
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath -SetupAgyTitle -SetupAgyAllowHc
@@ -64,7 +74,7 @@ cd herdr-multi-model-kit
 ```
 
 ```bash
-# macOS / Linux: pin a specific release tag (supports branch, vX.Y.Z tag, or commit SHA)
+# macOS / Linux: pin a specific release tag
 curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.sh \
   | HERDR_KIT_REF=v1.0.1 bash
 
@@ -80,77 +90,170 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 ---
 
-## Supported Profiles (Auto-Detected)
+## What to Do Right After Install (3 Steps)
 
-| Profile ID | Installed CLIs | Standard Review | High-Risk Review (Auto-Adapted) |
-|---|---|---|---|
-| **`gemini-gpt`** | Antigravity (Gemini) + Codex (GPT) | `codex-review` (`gpt-6.3-astra`) | Fresh read-only `codex-review-high` (`high`, no `xhigh`) + optional Gemini lead check |
-| **`claude`** | Antigravity + Codex + Claude Code | `codex-review` (`gpt-6.3-astra`) | Cross-vendor `claude-review` (`plan` mode) |
-| **`gpt-only`** | Codex (GPT) only | `codex-review` (`gpt-6.3-astra`) | Fresh read-only `codex-review-high` (`high`, no `xhigh`) |
-| **`grok`** *(optional compat)* | Antigravity + Codex + Grok | `codex-review` (`gpt-6.3-astra`) | Cross-vendor `grok-review` (`low`, no-memory `plan`; ~2-3m, opt-in only) |
+Even if you closed the terminal right after installation, follow these 3 steps to **verify the entire pipeline end-to-end in under 2 minutes**:
 
-> **Codex Fast Mode**: All `codex-*` templates explicitly pass `-c service_tier=priority` without touching `~/.codex/config.toml`; pass `-DisableFast` / `--no-fast` (or choose Standard interactively) to disable it. Every template pins explicit reasoning effort and sandbox mode and never inherits `xhigh`. Optional `herdr-templates/agy-hydrogen-review.md` (`gemini-4-hydrogen-high`) is also included for Antigravity users with Hydrogen access.
+### Step 1: Restart Herdr and Verify Installed Templates
 
----
+If you enabled `PATH` repair, Antigravity sidebar titles, or permission allowlists, **restart Herdr (or open a fresh terminal)** and run:
 
-## Architecture
-
-### 1. Two-Layer Decoupling (Global Skeleton + Thin Project Rules)
-
-```text
-[Global Layer · Installed by this Kit · Shared Across Projects]
-├─ ~/.agents/skills/hc-multi-model-dev/
-│   ├─ SKILL.md                           # Orchestration skeleton, risk tiers, clean-room review & bounded self-correction
-│   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff helper scripts
-│   └─ references/                        # Implementer, reviewer, diagnostics/handoff briefs & AGENTS.md starters
-└─ Herdr Templates (Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates)
-    └─ codex-impl / codex-impl-high / codex-review / codex-arch / codex-search + high-risk reviewer templates
-
-        ▲ Combined at runtime (Project rules override global defaults; project quirks never leak back globally)
-
-[Project Layer · One Thin AGENTS.md per Repository (~25-40 lines)]
-└─ Holds only 4 project-specific items: (1) Hard invariants (<=15) (2) Objective build/test gates (3) High-risk paths (4) Doc sync map
+```bash
+hc templates
 ```
 
-### 2. Window Roles & Lifecycle
+If `codex-impl`, `codex-review`, and `codex-search` appear in the output, both the global Skill and Herdr templates are active.
 
-| Role | Lifecycle | Template | Default Model & Effort | Responsibility |
+### Step 2: Open Your Repo in Herdr and Run a 30-Second Smoke Test
+
+Open your target repository in Herdr and start your coordinator session:
+- **Antigravity users**: launch your normal `agy` session in the repository;
+- **GPT-only (`gpt-only`) users**: always launch Codex with `--no-daemon` (`codex --no-daemon`) so child commands keep the `$HC_TERMINAL_ID` context.
+
+Then copy-paste this smoke-test prompt:
+
+```text
+Use codex-search to inspect this repo's build and test commands and report back
+```
+
+**What you should see**: a `codex-search` child pane spawns under your active conversation in the Herdr sidebar, inspects the repo read-only, reports back to the coordinator, and closes. (To pin a child pane side-by-side in real time, ask the coordinator to run `herdr-app do terminal.keep --terminal <id> --place right`.)
+
+### Step 3: Generate a Project `AGENTS.md` and Start Shipping
+
+In the same coordinator session, send one of the prompts below (it drafts `AGENTS.md` for your approval without modifying project code):
+
+- **Embedded repos (MCU / RTOS / BSP / firmware)**:
+  ```text
+  Generate a draft AGENTS.md for this repository using hc-multi-model-dev's embedded template for my review first
+  ```
+- **General repos (backend / frontend / CLI)**:
+  ```text
+  Generate a draft AGENTS.md for this repository using hc-multi-model-dev's universal template for my review first
+  ```
+
+> Want to preview finished examples? See [Embedded Example](examples/AGENTS.embedded.example.md) · [Web/Backend Example](examples/AGENTS.webapp.example.md).
+
+Once `AGENTS.md` is in place, drive daily work with one sentence:
+- **Trivial 1-2 line fixes / Q&A**: ask the coordinator directly (no extra panes);
+- **Multi-file features / refactors**: `Follow hc-multi-model-dev multi-model workflow: <your task>`;
+- **0->1 interface design**: add `Run codex-arch 3-question critique before implementing`;
+- **Long session nearing context cap**: run `scripts/hc-handoff.ps1` (or `.sh`) to generate a 15-line handoff snapshot for a fresh tab.
+
+---
+
+## Orchestration Pipeline
+
+```mermaid
+flowchart LR
+    U["User Request"] --> L["Coordinator Lead\nScope · Contracts · Guardrails"]
+
+    L -->|"Fast Read-Only Survey / Blast Radius"| S["codex-search\nread-only · low · ephemeral"]
+    L -->|"0->1 3-Question Critique"| A["codex-arch\nread-only · high · ephemeral"]
+    L -->|"hc-spawn / hc-send\nAuto-Spill + Enter Recovery"| I["codex-impl / high\nScoped Edits · Build Loop"]
+
+    S --> L
+    A --> L
+    I --> R{"80/20 Risk Tier"}
+
+    R -->|"Trivial 1-2 lines"| G["Live Build & Test Gates"]
+    R -->|"Standard Change"| R1["codex-review\nClean-Room · medium · P0/P1"]
+    R -->|"High-Risk Path"| R2["Cross-Vendor / High Review\nclaude / hydrogen / codex-high"]
+
+    R1 --> G
+    R2 --> G
+    G --> D["Same-Round Doc Sync + 4-Part Summary\nUse hc-handoff for 15-line session handoff"]
+```
+
+### Two-Layer Decoupling: Clean Global Skeleton x Thin Project Rules
+
+```text
+[Global Layer · Installed by this Kit · Shared Across All Repos]
+├─ ~/.agents/skills/hc-multi-model-dev/
+│   ├─ SKILL.md                           # Core orchestration skeleton (hard cap <= 120 lines)
+│   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff helpers
+│   └─ references/                        # Implementer, reviewer, diagnostics/handoff briefs & AGENTS starters
+└─ Herdr Templates (Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates)
+    └─ Auto-selected for local CLIs; stale templates cleaned on profile switch
+
+        ▲ Merged at runtime (Project rules > Global defaults; project quirks never leak globally)
+
+[Project Layer · One ~30-Line AGENTS.md per Repository]
+└─ (1) Hard Invariants <= 15  (2) Objective Build/Test Gates  (3) High-Risk Paths  (4) Code->Doc Sync Map
+```
+
+---
+
+## 4 Auto-Detected Device Profiles
+
+| Profile ID | Local CLIs | Standard Review | High-Risk Review (Auto-Adapted) | Optional Coordinator Integration |
 |---|---|---|---|---|
-| **Coordinator & Gatekeeper** | Persistent (1) | Antigravity / Codex lead | `low` for dispatch/gates · `medium` normal · `high` arch/contracts (no `xhigh`) | Architecture, frozen contracts, whitelist dispatch, live final gates, doc approval, and Git commits |
-| **Parallel Read-Only Search** | Ephemeral | `codex-search` | `gpt-6.3-astra` (`low`, read-only) | Codebase survey, blast-radius pre-checks, root-cause diagnosis without bloating lead context |
-| **0-to-1 Architecture Critic** | Ephemeral | `codex-arch` | `gpt-6.3-astra` (`high`, read-only) | 1-round 3-question critique before freezing irreversible interfaces |
-| **Implementer** | Task-scoped (2-3 parallel) | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra` (`medium` / `high`) | Whitelist-scoped edits, targeted tests, build/test self-loop; never commits or spawns sub-agents |
-| **Clean-Room Reviewer** | Ephemeral | `codex-review` / high-risk templates | `medium` / `high` (never `xhigh`) | Read-only `git diff` audit reporting concrete `P0/P1` only; killed immediately after verdict |
+| **`gemini-gpt`** *(default)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high` (`high`) + lead check / optional `agy-hydrogen-review` | Antigravity dynamic sidebar title + minimal `hc` allowlist |
+| **`claude`** *(3-vendor)* | Antigravity + Codex + Claude Code | `codex-review` | Cross-vendor `claude-review` (`plan` read-only) | Same as above |
+| **`gpt-only`** *(GPT only)* | Codex (GPT) only | `codex-review` | Fresh read-only `codex-review-high` (`high`, no `xhigh`) | Codex `execpolicy` minimal `hc` rule (zero `.gemini` footprint) |
+| **`grok`** *(opt-in)* | Antigravity + Codex + Grok | `codex-review` | Cross-vendor `grok-review` (`low`, no-memory `plan`, ~2-3m) | Antigravity sidebar title + `hc` allowlist |
+
+> [!IMPORTANT]
+> **Fast Mode & Effort Pins**: All `codex-*` templates explicitly pass `-c service_tier=priority` without touching `~/.codex/config.toml`; pass `-DisableFast` / `--no-fast` (or choose Standard interactively) to save quota. Every template pins explicit sandbox and effort flags and **never inherits `xhigh`**.
 
 ---
 
-## 60-Second Quickstart in a New Repository
+## What a Real Session Looks Like
 
-1. **Generate a project `AGENTS.md`**: Open the repository in Herdr and ask the coordinator to draft `AGENTS.md` from `hc-multi-model-dev`'s embedded or universal starter template (see sanitized examples: [Embedded Example](examples/AGENTS.embedded.example.md) · [Web/Backend Example](examples/AGENTS.webapp.example.md)).
-2. **Verify `hc` pane spawning**: Run a quick read-only survey (`Use codex-search to inspect this repo's build and test commands and report back`).
-3. **Orchestrate by task size**: Handle 1-2 line trivial fixes directly in the coordinator; route multi-file edits and build/test loops to `codex-impl`; trigger clean-room reviews automatically by risk tier.
+One sentence to your Herdr coordinator kicks off the full pipeline automatically:
+
+```text
+> You: Follow hc-multi-model-dev to add timeout retries to Module A without impacting Module B.
+
+[Coordinator]
+  1. Pre-check  hc-spawn -> codex-search maps Module A call sites & blast radius (15s, closed)
+  2. Implement  hc-spawn -> codex-impl scoped strictly to module_a.c & test_module_a.c
+  3. Review     Fresh read-only codex-review audits git diff -> flags 1 P1 edge case -> fixed & APPROVE
+  4. Verify     Coordinator runs full build + unit test suite live -> Exit 0, syncs docs/retry.md
+
+[Delivery Summary · 4 Mandatory Items]
+  - Files changed : module_a.c (+28/-6), test_module_a.c (+42/-0), docs/retry.md (+5/-1)
+  - Live checks   : build EXIT 0 (0E/0W) | unit-test 18/18 PASS
+  - Open items    : Hardware soak test marked UNVERIFIED (pending bench run)
+  - Doc sync      : Updated docs/retry.md in the same round; awaiting commit approval
+```
 
 ---
 
-## Repository Layout
+## Roles, Layout & Built-in Gates
+
+<details>
+<summary><b>Full Herdr Window Role & Effort Matrix</b></summary>
+
+| Role | Lifecycle | Template | Model & Effort | Responsibility |
+|---|---|---|---|---|
+| **Coordinator & Gatekeeper** | Persistent (1) | Antigravity / Codex Lead | `low` dispatch · `medium` normal · `high` arch (no `xhigh`) | Contracts, whitelist dispatch, live final gates, doc approval, sole Git committer |
+| **Parallel Read-Only Search** | Ephemeral | `codex-search` | `gpt-6.3-astra` (`low`, read-only) | Codebase survey, blast-radius pre-checks, root-cause diagnosis |
+| **0->1 Architecture Critic** | Ephemeral | `codex-arch` | `gpt-6.3-astra` (`high`, read-only) | 1-round 3-question critique before freezing irreversible interfaces |
+| **Implementer** | Task-scoped (2-3 parallel) | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra` (80% `medium` · 20% `high`) | Whitelist edits, targeted tests, build/test self-loop; never commits |
+| **Clean-Room Reviewer** | Ephemeral | `codex-review` / high-risk templates | `medium` / `high` (**never `xhigh`**) | Read-only `git diff` audit reporting concrete `P0/P1` only; killed right after verdict |
+
+</details>
+
+<details>
+<summary><b>Full Repository Directory Tree</b></summary>
 
 ```text
 herdr-multi-model-kit/
 ├── VERSION                                  # Single source of truth SemVer (synced with CHANGELOG & Git tags)
 ├── CHANGELOG.md                             # Bilingual (Chinese + English) Keep a Changelog history
-├── CONTRIBUTING.md                          # Contributor workflow & gate checklist
+├── CONTRIBUTING.md                          # Contributor workflow & PR gate checklist
 ├── AGENTS.md                                # Self-hosted engineering & release invariants
-├── README.md / README.en.md                 # Chinese & English documentation
-├── install.ps1 / install.sh                 # Cross-platform guided installers (Windows PS 5.1/7, macOS, Linux)
+├── README.md / README.en.md                 # Chinese & English homepages
+├── install.ps1 / install.sh                 # Cross-platform guided installers (branch / tag / commit SHA)
 ├── docs/USAGE.md                            # Full usage handbook (Chinese)
 ├── skills/hc-multi-model-dev/
 │   ├── SKILL.md                             # Global orchestration skeleton (hard cap <= 120 lines)
-│   └── references/                          # Implementer, reviewer, diagnostics/handoff briefs & AGENTS templates
+│   └── references/                          # Implementer, reviewer, diagnostics/handoff briefs & AGENTS starters
 ├── herdr-templates/                         # 9 standardized Herdr templates
 ├── examples/                                # Sanitized AGENTS.md examples (embedded & web/backend)
 ├── scripts/
 │   ├── hc-spawn.ps1 / hc-spawn.sh           # Spawn pane with >300-char/multiline brief spill + 3-step Enter recovery
-│   ├── hc-send.ps1 / hc-send.sh             # Turn-aware follow-up delivery with spill + Enter recovery + wait
+│   ├── hc-send.ps1 / hc-send.sh             # Turn-aware follow-up delivery with spill + Enter recovery + --wait
 │   ├── hc-handoff.ps1 / hc-handoff.sh       # Live git + hc pane collector into <=15-line handoff snapshot
 │   ├── check_sanitize.py                    # Sanitization & secret-leak gate
 │   ├── check_kit_integrity.py               # Zero-BOM, pure ASCII .ps1, 100755 .sh, template & SemVer/Changelog gate
@@ -161,34 +264,40 @@ herdr-multi-model-kit/
     ├── PULL_REQUEST_TEMPLATE.md             # PR verification checklist
     └── workflows/
         ├── sanitize-gate.yml                # 3-OS CI matrix (ubuntu / macos / windows)
-        └── release.yml                      # Automated GitHub Release publisher on vX.Y.Z tag push
+        └── release.yml                      # Automated bilingual GitHub Release publisher on vX.Y.Z tag push
 ```
 
----
+</details>
 
-## Built-in Sanitization & Quality Gates
-
-If you fork this repository for team standards, enable the built-in Git hooks so personal paths, non-system drive paths, tokens/keys, private IPs, and custom local blocklist terms are blocked before commit/push:
+<details>
+<summary><b>Forking & Built-in Sanitization / Quality Gates</b></summary>
 
 ```bash
+# Enable local pre-commit & pre-push hooks
 git config core.hooksPath .githooks
-# Optional: create .sanitize-blocklist.local (gitignored, 1 term or re:<regex> per line)
+
+# Optional: add .sanitize-blocklist.local (gitignored, 1 term or re:<regex> per line)
 python3 scripts/check_sanitize.py --all --check-git-author
 python3 scripts/check_kit_integrity.py
 python3 scripts/check_release_version.py
 ```
 
----
+</details>
 
-## Troubleshooting
+<details>
+<summary><b>Troubleshooting</b></summary>
 
-- **Windows `hc run <template>` fails with `cannot start "sh": sh: not found on PATH`**: Run `.\install.ps1 -FixPath` (or follow Step 4 of the installer) to add `Git\usr\bin` to your user `PATH`, then restart Herdr.
-- **Windows Codex pane stays `idle` with prompt stuck in the input box**: Use `scripts/hc-spawn.ps1` / `hc-spawn.sh` for initial launch and `scripts/hc-send.ps1` / `hc-send.sh` for follow-ups; long/multiline prompts are spilled to temp brief files automatically with 3-step `hc keys enter` fallback and explicit exit code `10` (`[STUCK]`).
-- **Repeated permission prompts for `hc` or numeric `1/2/3` sidebar titles**: Re-run the installer with `-SetupAgyTitle -SetupAgyAllowHc` (Antigravity) or `-SetupCodexAllowHc` (`gpt-only`).
+- **Windows `hc run <template>` fails with `cannot start "sh": sh: not found on PATH`**: Run `.\install.ps1 -FixPath` to add `Git\usr\bin` to your user `PATH`, then restart Herdr.
+- **Windows Codex pane stays `idle` with prompt stuck in the input box**: Use `scripts/hc-spawn.ps1` / `hc-spawn.sh` for launch and `scripts/hc-send.ps1` / `hc-send.sh` for follow-ups (auto-spill >300 chars or multiline + 3-step `hc keys enter` fallback + exit code `10`).
+- **Repeated `hc` approval prompts or numeric `1/2/3` sidebar titles**: Re-run the installer with `-SetupAgyTitle -SetupAgyAllowHc` (Antigravity) or `-SetupCodexAllowHc` (`gpt-only`).
 - **`$HC_TERMINAL_ID` missing inside Codex coordinator pane**: Always launch Codex inside Herdr with `--no-daemon`.
 
+</details>
+
 ---
 
-## License
+<div align="center">
 
-[MIT](LICENSE)
+Contributions welcome via [Issue / PR](CONTRIBUTING.md) · [MIT License](LICENSE)
+
+</div>
