@@ -18,9 +18,11 @@ Use this template when dispatching scoped implementation, rework, or whitelisted
 - Domain invariants (from `AGENTS.md`, 2-4 bullets max):
   - <Constraint 1>
   - <Constraint 2>
-- Bug-fix / optimization gate (include only when applicable):
+- Task-type gate (include only when applicable):
   - Bug fix: add or run a failing reproduction/regression test proving the root cause before claiming fixed.
-  - Perf/resource optimization: report same-methodology before/after metrics and explain any anomalous variance.
+  - Refactor / feature: apply **Subtract Before You Add** (remove dead branches/redundant wrappers before adding new layers); avoid AI slop (no silent fallback `try/catch`, no fix-narration comments, no single-use wrappers).
+  - Perf/resource optimization: lock one objective metric and use **Single-Variable Hillclimb** (change one variable per run, revert if no measurable gain); report same-methodology before/after metrics and explain any anomalous variance.
+  - End-to-end proof (**Prove It Works**): exercise the real entry point/CLI/integration path when practical; mark any unexecuted check `UNVERIFIED`.
 - Worktree note (if applicable): `<list gitignored local docs already digested above>`
 
 ## Verification Commands

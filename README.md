@@ -253,8 +253,9 @@ caliper/
 ├── skills/caliper/
 │   ├── SKILL.md                             # 全局多模型协作骨架（严格 <= 120 行）
 │   └── references/
-│       ├── brief-implementer.md             # 施工简报（含 Bug 复现与性能实测基线）
-│       ├── brief-reviewer.md                # 净室 P0/P1 审查 + 0->1 架构 3 问挑刺简报
+│       ├── playbooks.md                     # 任务类型 Playbook 路由 + 核心原则（先审前提/先减后加/端到端实证/单变量爬山）
+│       ├── brief-implementer.md             # 施工简报（含 Bug 复现、先减后加、单变量爬山与端到端实证）
+│       ├── brief-reviewer.md                # 净室 P0/P1 + Deslop 去噪审查 + 0->1 挑刺 + 双窗 Arena 盲测 PK 简报
 │       ├── brief-diagnostics-and-handoff.md # 只读根因诊断、爆炸半径预查与 15 行换窗交接快照
 │       ├── embedded-agents-template.md      # 嵌入式项目 AGENTS.md 起步模板
 │       └── ledger-and-agents-template.md    # 通用项目 AGENTS.md 与台账模板

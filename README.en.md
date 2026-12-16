@@ -248,7 +248,7 @@ caliper/
 ├── docs/USAGE.md                            # Full usage handbook (Chinese)
 ├── skills/caliper/
 │   ├── SKILL.md                             # Global orchestration skeleton (hard cap <= 120 lines)
-│   └── references/                          # Implementer, reviewer, diagnostics/handoff briefs & AGENTS starters
+│   └── references/                          # Task playbooks/principles, Deslop/Arena/reviewer/implementer/diagnostics briefs & AGENTS starters
 ├── herdr-templates/                         # 9 standardized Herdr templates
 ├── examples/                                # Sanitized AGENTS.md examples (embedded & web/backend)
 ├── scripts/

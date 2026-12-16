@@ -7,6 +7,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### 中文说明 (Chinese)
+
+#### 新增与增强 (Added & Changed)
+- **任务类型 Playbook 路由与可点名工程原则**（`skills/caliper/references/playbooks.md`、`skills/caliper/SKILL.md`）：新增按需加载的 5 类任务工序路由（Bug 修复 / 重构清理 / 性能体积优化 / 0→1 新功能 / 高不确定性 Arena 对比），并沉淀 4 条可随时点名纠偏的工程原则：`Attack the Premise`（先审前提）、`Subtract Before You Add`（先减后加）、`Prove It Works`（端到端实证）、`Single-Variable Hillclimb`（单变量爬山，未提升即回滚）。
+- **净室审查 Deslop 去噪清单与双窗 Arena 盲测 PK**（`skills/caliper/references/brief-reviewer.md`、`brief-implementer.md`）：在净室审查简报中落地 4 项具体 AI slop `P1` 拦截项（静默吞异常 `try/catch`、复述/叙事型废话注释、单次冗余封装或无关格式化、mock 掉被测主体的凑数测试），并新增只读双窗 `Arena Brief` 用于高不确定性设计对比。
+- **消灭重复 `UNVERIFIED` 的验证升维触发**（`skills/caliper/SKILL.md`）：在有界自纠正中新增第 4 类触发条件——同类 `UNVERIFIED` 连续出现 `>= 2` 次时，主动提议将人工验证步骤固化为项目内可复跑脚本或 `AGENTS.md` 门禁。
+
+---
+
+### English
+
+#### Added & Changed
+- **Task-Type Playbook Router & Named Engineering Principles** (`skills/caliper/references/playbooks.md`, `skills/caliper/SKILL.md`): added an on-demand router covering 5 fixed workflows (Bug Fix, Refactor/Cleanup, Perf/Size Optimization, 0->1 Feature, High-Uncertainty Arena) and 4 mid-task callable principles (`Attack the Premise`, `Subtract Before You Add`, `Prove It Works`, `Single-Variable Hillclimb`).
+- **Deslop Review Checklist & Dual-Pane Arena Brief** (`skills/caliper/references/brief-reviewer.md`, `brief-implementer.md`): codified 4 concrete AI-slop `P1` checks in clean-room diff reviews (silent-fallback `try/catch`, obvious/fix-narration comments, single-use wrappers/unrelated formatting churn, mock-away tests) and added a read-only `Dual-Option Arena Brief` for objective side-by-side design comparison.
+- **Verification Promotion Trigger for Recurring `UNVERIFIED`** (`skills/caliper/SKILL.md`): extended bounded self-correction so that when the same `UNVERIFIED` gap recurs `>= 2` times, the coordinator proposes promoting the manual check into a repeatable project verification script or `AGENTS.md` gate.
+
 ## [1.1.0] - 2026-12-16
 
 ### 中文说明 (Chinese)
