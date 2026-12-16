@@ -11,6 +11,7 @@ Validates:
 """
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -134,10 +135,38 @@ def check_skill_cap(errors):
         )
 
 
+def check_sh_exec_mode(errors):
+    if not (REPO_ROOT / ".git").exists():
+        return
+    try:
+        res = subprocess.run(
+            ["git", "ls-files", "-s", "--", "install.sh", "scripts/*.sh"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError:
+        return
+    if res.returncode != 0:
+        return
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        mode, rel = parts[0], parts[3]
+        if mode != "100755":
+            errors.append(
+                f"[SH_MODE] {rel} has Git mode {mode} (expected 100755; run: git update-index --chmod=+x {rel})."
+            )
+
+
 def main():
     errors = []
     check_no_bom(errors)
     check_ps1_ascii(errors)
+    check_sh_exec_mode(errors)
     check_templates(errors)
     check_skill_cap(errors)
 

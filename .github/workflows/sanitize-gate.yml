@@ -126,3 +126,104 @@ jobs:
           grep -q "Session Handoff" "$HO_OUT"
           grep -q "t9(worker:working)" "$HO_OUT"
           echo "ALL UNIX MATRIX TESTS PASSED"
+
+  windows-installer-and-scripts:
+    needs: gates
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse all .ps1 files under Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in @('install.ps1', 'scripts\hc-spawn.ps1', 'scripts\hc-send.ps1', 'scripts\hc-handoff.ps1')) {
+            $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$e)
+            if ($e.Count -gt 0) {
+              Write-Error "PS 5.1 parse failed for ${f}: $($e | Out-String)"
+              exit 1
+            }
+          }
+          Write-Host "PS 5.1 AST parse OK"
+      - name: Test install.ps1 and helper scripts under Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path ([System.IO.Path]::GetTempPath()) ("kit-ci-" + [guid]::NewGuid().ToString('N'))
+          $mockBin = Join-Path $work 'mock-bin'
+          New-Item -ItemType Directory -Force -Path $mockBin | Out-Null
+
+          Set-Content -Path (Join-Path $mockBin 'agy.cmd')   -Value '@exit /b 0' -Encoding Ascii
+          Set-Content -Path (Join-Path $mockBin 'codex.cmd') -Value '@exit /b 0' -Encoding Ascii
+          $hcCmd = @(
+            '@echo off',
+            'if "%1"=="templates" (echo {"templates":[]} & exit /b 0)',
+            'if "%1"=="ls" (echo {"terminals":[{"address":"t9","name":"worker","parent":"t1","state":"live","status":"working"}]} & exit /b 0)',
+            'if "%1"=="keys" (exit /b 0)',
+            'if "%1"=="wait" (echo {"ended":true,"status":"done","turn":2} & exit /b 0)',
+            'if "%1"=="run" (',
+            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0,"first_message":{"sent":true,"started":false}}) else (echo {"address":"t99","state":"live","status":{"app":"codex","state":"working"},"turn":0,"first_message":{"sent":true,"started":true}})',
+            '  exit /b 0',
+            ')',
+            'if "%1"=="send" (',
+            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"started":false,"status":"idle","turn":0}) else (echo {"started":true,"status":"working","turn":1})',
+            '  exit /b 0',
+            ')',
+            'if "%1"=="get" (',
+            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0}) else (echo {"address":"t99","state":"live","status":{"app":"codex","state":"working"},"turn":2})',
+            '  exit /b 0',
+            ')',
+            'exit /b 0'
+          ) -join "`r`n"
+          Set-Content -Path (Join-Path $mockBin 'hc.cmd') -Value $hcCmd -Encoding Ascii
+          $env:PATH = "$mockBin;$env:PATH"
+
+          $origHome = $env:USERPROFILE; $origApp = $env:APPDATA
+          try {
+            # 1. gemini-gpt + Agy title + Agy allowlist + idempotency + uninstall
+            $homeA = Join-Path $work 'homeA'; $appA = Join-Path $work 'appA'
+            New-Item -ItemType Directory -Force -Path $homeA, $appA | Out-Null
+            $env:USERPROFILE = $homeA; $env:APPDATA = $appA
+            & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
+            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt install run 1 failed" }
+            & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
+            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt install run 2 failed" }
+            $cfgA = Get-Content (Join-Path $homeA '.gemini\antigravity-cli\settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            if (-not $cfgA.title.enabled) { throw "Missing title hook" }
+            if ($cfgA.permissions.allow.Count -ne 6) { throw "Expected 6 allow rules, got $($cfgA.permissions.allow.Count)" }
+            if (-not (Test-Path (Join-Path $homeA '.gemini\antigravity-cli\settings.json.bak'))) { throw "Missing .bak" }
+            & .\install.ps1 -Uninstall
+            if (Test-Path (Join-Path $homeA '.agents\skills\hc-multi-model-dev')) { throw "Uninstall left skill dir" }
+
+            # 2. gpt-only isolation + Codex execpolicy rule + uninstall
+            $homeB = Join-Path $work 'homeB'; $appB = Join-Path $work 'appB'
+            New-Item -ItemType Directory -Force -Path $homeB, $appB | Out-Null
+            $env:USERPROFILE = $homeB; $env:APPDATA = $appB
+            & .\install.ps1 -Profile gpt-only -NonInteractive -SetupAgyTitle -SetupAgyAllowHc -SetupCodexAllowHc
+            if (Test-Path (Join-Path $homeB '.gemini')) { throw "gpt-only leaked .gemini" }
+            $ruleFile = Join-Path $homeB '.codex\rules\herdr-multi-model-kit.rules'
+            if (-not (Test-Path $ruleFile)) { throw "Missing Codex rules file" }
+            & .\install.ps1 -Uninstall
+            if (Test-Path $ruleFile) { throw "Uninstall left Codex rules file" }
+
+            # 3. hc-spawn.ps1, hc-send.ps1 (spill + stuck exit 10), hc-handoff.ps1
+            $longPrompt = ("line1`nline2`n" * 40)
+            & .\scripts\hc-spawn.ps1 -Name 'ci-win' -Cwd $PWD.Path -Template 'codex-search' -Prompt $longPrompt | Out-Null
+            & .\scripts\hc-send.ps1 -Target 't99' -Message $longPrompt -Wait | Out-Null
+
+            $env:MOCK_HC_MODE = 'stuck'
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\hc-spawn.ps1 -Name 'ci-stuck' -Cwd $PWD.Path -Template 'codex-search' -Prompt 'hi' 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 10) { throw "Expected hc-spawn stuck exit 10, got $LASTEXITCODE" }
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\hc-send.ps1 -Target 't99' -Message 'hi' 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 10) { throw "Expected hc-send stuck exit 10, got $LASTEXITCODE" }
+            Remove-Item Env:MOCK_HC_MODE -ErrorAction SilentlyContinue
+
+            $hoOut = Join-Path $work 'handoff.md'
+            & .\scripts\hc-handoff.ps1 -Cwd $PWD.Path -Objective 'Win CI' -NextAction 'Done' -OutFile $hoOut | Out-Null
+            $hoTxt = Get-Content $hoOut -Raw -Encoding UTF8
+            if ($hoTxt -notmatch 't9\(worker:working\)') { throw "hc-handoff missing mock pane" }
+            Write-Host "ALL WINDOWS CI TESTS PASSED"
+          } finally {
+            $env:USERPROFILE = $origHome; $env:APPDATA = $origApp
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $work
+          }
