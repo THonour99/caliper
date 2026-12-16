@@ -1,8 +1,11 @@
 # Herdr Multi-Model Dev Kit
 
 [![Sanitization Gate](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/herdr-multi-model-kit/actions/workflows/sanitize-gate.yml)
+[![Latest Release](https://img.shields.io/github/v/release/THonour99/herdr-multi-model-kit?color=brightgreen)](https://github.com/THonour99/herdr-multi-model-kit/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#快速安装一行命令免-clone)
+
+**简体中文** | [English](README.en.md) · [变更记录 (Changelog)](CHANGELOG.md) · [贡献指南 (Contributing)](CONTRIBUTING.md)
 
 一套面向 **Herdr APP (`hc`)** 的轻量级多模型工程协作工具包，将 **全局纯净协作骨架、按设备自适配的 Herdr 模板、净室只读审查、客观实证门禁、文档同轮同步、有界自纠正** 打包为开箱即用的工程标准。
 
@@ -45,6 +48,9 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 <summary>高级选项：一行切全 GPT / 关闭 Fast 省额 / 本地克隆 / 一键卸载</summary>
 
 ```powershell
+# Windows 一行锁定指定 Release 版本安装（支持分支、vX.Y.Z 标签或 Commit SHA）
+$env:HERDR_KIT_REF='v1.0.1'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.ps1 | iex
+
 # Windows 一行免克隆直接切到全 GPT（gpt-only，自动清理旧档位互斥模板）
 $env:HERDR_KIT_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.ps1 | iex
 
@@ -58,6 +64,10 @@ cd herdr-multi-model-kit
 ```
 
 ```bash
+# macOS / Linux 一行锁定指定 Release 版本安装（支持分支、vX.Y.Z 标签或 Commit SHA）
+curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/v1.0.1/install.sh \
+  | HERDR_KIT_REF=v1.0.1 bash
+
 # macOS / Linux 一行切到全 GPT（加 HERDR_KIT_FAST=0 可切回 Standard 省额）
 curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/main/install.sh \
   | HERDR_KIT_PROFILE=gpt-only bash -s -- --yes
@@ -137,8 +147,10 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 ```text
 herdr-multi-model-kit/
 ├── VERSION                            # 单一真相 SemVer 版本号（与 CHANGELOG / Git Tag 对齐）
-├── CHANGELOG.md                       # Keep a Changelog 标准变更记录
+├── CHANGELOG.md                       # Keep a Changelog 中英双语变更记录
+├── CONTRIBUTING.md                    # 贡献规范与提交门禁指引
 ├── AGENTS.md                          # 本仓库自举协作与发版规范
+├── README.md / README.en.md           # 中英双语项目说明
 ├── install.ps1                        # Windows 远程/本地双模引导安装向导（纯 ASCII，兼容 PS 5.1/7）
 ├── install.sh                         # macOS/Linux 远程/本地双模引导安装向导
 ├── docs/
@@ -161,7 +173,12 @@ herdr-multi-model-kit/
 │   ├── check_kit_integrity.py         # 无 BOM / 纯 ASCII / +x 权限位 / 版本与模板防回归校验
 │   └── check_release_version.py       # 按 Conventional Commits 自动判别 MAJOR/MINOR/PATCH/NONE 与 CHANGELOG 同步
 ├── .githooks/                         # pre-commit / pre-push 自动脱敏与防回归钩子
-└── .github/workflows/sanitize-gate.yml# GitHub Actions 脱敏 + 防回归 CI 门禁
+└── .github/
+    ├── ISSUE_TEMPLATE/                # Bug 反馈与功能建议模板
+    ├── PULL_REQUEST_TEMPLATE.md       # PR 自查清单
+    └── workflows/
+        ├── sanitize-gate.yml          # GitHub Actions 脱敏 + 三平台防回归 CI 门禁
+        └── release.yml                # 推送 vX.Y.Z 标签自动提取 CHANGELOG 发布 GitHub Release
 ```
 
 ---

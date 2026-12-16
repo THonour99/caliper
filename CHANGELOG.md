@@ -7,6 +7,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-16
+
+### 中文说明 (Chinese)
+
+#### 问题修复 (Fixed)
+- **安装器支持按 Release Tag 锁定版本**（`install.ps1`、`install.sh`）：修复远程下载归档写死 `/archive/refs/heads/$Ref` 导致 `HERDR_KIT_REF=vX.Y.Z` / `--ref vX.Y.Z` 404 的问题，现已同时支持分支、`vX.Y.Z` 标签与 Commit SHA。
+
+#### 文档与治理增强 (Docs & Automation)
+- **自动发版工作流**：新增 `.github/workflows/release.yml` 与 `scripts/check_release_version.py --extract-notes`，推送 `vX.Y.Z` 标签后自动校验 `VERSION` 并提取中英双语变更说明发布 GitHub Release。
+- **双语文档与社区模板**：新增完整英文版 `README.en.md`、精简 `CONTRIBUTING.md`、结构化 GitHub Issue 表单（Bug/功能建议）与 PR 自查清单，并在 `README.md` 补充 Release 徽章与锁版本安装示例。
+
+---
+
+### English
+
+#### Fixed
+- **Release Tag Pinning in Installers** (`install.ps1`, `install.sh`): fixed remote archive URLs hardcoded to `/archive/refs/heads/$Ref` (which returned 404 when setting `HERDR_KIT_REF=vX.Y.Z` or `--ref vX.Y.Z`). Installers now cleanly resolve branches, `vX.Y.Z` tags, and commit SHAs.
+
+#### Docs & Automation
+- **Automated GitHub Releases**: added `.github/workflows/release.yml` and `scripts/check_release_version.py --extract-notes` to validate `VERSION` and automatically publish bilingual GitHub Releases whenever a `vX.Y.Z` tag is pushed.
+- **Bilingual Docs & Community Templates**: added full English `README.en.md`, concise `CONTRIBUTING.md`, structured GitHub Issue forms (Bug Report / Feature Request), PR verification checklist, Release badges, and tag-pinned install examples.
+
 ## [1.0.0] - 2026-12-16
 
 ### 中文说明 (Chinese)

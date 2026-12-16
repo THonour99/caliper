@@ -1,0 +1,25 @@
+name: Feature Request / 功能建议
+description: Propose a new template, helper script, or workflow improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Pain Point / 痛点或使用场景
+      description: What real multi-model workflow problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / 建议方案
+      description: Keep global rules lean and cross-platform where applicable.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope Check / 范围自查
+      options:
+        - label: This applies broadly across projects (not specific to one private repo).
+        - label: I am willing to submit a PR if accepted.

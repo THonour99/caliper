@@ -67,7 +67,13 @@ try {
         $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("herdr-multi-model-kit-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
         $zipPath = Join-Path $tempDir 'kit.zip'
-        $zipUrl = "https://github.com/$repoSlug/archive/refs/heads/$Ref.zip"
+        if ($Ref -match '^refs/') {
+            $zipUrl = "https://github.com/$repoSlug/archive/$Ref.zip"
+        } elseif ($Ref -match '^v\d+\.\d+\.\d+') {
+            $zipUrl = "https://github.com/$repoSlug/archive/refs/tags/$Ref.zip"
+        } else {
+            $zipUrl = "https://github.com/$repoSlug/archive/$Ref.zip"
+        }
         Write-Host "[Bootstrap] Downloading $repoSlug ($Ref)..." -ForegroundColor Cyan
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
         Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing

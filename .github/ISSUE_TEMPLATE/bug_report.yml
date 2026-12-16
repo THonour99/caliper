@@ -1,0 +1,47 @@
+name: Bug Report / 问题反馈
+description: Report a bug in installers, templates, helper scripts, or CI gates
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System / 操作系统
+      options:
+        - Windows 11 / 10 (PowerShell 5.1)
+        - Windows 11 / 10 (PowerShell 7+)
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Kit Profile / 使用档位
+      options:
+        - gemini-gpt
+        - claude
+        - gpt-only
+        - grok
+        - Not sure / N/A
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Tool Versions / 工具版本
+      description: Output of `hc --version`, `codex --version`, and Kit version (`VERSION` or tag)
+      placeholder: "hc 0.x.x / codex 0.x.x / kit v1.0.1"
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Command / 复现步骤与命令
+      placeholder: "1. Ran ...\n2. Observed ..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Actual Output / Logs (Sanitized) / 实际输出（请先脱敏）
+      render: shell
+    validations:
+      required: true

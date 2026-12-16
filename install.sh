@@ -59,7 +59,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--ref BRANCH] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--ref BRANCH|TAG] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -124,7 +124,13 @@ fi
 
 if [[ -z "$KIT_ROOT" ]]; then
   TEMP_DIR="$(mktemp -d)"
-  TAR_URL="https://github.com/$REPO_SLUG/archive/refs/heads/$REF.tar.gz"
+  if [[ "$REF" == refs/* ]]; then
+    TAR_URL="https://github.com/$REPO_SLUG/archive/$REF.tar.gz"
+  elif [[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+    TAR_URL="https://github.com/$REPO_SLUG/archive/refs/tags/$REF.tar.gz"
+  else
+    TAR_URL="https://github.com/$REPO_SLUG/archive/$REF.tar.gz"
+  fi
   echo "[Bootstrap] Downloading $REPO_SLUG ($REF)..."
   curl -fsSL "$TAR_URL" | tar -xz -C "$TEMP_DIR"
   KIT_ROOT="$(find "$TEMP_DIR" -maxdepth 4 -name SKILL.md -path '*/skills/hc-multi-model-dev/SKILL.md' -exec dirname {} \; | head -n 1)"
