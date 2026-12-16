@@ -37,6 +37,7 @@ EFFECTIVE_PROMPT="$PROMPT"
 if [[ "$NO_SPILL" -eq 0 ]] && { [[ "$PROMPT" == *$'\n'* || "$PROMPT" == *$'\r'* ]] || [[ "${#PROMPT}" -gt "$MAX_SPILL_CHARS" ]]; }; then
   BRIEF_DIR="${TMPDIR:-/tmp}/hc-spawn-briefs"
   mkdir -p "$BRIEF_DIR"
+  find "$BRIEF_DIR" -maxdepth 1 -type f -name '*.md' -mtime +7 -delete 2>/dev/null || true
   SAFE_NAME="$(printf '%s' "$NAME" | tr -c 'A-Za-z0-9._-' '_')"
   STAMP="$(date +%Y%m%d-%H%M%S)"
   BRIEF_FILE="$BRIEF_DIR/brief-${SAFE_NAME}-${STAMP}-$$.md"

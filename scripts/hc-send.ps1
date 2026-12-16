@@ -45,6 +45,9 @@ if ((-not $NoSpill) -and ($Message -match '[\r\n]' -or $Message.Length -gt $MaxS
     if (-not (Test-Path $briefDir)) {
         New-Item -ItemType Directory -Path $briefDir -Force | Out-Null
     }
+    try {
+        Get-ChildItem -Path $briefDir -Filter '*.md' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | Remove-Item -Force -ErrorAction SilentlyContinue
+    } catch {}
     $safeTarget = ($Target -replace '[^A-Za-z0-9._-]', '_')
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $spilledFile = Join-Path $briefDir ("msg-{0}-{1}-{2}.md" -f $safeTarget, $stamp, $PID)

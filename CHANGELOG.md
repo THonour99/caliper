@@ -7,6 +7,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-16
+
+### 中文说明 (Chinese)
+
+#### 问题修复 (Fixed)
+- **老用户重装升级零残留加固**（`install.ps1`、`install.sh`）：
+  - 安装前先净空 Kit 托管的 `references/` 与 `scripts/` 子目录并写入 `.kit-version` 标记，防止旧版本改名或删除的文件残留并污染模型上下文；
+  - 升级时自动识别并清理历史旧版 Kit 写入的 Antigravity 宽正则白名单，同时 100% 保留用户自定义规则，并将 `install.sh` 白名单统一升级为锚定安全正则；
+  - 修复已手动启用 `agy-hydrogen-review.md` 的用户在非 `gpt-only` 档位重装升级时被误删的问题（切至 `gpt-only` 或卸载时仍正常清理）；
+  - 检测到升级安装时，末尾明确提示重启已打开的 `agy`/`codex` 会话并检查旧仓库 `AGENTS.md`。
+- **临时简报自动滚动清理**（`hc-spawn.{ps1,sh}`、`hc-send.{ps1,sh}`）：每次落盘自动清理 7 天前的历史 `brief-*.md` / `msg-*.md` 临时文件。
+
+#### 文档与测试 (Docs & CI)
+- **三平台 CI 新增脏环境升级回归测试**：Ubuntu / macOS / Windows 均验证旧孤儿文件清除、旧规则迁移、自定义规则零丢失及 `agy-hydrogen-review.md` 保留/切换行为。
+- **双语 README 改版**：重构 `README.md` 与 `README.en.md` 排版，新增原生 Mermaid 协作流程图、真实会话示范与「安装完立刻做这 3 步」上手引导。
+
+---
+
+### English
+
+#### Fixed
+- **Clean-Slate Upgrade Hardening** (`install.ps1`, `install.sh`):
+  - Wipes kit-managed `references/` and `scripts/` subdirectories before copying fresh files and records `.kit-version`, ensuring renamed or deleted files from earlier versions never linger;
+  - Automatically prunes legacy superseded kit-managed Antigravity allowlist rules while preserving 100% of user custom rules, and upgrades `install.sh` to the anchored v2 regex patterns matching `install.ps1`;
+  - Preserves and refreshes opt-in `agy-hydrogen-review.md` during non-`gpt-only` upgrades (still removed cleanly on `gpt-only` switch or uninstall);
+  - Prints an explicit upgrade reminder to restart open `agy`/`codex` sessions and review older repository `AGENTS.md` files.
+- **Rolling 7-Day Temp Brief Cleanup** (`hc-spawn.{ps1,sh}`, `hc-send.{ps1,sh}`): automatically prunes temp brief files older than 7 days on spill.
+
+#### Docs & CI
+- **3-OS Dirty-Upgrade Regression Tests**: Ubuntu, macOS, and Windows CI now verify orphan-file cleanup, legacy allowlist migration, custom rule preservation, and `agy-hydrogen-review.md` lifecycle.
+- **README Overhaul**: redesigned bilingual `README.md` & `README.en.md` with native Mermaid workflow diagrams, real session preview, and a 3-step post-install quickstart.
+
 ## [1.0.1] - 2026-12-16
 
 ### 中文说明 (Chinese)

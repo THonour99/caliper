@@ -183,6 +183,22 @@ try {
     # 3. Install Skill + Machine Profile Binding + Matching Herdr Templates
     Write-Host "`n[Step 3/4] Installing Global Skill & Herdr Templates..." -ForegroundColor Yellow
 
+    $kitVersionFile = Join-Path $kitRoot 'VERSION'
+    $kitVersion = if (Test-Path $kitVersionFile) { (Get-Content -Path $kitVersionFile -Raw -Encoding UTF8).Trim() } else { 'unknown' }
+    $isUpgrade = Test-Path (Join-Path $skillDst 'SKILL.md')
+    $prevVersionFile = Join-Path $skillDst '.kit-version'
+    $prevVersion = if (Test-Path $prevVersionFile) { (Get-Content -Path $prevVersionFile -Raw -Encoding UTF8).Trim() } elseif ($isUpgrade) { 'pre-1.0.2' } else { '' }
+    if ($isUpgrade) {
+        Write-Host "  [UPGRADE] Updating hc-multi-model-dev ($prevVersion -> $kitVersion) with clean references/scripts sync." -ForegroundColor Cyan
+    }
+
+    # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
+    foreach ($sub in @('references', 'scripts')) {
+        $subPath = Join-Path $skillDst $sub
+        if (Test-Path $subPath) {
+            Remove-Item -Recurse -Force $subPath
+        }
+    }
     New-Item -ItemType Directory -Force -Path (Join-Path $skillDst 'references'), (Join-Path $skillDst 'scripts') | Out-Null
     New-Item -ItemType Directory -Force -Path $tplDst | Out-Null
 
@@ -203,6 +219,7 @@ try {
     }
     $skillText = $skillText.TrimEnd() + "`n`n## 5. Local Machine Profile Binding (Auto-Generated)`n`n$profileBinding`n"
     [System.IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), $skillText, [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($prevVersionFile, ($kitVersion + "`n"), [System.Text.UTF8Encoding]::new($false))
 
     $baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md')
     $extraTemplates = switch ($selectedProfile) {
@@ -212,7 +229,11 @@ try {
         'gpt-only'   { @('codex-review-high.md') }
     }
 
-    $selectedTemplates = $baseTemplates + $extraTemplates
+    $selectedTemplates = @($baseTemplates + $extraTemplates)
+    # Preserve and refresh opt-in agy-hydrogen-review.md if user already enabled it on an Antigravity profile
+    if ($selectedProfile -ne 'gpt-only' -and (Test-Path (Join-Path $tplDst 'agy-hydrogen-review.md')) -and (Test-Path (Join-Path $tplSrc 'agy-hydrogen-review.md'))) {
+        $selectedTemplates += 'agy-hydrogen-review.md'
+    }
     # Clean up mutually exclusive kit-managed templates from a previous profile switch
     $cleaned = @()
     foreach ($file in $managedTemplates) {
@@ -383,6 +404,18 @@ if (wantTitle) {
 }
 
 if (wantAllow) {
+  const legacyRules = new Set([
+    "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+    "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+    "command(regex:.*hc-spawn\\.ps1)",
+    "unsandboxed(regex:.*hc-spawn\\.ps1)",
+    "command(regex:.*(hc-spawn|hc-send|hc-handoff)\\.ps1)",
+    "unsandboxed(regex:.*(hc-spawn|hc-send|hc-handoff)\\.ps1)",
+    "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+    "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+    "command(git worktree list)",
+    "unsandboxed(git worktree list)"
+  ]);
   const patterns = [
     "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
     "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?(hc-spawn|hc-send|hc-handoff)\\.ps1[\"']?(\\s+[^;&|]+)?$",
@@ -390,6 +423,9 @@ if (wantAllow) {
   ];
   cfg.permissions = cfg.permissions || {};
   cfg.permissions.allow = Array.isArray(cfg.permissions.allow) ? cfg.permissions.allow : [];
+  const beforeLen = cfg.permissions.allow.length;
+  cfg.permissions.allow = cfg.permissions.allow.filter((r) => !legacyRules.has(r));
+  const pruned = beforeLen - cfg.permissions.allow.length;
   let added = 0;
   for (const p of patterns) {
     for (const r of [`command(regex:${p})`, `unsandboxed(regex:${p})`]) {
@@ -399,7 +435,7 @@ if (wantAllow) {
       }
     }
   }
-  changed.push("allowlist(+" + added + ")");
+  changed.push("allowlist(+" + added + (pruned > 0 ? ",-" + pruned + " legacy" : "") + ")");
 }
 
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n", "utf8");
@@ -446,6 +482,18 @@ if want_title:
     else:
         changed.append("title-kept-existing")
 if want_allow:
+    legacy_rules = {
+        "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+        "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+        r"command(regex:.*hc-spawn\.ps1)",
+        r"unsandboxed(regex:.*hc-spawn\.ps1)",
+        r"command(regex:.*(hc-spawn|hc-send|hc-handoff)\.ps1)",
+        r"unsandboxed(regex:.*(hc-spawn|hc-send|hc-handoff)\.ps1)",
+        "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+        "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+        "command(git worktree list)",
+        "unsandboxed(git worktree list)",
+    }
     patterns = [
         r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
         r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?(hc-spawn|hc-send|hc-handoff)\.ps1[\"']?(\s+[^;&|]+)?$",
@@ -455,14 +503,18 @@ if want_allow:
     allow = perms.setdefault("allow", [])
     if not isinstance(allow, list):
         allow = []
-        perms["allow"] = allow
+    before_len = len(allow)
+    allow = [r for r in allow if r not in legacy_rules]
+    perms["allow"] = allow
+    pruned = before_len - len(allow)
     added = 0
     for p in patterns:
         for r in (f"command(regex:{p})", f"unsandboxed(regex:{p})"):
             if r not in allow:
                 allow.append(r)
                 added += 1
-    changed.append(f"allowlist(+{added})")
+    suffix = f",-{pruned} legacy" if pruned > 0 else ""
+    changed.append(f"allowlist(+{added}{suffix})")
 with open(cfg_path, "w", encoding="utf-8", newline="\n") as f:
     json.dump(cfg, f, ensure_ascii=False, indent=2)
     f.write("\n")
@@ -527,6 +579,11 @@ print(", ".join(changed))
         } catch {
             Write-Host "  [WARN] Could not query running Herdr Core now. Open Herdr APP and run 'hc templates' to verify." -ForegroundColor DarkYellow
         }
+    }
+
+    if ($isUpgrade) {
+        Write-Host "`n  [UPGRADE NOTE] Restart any running 'agy' / 'codex' sessions to load the updated skill & templates." -ForegroundColor Cyan
+        Write-Host "  [UPGRADE NOTE] Project AGENTS.md overrides global SKILL.md: check existing repos for outdated model/template names." -ForegroundColor Cyan
     }
 
     Write-Host "`n==========================================================" -ForegroundColor Green

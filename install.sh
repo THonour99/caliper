@@ -237,6 +237,22 @@ echo "  -> Codex models     : main=$CODEX_MAIN_MODEL, search=$CODEX_SEARCH_MODEL
 
 echo ""
 echo "[Step 3/4] Installing Global Skill & Herdr Templates..."
+KIT_VERSION="unknown"
+[[ -f "$KIT_ROOT/VERSION" ]] && KIT_VERSION="$(tr -d '\r\n' < "$KIT_ROOT/VERSION")"
+IS_UPGRADE=0
+PREV_VERSION=""
+if [[ -f "$SKILL_DST/SKILL.md" ]]; then
+  IS_UPGRADE=1
+  if [[ -f "$SKILL_DST/.kit-version" ]]; then
+    PREV_VERSION="$(tr -d '\r\n' < "$SKILL_DST/.kit-version")"
+  else
+    PREV_VERSION="pre-1.0.2"
+  fi
+  echo "  [UPGRADE] Updating hc-multi-model-dev ($PREV_VERSION -> $KIT_VERSION) with clean references/scripts sync."
+fi
+
+# Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
+rm -rf "$SKILL_DST/references" "$SKILL_DST/scripts"
 mkdir -p "$SKILL_DST/references" "$SKILL_DST/scripts" "$TPL_DST"
 cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
 for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh; do
@@ -273,8 +289,13 @@ esac
   cat "$SKILL_SRC/SKILL.md"
   printf "\n## 5. Local Machine Profile Binding (Auto-Generated)\n\n%s\n" "$PROFILE_NOTE"
 } > "$SKILL_DST/SKILL.md"
+printf "%s\n" "$KIT_VERSION" > "$SKILL_DST/.kit-version"
 
 TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "${EXTRA_TPLS[@]}")
+# Preserve and refresh opt-in agy-hydrogen-review.md if user already enabled it on an Antigravity profile
+if [[ "$SELECTED" != "gpt-only" && -f "$TPL_DST/agy-hydrogen-review.md" && -f "$TPL_SRC/agy-hydrogen-review.md" ]]; then
+  TEMPLATES+=(agy-hydrogen-review.md)
+fi
 CLEANED=()
 for m in "${MANAGED_TEMPLATES[@]}"; do
   keep=0
@@ -379,26 +400,38 @@ if (wantTitle === "1") {
   }
 }
 if (wantAllow === "1") {
-  const rules = [
+  const legacyRules = new Set([
     "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
     "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+    "command(regex:.*hc-spawn\\.sh)",
+    "unsandboxed(regex:.*hc-spawn\\.sh)",
     "command(regex:.*(hc-spawn|hc-send|hc-handoff)\\.sh)",
     "unsandboxed(regex:.*(hc-spawn|hc-send|hc-handoff)\\.sh)",
     "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
     "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
     "command(git worktree list)",
     "unsandboxed(git worktree list)"
+  ]);
+  const patterns = [
+    "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
+    "^(bash\\s+)?[\"'\'']?([^\"'\''\\s]*/)?(hc-spawn|hc-send|hc-handoff)\\.sh[\"'\'']?(\\s+[^;&|]+)?$",
+    "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$"
   ];
   cfg.permissions = cfg.permissions || {};
   cfg.permissions.allow = Array.isArray(cfg.permissions.allow) ? cfg.permissions.allow : [];
+  const beforeLen = cfg.permissions.allow.length;
+  cfg.permissions.allow = cfg.permissions.allow.filter((r) => !legacyRules.has(r));
+  const pruned = beforeLen - cfg.permissions.allow.length;
   let added = 0;
-  for (const r of rules) {
-    if (!cfg.permissions.allow.includes(r)) {
-      cfg.permissions.allow.push(r);
-      added++;
+  for (const p of patterns) {
+    for (const r of [`command(regex:${p})`, `unsandboxed(regex:${p})`]) {
+      if (!cfg.permissions.allow.includes(r)) {
+        cfg.permissions.allow.push(r);
+        added++;
+      }
     }
   }
-  changed.push("allowlist(+" + added + ")");
+  changed.push("allowlist(+" + added + (pruned > 0 ? ",-" + pruned + " legacy" : "") + ")");
 }
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n", "utf8");
 console.log(changed.join(", "));
@@ -435,27 +468,39 @@ if want_title:
     else:
         changed.append("title-kept-existing")
 if want_allow:
-    rules = [
+    legacy_rules = {
         "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
         "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+        r"command(regex:.*hc-spawn\.sh)",
+        r"unsandboxed(regex:.*hc-spawn\.sh)",
         r"command(regex:.*(hc-spawn|hc-send|hc-handoff)\.sh)",
         r"unsandboxed(regex:.*(hc-spawn|hc-send|hc-handoff)\.sh)",
         "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
         "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
         "command(git worktree list)",
         "unsandboxed(git worktree list)",
+    }
+    patterns = [
+        r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
+        r"^(bash\s+)?[\"'\'']?([^\"'\''\s]*/)?(hc-spawn|hc-send|hc-handoff)\.sh[\"'\'']?(\s+[^;&|]+)?$",
+        r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$",
     ]
     perms = cfg.setdefault("permissions", {})
     allow = perms.setdefault("allow", [])
     if not isinstance(allow, list):
         allow = []
-        perms["allow"] = allow
+    before_len = len(allow)
+    allow = [r for r in allow if r not in legacy_rules]
+    perms["allow"] = allow
+    pruned = before_len - len(allow)
     added = 0
-    for r in rules:
-        if r not in allow:
-            allow.append(r)
-            added += 1
-    changed.append(f"allowlist(+{added})")
+    for p in patterns:
+        for r in (f"command(regex:{p})", f"unsandboxed(regex:{p})"):
+            if r not in allow:
+                allow.append(r)
+                added += 1
+    suffix = f",-{pruned} legacy" if pruned > 0 else ""
+    changed.append(f"allowlist(+{added}{suffix})")
 with open(cfg_path, "w", encoding="utf-8", newline="\n") as f:
     json.dump(cfg, f, ensure_ascii=False, indent=2)
     f.write("\n")
@@ -508,6 +553,12 @@ if [[ "$HAS_HC" -eq 1 ]]; then
   echo ""
   echo "  Verifying 'hc templates'..."
   hc templates || echo "  [WARN] Herdr Core not running yet; open Herdr APP and run 'hc templates' to verify."
+fi
+
+if [[ "$IS_UPGRADE" -eq 1 ]]; then
+  echo ""
+  echo "  [UPGRADE NOTE] Restart any running 'agy' / 'codex' sessions to load the updated skill & templates."
+  echo "  [UPGRADE NOTE] Project AGENTS.md overrides global SKILL.md: check existing repos for outdated model/template names."
 fi
 
 echo ""

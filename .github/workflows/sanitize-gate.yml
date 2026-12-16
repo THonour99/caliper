@@ -88,17 +88,44 @@ jobs:
           chmod +x "$MOCK_BIN/agy" "$MOCK_BIN/codex" "$MOCK_BIN/hc"
           export PATH="$MOCK_BIN:$PATH"
 
-          # 1. Test gemini-gpt + Agy title + Agy allowlist + idempotency + uninstall
+          # 1. Test dirty-upgrade cleanup (orphan files, opt-in hydrogen template, legacy allowlist migration) + uninstall
           HOME_A="$WORK/home-a"
-          mkdir -p "$HOME_A"
+          mkdir -p "$HOME_A/.agents/skills/hc-multi-model-dev/references" "$HOME_A/.agents/skills/hc-multi-model-dev/scripts" "$HOME_A/.config/herdr-core/templates" "$HOME_A/.gemini/antigravity-cli"
+          printf 'old\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/SKILL.md"
+          printf 'orphan\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/references/deprecated-old.md"
+          printf 'orphan\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/old-helper.sh"
+          printf 'opt-in\n' > "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
+          cat > "$HOME_A/.gemini/antigravity-cli/settings.json" <<'EOF'
+          {
+            "permissions": {
+              "allow": [
+                "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+                "command(my-custom-tool --version)"
+              ]
+            }
+          }
+          EOF
           HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
           test -f "$HOME_A/.agents/skills/hc-multi-model-dev/SKILL.md"
+          test -f "$HOME_A/.agents/skills/hc-multi-model-dev/.kit-version"
+          test ! -f "$HOME_A/.agents/skills/hc-multi-model-dev/references/deprecated-old.md"
+          test ! -f "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/old-helper.sh"
+          test -f "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
           test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-spawn.sh"
           test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-send.sh"
           test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-handoff.sh"
-          test -f "$HOME_A/.gemini/antigravity-cli/settings.json"
-          HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
           test -f "$HOME_A/.gemini/antigravity-cli/settings.json.bak"
+          python3 -c '
+          import json, sys
+          cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+          allow = cfg["permissions"]["allow"]
+          assert "command(my-custom-tool --version)" in allow, "Custom rule lost"
+          assert "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))" not in allow, "Legacy rule not pruned"
+          assert len(allow) == 7, f"Expected 1 custom + 6 anchored rules, got {len(allow)}: {allow}"
+          ' "$HOME_A/.gemini/antigravity-cli/settings.json"
+          HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
+          HOME="$HOME_A" ./install.sh --profile gpt-only --yes
+          test ! -f "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
           HOME="$HOME_A" ./install.sh --uninstall
           test ! -d "$HOME_A/.agents/skills/hc-multi-model-dev"
 
@@ -184,20 +211,37 @@ jobs:
 
           $origHome = $env:USERPROFILE; $origApp = $env:APPDATA
           try {
-            # 1. gemini-gpt + Agy title + Agy allowlist + idempotency + uninstall
+            # 1. Dirty-upgrade cleanup (orphan files, opt-in hydrogen template, legacy allowlist migration) + uninstall
             $homeA = Join-Path $work 'homeA'; $appA = Join-Path $work 'appA'
-            New-Item -ItemType Directory -Force -Path $homeA, $appA | Out-Null
+            $skillA = Join-Path $homeA '.agents\skills\hc-multi-model-dev'
+            $tplA = Join-Path $appA 'herdr-core\templates'
+            $agyA = Join-Path $homeA '.gemini\antigravity-cli'
+            New-Item -ItemType Directory -Force -Path (Join-Path $skillA 'references'), (Join-Path $skillA 'scripts'), $tplA, $agyA | Out-Null
+            Set-Content -Path (Join-Path $skillA 'SKILL.md') -Value 'old' -Encoding Ascii
+            Set-Content -Path (Join-Path $skillA 'references\deprecated-old.md') -Value 'orphan' -Encoding Ascii
+            Set-Content -Path (Join-Path $skillA 'scripts\old-helper.ps1') -Value 'orphan' -Encoding Ascii
+            Set-Content -Path (Join-Path $tplA 'agy-hydrogen-review.md') -Value 'opt-in' -Encoding Ascii
+            $dirtyCfg = '{"permissions":{"allow":["command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))","command(my-custom-tool --version)"]}}'
+            Set-Content -Path (Join-Path $agyA 'settings.json') -Value $dirtyCfg -Encoding Ascii
             $env:USERPROFILE = $homeA; $env:APPDATA = $appA
             & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
-            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt install run 1 failed" }
+            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt dirty-upgrade run 1 failed" }
+            if (Test-Path (Join-Path $skillA 'references\deprecated-old.md')) { throw "Orphan reference not cleaned" }
+            if (Test-Path (Join-Path $skillA 'scripts\old-helper.ps1')) { throw "Orphan script not cleaned" }
+            if (-not (Test-Path (Join-Path $skillA '.kit-version'))) { throw "Missing .kit-version" }
+            if (-not (Test-Path (Join-Path $tplA 'agy-hydrogen-review.md'))) { throw "Opt-in agy-hydrogen-review.md was wiped" }
             & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
-            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt install run 2 failed" }
-            $cfgA = Get-Content (Join-Path $homeA '.gemini\antigravity-cli\settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "gemini-gpt idempotency run 2 failed" }
+            $cfgA = Get-Content (Join-Path $agyA 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
             if (-not $cfgA.title.enabled) { throw "Missing title hook" }
-            if ($cfgA.permissions.allow.Count -ne 6) { throw "Expected 6 allow rules, got $($cfgA.permissions.allow.Count)" }
-            if (-not (Test-Path (Join-Path $homeA '.gemini\antigravity-cli\settings.json.bak'))) { throw "Missing .bak" }
+            if ($cfgA.permissions.allow -notcontains 'command(my-custom-tool --version)') { throw "User custom allow rule lost" }
+            if ($cfgA.permissions.allow -contains 'command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))') { throw "Legacy kit rule not pruned" }
+            if ($cfgA.permissions.allow.Count -ne 7) { throw "Expected 1 custom + 6 anchored rules, got $($cfgA.permissions.allow.Count)" }
+            if (-not (Test-Path (Join-Path $agyA 'settings.json.bak'))) { throw "Missing .bak" }
+            & .\install.ps1 -Profile gpt-only -NonInteractive
+            if (Test-Path (Join-Path $tplA 'agy-hydrogen-review.md')) { throw "gpt-only did not clean agy-hydrogen-review.md" }
             & .\install.ps1 -Uninstall
-            if (Test-Path (Join-Path $homeA '.agents\skills\hc-multi-model-dev')) { throw "Uninstall left skill dir" }
+            if (Test-Path $skillA) { throw "Uninstall left skill dir" }
 
             # 2. gpt-only isolation + Codex execpolicy rule + uninstall
             $homeB = Join-Path $work 'homeB'; $appB = Join-Path $work 'appB'

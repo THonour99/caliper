@@ -70,6 +70,7 @@ EFFECTIVE_MSG="$MESSAGE"
 if [[ "$NO_SPILL" -eq 0 ]] && { [[ "$MESSAGE" == *$'\n'* || "$MESSAGE" == *$'\r'* ]] || [[ "${#MESSAGE}" -gt "$MAX_SPILL_CHARS" ]]; }; then
   BRIEF_DIR="${TMPDIR:-/tmp}/hc-spawn-briefs"
   mkdir -p "$BRIEF_DIR"
+  find "$BRIEF_DIR" -maxdepth 1 -type f -name '*.md' -mtime +7 -delete 2>/dev/null || true
   SAFE_TARGET="$(printf '%s' "$TARGET" | tr -c 'A-Za-z0-9._-' '_')"
   STAMP="$(date +%Y%m%d-%H%M%S)"
   SPILLED_FILE="$BRIEF_DIR/msg-${SAFE_TARGET}-${STAMP}-$$.md"
