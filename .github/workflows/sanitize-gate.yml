@@ -212,10 +212,10 @@ jobs:
             & .\scripts\hc-send.ps1 -Target 't99' -Message $longPrompt -Wait | Out-Null
 
             $env:MOCK_HC_MODE = 'stuck'
-            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\hc-spawn.ps1 -Name 'ci-stuck' -Cwd $PWD.Path -Template 'codex-search' -Prompt 'hi' 2>$null | Out-Null
-            if ($LASTEXITCODE -ne 10) { throw "Expected hc-spawn stuck exit 10, got $LASTEXITCODE" }
-            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\hc-send.ps1 -Target 't99' -Message 'hi' 2>$null | Out-Null
-            if ($LASTEXITCODE -ne 10) { throw "Expected hc-send stuck exit 10, got $LASTEXITCODE" }
+            $p1 = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\scripts\hc-spawn.ps1','-Name','ci-stuck','-Cwd',$PWD.Path,'-Template','codex-search','-Prompt','hi' -Wait -PassThru -NoNewWindow
+            if ($p1.ExitCode -ne 10) { throw "Expected hc-spawn stuck exit 10, got $($p1.ExitCode)" }
+            $p2 = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\scripts\hc-send.ps1','-Target','t99','-Message','hi' -Wait -PassThru -NoNewWindow
+            if ($p2.ExitCode -ne 10) { throw "Expected hc-send stuck exit 10, got $($p2.ExitCode)" }
             Remove-Item Env:MOCK_HC_MODE -ErrorAction SilentlyContinue
 
             $hoOut = Join-Path $work 'handoff.md'
