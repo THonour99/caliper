@@ -9,6 +9,7 @@ param(
     [switch]$FixPath,
     [switch]$SetupAgyTitle,
     [switch]$SetupAgyAllowHc,
+    [switch]$SetupCodexAllowHc,
     [switch]$Uninstall,
     [switch]$NonInteractive
 )
@@ -47,6 +48,11 @@ if ($Uninstall) {
         Write-Host ("  [REMOVED] Templates -> {0}" -f ($removed -join ', ')) -ForegroundColor Green
     } else {
         Write-Host "  [SKIP]    No kit-managed templates found in $tplDst" -ForegroundColor DarkGray
+    }
+    $codexRuleFile = Join-Path $env:USERPROFILE '.codex\rules\herdr-multi-model-kit.rules'
+    if (Test-Path $codexRuleFile) {
+        Remove-Item -Force $codexRuleFile
+        Write-Host "  [REMOVED] Codex rule -> $codexRuleFile" -ForegroundColor Green
     }
     Write-Host "`nUninstall complete (your personal config.toml, PATH, and custom templates were untouched)." -ForegroundColor Green
     return
@@ -175,10 +181,12 @@ try {
     New-Item -ItemType Directory -Force -Path $tplDst | Out-Null
 
     Copy-Item -Path (Join-Path $skillSrc 'references\*.md') -Destination (Join-Path $skillDst 'references\') -Force
-    $spawnPs1 = Join-Path $kitRoot 'scripts\hc-spawn.ps1'
-    $spawnSh  = Join-Path $kitRoot 'scripts\hc-spawn.sh'
-    if (Test-Path $spawnPs1) { Copy-Item -Path $spawnPs1 -Destination (Join-Path $skillDst 'scripts\hc-spawn.ps1') -Force }
-    if (Test-Path $spawnSh)  { Copy-Item -Path $spawnSh  -Destination (Join-Path $skillDst 'scripts\hc-spawn.sh')  -Force }
+    foreach ($helperName in @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh')) {
+        $srcHelper = Join-Path $kitRoot ("scripts\$helperName")
+        if (Test-Path $srcHelper) {
+            Copy-Item -Path $srcHelper -Destination (Join-Path $skillDst ("scripts\$helperName")) -Force
+        }
+    }
 
     $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
     $profileBinding = switch ($selectedProfile) {
@@ -314,7 +322,7 @@ try {
             if (-not $wantAllow) {
                 Write-Host "  Antigravity allowlist option adds minimal cross-project rules for:" -ForegroundColor DarkGray
                 Write-Host "    - hc collaboration subcommands (excludes 'hc server' and 'hc exec')" -ForegroundColor DarkGray
-                Write-Host "    - hc-spawn.ps1 and read-only git queries (excludes add/commit/push)" -ForegroundColor DarkGray
+                Write-Host "    - hc-spawn/hc-send/hc-handoff scripts and read-only git queries (excludes add/commit/push)" -ForegroundColor DarkGray
                 $ansAllow = Read-Host "  Add minimal hc + read-only git allowlist to Antigravity settings.json? [Y/n]"
                 $wantAllow = [string]::IsNullOrWhiteSpace($ansAllow) -or ($ansAllow.Trim() -match '^[Yy]')
             }
@@ -371,7 +379,7 @@ if (wantTitle) {
 if (wantAllow) {
   const patterns = [
     "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
-    "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?hc-spawn\\.ps1[\"']?(\\s+[^;&|]+)?$",
+    "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?(hc-spawn|hc-send|hc-handoff)\\.ps1[\"']?(\\s+[^;&|]+)?$",
     "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'[^']+'))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$"
   ];
   cfg.permissions = cfg.permissions || {};
@@ -434,7 +442,7 @@ if want_title:
 if want_allow:
     patterns = [
         r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
-        r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?hc-spawn\.ps1[\"']?(\s+[^;&|]+)?$",
+        r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?(hc-spawn|hc-send|hc-handoff)\.ps1[\"']?(\s+[^;&|]+)?$",
         r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'[^']+'))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$",
     ]
     perms = cfg.setdefault("permissions", {})
@@ -466,6 +474,43 @@ print(", ".join(changed))
             } else {
                 Write-Host "  [SKIP] Neither 'node' nor 'python' found; skipped Antigravity settings.json update." -ForegroundColor DarkYellow
             }
+        }
+    }
+
+    # Optional Codex execpolicy rule for gpt-only / Codex coordinators (excludes hc server/exec/file)
+    $wantCodexAllow = $SetupCodexAllowHc.IsPresent -or ($env:HERDR_KIT_CODEX_ALLOW_HC -eq '1') -or ($env:HERDR_KIT_CODEX_ALLOW_HC -eq 'true')
+    if ($hasCodex -and ($selectedProfile -eq 'gpt-only' -or $wantCodexAllow)) {
+        if (-not $NonInteractive -and -not $wantCodexAllow) {
+            $ansCodex = Read-Host "  Add minimal hc collaboration rule to ~/.codex/rules/herdr-multi-model-kit.rules (for Codex coordinator)? [Y/n]"
+            $wantCodexAllow = [string]::IsNullOrWhiteSpace($ansCodex) -or ($ansCodex.Trim() -match '^[Yy]')
+        }
+        if ($wantCodexAllow) {
+            $codexRulesDir = Join-Path $env:USERPROFILE '.codex\rules'
+            New-Item -ItemType Directory -Force -Path $codexRulesDir | Out-Null
+            $codexRulePath = Join-Path $codexRulesDir 'herdr-multi-model-kit.rules'
+            $hcCandidates = @('"hc"', '"hc.exe"')
+            $hcCmdObj = Get-Command hc -ErrorAction SilentlyContinue
+            if ($hcCmdObj -and $hcCmdObj.Source) {
+                $escapedHc = $hcCmdObj.Source.Replace('\', '\\')
+                $hcCandidates += ('"' + $escapedHc + '"')
+            }
+            $hcList = ($hcCandidates | Select-Object -Unique) -join ', '
+            $ruleBody = @(
+                '# Managed by herdr-multi-model-kit (safe to remove via install.ps1 -Uninstall).',
+                '# Allows Herdr multi-pane collaboration subcommands outside sandbox, excluding',
+                '# destructive/host-wide subcommands like hc server, hc exec, and hc file.',
+                'prefix_rule(',
+                '    pattern = [',
+                "        [$hcList],",
+                '        ["ls", "get", "read", "wait", "send", "keys", "interrupt", "run", "kill", "rm", "label", "templates", "events"],',
+                '    ],',
+                '    decision = "allow",',
+                '    justification = "Allow Herdr multi-pane collaboration subcommands outside sandbox (excludes server/exec/file).",',
+                ')',
+                ''
+            ) -join "`n"
+            [System.IO.File]::WriteAllText($codexRulePath, $ruleBody, [System.Text.UTF8Encoding]::new($false))
+            Write-Host "  [OK] Codex rule -> $codexRulePath" -ForegroundColor Green
         }
     }
 

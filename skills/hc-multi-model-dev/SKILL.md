@@ -23,14 +23,17 @@ description: "用户要求 Herdr 多模型开发、关键架构挑刺或独立�
 
 - **并行施工与单写手原则**：同一文件同一时间仅允许一个写入者；**文件白名单严格不重叠时可并行开 2~3 个施工窗**，但并行窗**禁碰共享工程配置、全局注册表及共用构建目录**，统一等交工后由主控窗收口并串行跑全量构建；受派角色**禁止再派工/起孙代理**。
 - **轻主控与重活外包（省额提速）**：大面积扫库、查调用链与多文件调研优先派一次性 `codex-search`（`gpt-6.3-astra @ low Fast`，仅回传 `file:line` 与精炼结论；单点直跑 `rg`）；带编译/单测试错循环的中小修改与大段活文档改写也交 `codex-impl` 闭环，避免撑爆主控常驻上下文（`Carbon` 仅留作低频深挖，不当日常主控）；每阶段结束建议 `/compact` 或开新主控窗。
-- **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`，`agy-hydrogen-review` 由主控窗直接内联 diff 或传入 `.diff` 文件路径、全程零 shell 命令免弹窗；优先用 [scripts/hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh` 拉起 `hc templates` 自动补发 Enter 并在 `sent == false` 时显式报阻塞，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启；清理前先确认 `status == done` 再 `hc kill && hc rm`），禁止直接给施工窗下指令。
-- **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)）。
+- **只读硬隔离与模板复用**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`，`agy-hydrogen-review` 由主控窗直接内联 diff 或传入 `.diff` 文件路径、全程零 shell 命令免弹窗；首次拉起优先用 [hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh`，向已有子窗续发长指令优先用 [hc-send.ps1](scripts/hc-send.ps1) / `hc-send.sh` 自动落盘防吞回车，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启；清理前先确认 `status == done` 再 `hc kill && hc rm`），禁止直接给施工窗下指令。
+- **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)，排错/爆炸半径/换窗交接用 [诊断与交接简报](references/brief-diagnostics-and-handoff.md)）。
+- **排错先行与爆炸半径**：疑难 Bug/运行异常先派只读诊断（列假设→拿代码/日志证据反证→定复现用例），确认根因后再开 `codex-impl` 最小修复，禁止盲改试错；改动公共接口、共享工程配置或跨仓 SDK 前，先用 `codex-search` 扫全调用方、实际链接路径与关联测试，再定施工白名单。
 - **反膨胀与风格对齐**：施工窗动笔前须先读 1~2 个相邻/样板文件对齐命名、缩进与注释风格；坚持最小 Diff（禁顺手造抽象/兼容壳或格式化无关行）与克制测试（只测核心路径与真实边界，禁堆凑数单测）；明显过度实现、冗余测试或大面积偏离项目风格按 `P1` 拦截，主控窗审 `git diff --stat` 体积兜底。
 - **收敛上限**：审查仅 `P0`（阻断）与 `P1`（必改）触发返工，`P2` 风格建议不触发返工；复审只验原问题与新回归，不移动球门。若两轮未收敛，列出证据与分歧交用户拍板。
 
 ## 3. 客观门禁与实证交付（反虚假完工）
 
-- **不认口头“搞好了”**：主控窗必须亲自核对 `git diff --stat` 与**本次现场实跑**构建/测试命令的原始退出码及统计结果；**严禁引用磁盘历史构建日志（如旧 `.build_log.htm`）代替本次实跑验证**；未实际运行的检查必须明确标注“未验证”。
+- **不认口头“搞好了”**：主控窗必须亲自核对 `git diff --stat` 与**本次现场实跑**构建/测试命令的原始退出码及统计结果；**严禁引用磁盘历史构建日志（如旧 `.build_log.htm`）代替本次实跑验证**。交付摘要固定包含 4 项：`Diff 与原始退出码`、`活文档同步状态`、`前后基线对比（若涉优化）`、`未验项 UNVERIFIED`。
+- **数值优化必释基线**：涉及性能、内存、时序、吞吐或资源占用优化时，须给出**同口径前后基线对比**，并显式解释异常波动、统计口径或测量局限，禁止报喜不报忧。
+- **阶段断点无损交接**：阶段里程碑收尾或主控上下文过重时，用 [hc-handoff.ps1](scripts/hc-handoff.ps1) / `hc-handoff.sh` 自动采集当前分支/HEAD/脏文件与存活 `hc` 子窗并落盘 15 行交接快照（可选 `-OpenTab` / `--open-tab` 直接开新主控窗接棒）。
 - **文档同轮闭环**：交付前主控窗核对 `git diff --name-only` 与项目 `AGENTS.md` 中的**文档同步映射**；命中则指定最小增量要点（极小改动主控直改，大文档可交 `codex-impl` 白名单落盘并由主控审 diff，历史冻结文档不改），命中未更视为门禁未通过，交付摘要须显式报告文档同步状态。
 - **提交边界**：仅在用户明确授权后按路径显式 `git add <paths>` 提交（禁 `git add -A` / `git add .`），保留用户未提交改动与本地配置；`git push` 需单独授权。
 

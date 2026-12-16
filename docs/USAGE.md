@@ -34,7 +34,7 @@
 2. 引导选择协作档位、是否启用 Codex Fast 模式（默认开启）、自定义模型 ID（修改主模型后，搜索模型默认值自动跟随）；
 3. 安装全局技能至 `~/.agents/skills/hc-multi-model-dev/`，并按所选档位部署对应 Herdr 模板；
 4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`；
-5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`，不覆盖已有自定义配置；纯 GPT 用户自动静默跳过）。
+5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`）；若选择 `gpt-only`（或显式传 `-SetupCodexAllowHc` / `--setup-codex-allow-hc`），可选一键写入 `~/.codex/rules/herdr-multi-model-kit.rules` 放行 Codex 主控调用 `hc` 协作子命令（自动排除 `server/exec/file`，且不碰 `.gemini`）。
 
 ### 2.2 一键切换档位（如切到全 GPT `gpt-only`）
 
@@ -83,7 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
   ```bash
   codex --no-daemon -m gpt-6.3-astra -c model_reasoning_effort=medium
   ```
-  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；若在默认沙箱下调用 `hc` 连本地管道遇阻，按提示放行 `hc` 命令即可。派发长任务时同样推荐走 `hc-spawn.ps1` / `hc-spawn.sh`，自动规避 Windows ConPTY 粘贴吞回车。
+  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；安装向导在 `gpt-only` 下支持一键写入 `~/.codex/rules/herdr-multi-model-kit.rules` 放行 `hc` 协作子命令。派发与续发长任务时同样推荐走 `hc-spawn` / `hc-send`，自动规避 Windows ConPTY 粘贴吞回车。
 
 ### Step 2：30 秒首测 `hc` 真开子窗
 在主控窗中直接发送：
@@ -124,7 +124,11 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 - 并行子窗严禁触碰共享工程配置文件、全局注册表及共用构建目录；
 - 所有子窗完工汇报后，由主控窗统一收口改共享配置并串行跑全量构建与测试。
 
-### 场景 D：极小改动（1~2 行必过修改）
+### 场景 D：疑难 Bug 排错 / 性能优化
+- **疑难 Bug 排错（先查根因再动笔）**：先派只读 `codex-search` / `codex-review` 按 `brief-diagnostics-and-handoff.md` 列假设并拿代码/日志证据定位根因，确认后再派 `codex-impl` 补失败回归用例并做最小修复，杜绝“猜一版改改看”。
+- **性能/内存/时序优化**：优化前先采基线，优化后同口径复测前后数字，并对异常波动或统计局限做显式说明。
+
+### 场景 E：极小改动（1~2 行必过修改）
 - 不必大动干戈开窗：主控窗直接修改并跑构建/单测核验；
 - 一旦发现需要多轮编译试错或波及多文件，立刻转派 `codex-impl` 闭环，避免污染常驻主控上下文。
 
@@ -175,6 +179,10 @@ Herdr 原生支持两种视图形态，且运行中可随时无损互转：
 | 高危改动复核 | `本次改动命中高危路径，完工后走高危净室审查，实跑构建和单测后再汇报` |
 | 分屏实时盯屏 | `把当前正在跑的 codex-impl 子会话用 terminal.keep 分屏放到右侧` |
 | 委派同步大文档 | `核对 git diff --name-only 命中的活文档，定出修改要点后白名单派 codex-impl 落盘，你审完 diff 再汇报` |
+| 疑难 Bug 根因诊断 | `先用 codex-search 按只读诊断简报列假设并拿代码/日志证据定位 <现象> 根因，确认后再开施工窗最小修复` |
+| 改前爆炸半径预查 | `改 <接口/配置> 前先派 codex-search 扫一遍所有下游调用方、实际构建链接路径和关联测试，再定白名单` |
+| 性能/资源优化验收 | `本次优化前后按同口径采集基线并对比数字，有异常波动或测量局限请显式解释` |
+| 阶段末换清爽主控 | `用 hc-handoff 自动采集当前分支/HEAD/存活子窗并生成 15 行交接快照（加 -OpenTab 直接开新主控窗接棒）` |
 | 阶段收尾体检 | `本阶段已验收，按 hc-multi-model-dev 有界自纠正规则做一次规则体检（没踩坑就跳过）` |
 
 ---

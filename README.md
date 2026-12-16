@@ -143,14 +143,17 @@ herdr-multi-model-kit/
 ├── skills/hc-multi-model-dev/
 │   ├── SKILL.md                       # 全局多模型协作骨架（严格 ≤ 120 行）
 │   └── references/
-│       ├── brief-implementer.md       # 通用施工任务简报
+│       ├── brief-implementer.md       # 通用施工任务简报（含 Bug 复现与性能优化基线要求）
 │       ├── brief-reviewer.md          # 净室 P0/P1 审查 + 0→1 架构 3 问挑刺简报
+│       ├── brief-diagnostics-and-handoff.md # 只读根因诊断、爆炸半径预查与 15 行换窗交接快照
 │       ├── embedded-agents-template.md# 嵌入式项目 AGENTS.md 起步模板
 │       └── ledger-and-agents-template.md # 通用项目 AGENTS.md 与台账模板
 ├── herdr-templates/                   # 9 个标准 Herdr 模板（向导按设备自动选装）
 ├── examples/                          # 填好的脱敏 AGENTS.md 示例（嵌入式 / Web 后端）
 ├── scripts/
-│   ├── hc-spawn.ps1 / hc-spawn.sh     # 自动拉起 Herdr 模板、超长/多行 Prompt 自动落盘并防吞回车补发 Enter 的封装脚本
+│   ├── hc-spawn.ps1 / hc-spawn.sh     # 首次拉起 Herdr 模板：超长/多行自动落盘 + 3 次梯度补发 Enter 防吞回车
+│   ├── hc-send.ps1 / hc-send.sh       # 向已有子窗续发长指令：自动落盘 + turn 感知补发 Enter
+│   ├── hc-handoff.ps1 / hc-handoff.sh # 自动采集 git / hc 现场生成 15 行交接快照（可选一键开新主控窗）
 │   ├── check_sanitize.py              # 脱敏与防泄密门禁脚本
 │   └── check_kit_integrity.py         # 无 BOM / 模板 frontmatter / SKILL 容量防回归校验
 ├── .githooks/                         # pre-commit / pre-push 自动脱敏与防回归钩子
@@ -180,10 +183,10 @@ python scripts/check_sanitize.py --all --check-git-author
 
 - **Windows 下 `hc run <template>` 报 `cannot start "sh": sh: not found on PATH`**：  
   安装向导第 4 步会自动从 `git` 位置探测 `Git\usr\bin\sh.exe` 并提示加入用户 `PATH`（或运行 `.\install.ps1 -FixPath`），更新后重启 Herdr / 终端即可生效。无 `sh` 环境下也可降级使用 `hc run --bg --name <pane> --cwd <repo> -- codex ...` 直启。
-- **Windows 下 Codex 模板启动后停在 `idle`（消息卡在输入框没提交）**：  
-  Windows ConPTY + Codex TUI 在接收超长/多行 Bracketed Paste（`[Pasted Content]`）时容易吞掉末尾回车；使用内置的 `scripts/hc-spawn.ps1` / `hc-spawn.sh`（自动把超过 300 字或含换行的 Prompt 落盘成临时简报文件，并带 3 次梯度 `hc keys <pane> enter` 兜底与 `[STUCK]` 显式报错）即可彻底规避。若对已有窗格二次 `hc send` 卡住，请直接执行 `hc keys <pane> enter`（不要用 `hc send <pane> ""`）。
-- **Antigravity 会话在 Herdr 侧边栏只显示 `1 / 2 / 3` 且调 `hc` 反复弹审批**：  
-  安装向导第 4 步（检测到 Antigravity 且非 `gpt-only` 档位时自动出现）可一键配置 `agy-title.js`（同步 AI 会话摘要到 Herdr 侧边栏）以及 `hc` + 只读 `git` 最小白名单（修改前自动备份 `settings.json.bak`；重启已有 `agy` 会话后生效）。纯 GPT（`gpt-only`）用户因 Codex 原生已推送终端标题，向导会自动跳过不污染配置。
+- **Windows 下 Codex 模板启动或二次续发停在 `idle`（消息卡在输入框没提交）**：  
+  Windows ConPTY + Codex TUI 在接收超长/多行 Bracketed Paste（`[Pasted Content]`）时容易吞掉末尾回车；首次开窗用 `scripts/hc-spawn.ps1` / `hc-spawn.sh`，二次续发用 `scripts/hc-send.ps1` / `hc-send.sh`（均自动把超过 300 字或含换行的消息落盘成临时简报文件，并带 3 次梯度 `hc keys <pane> enter` 兜底与 `[STUCK]` 显式报错）。
+- **Antigravity 或 `gpt-only` 主控调 `hc` 反复弹审批 / Antigravity 侧栏只显示 `1 / 2 / 3`**：  
+  安装向导第 4 步已按设备自动适配：Antigravity 用户可一键配 `agy-title.js`（同步 AI 摘要到 Herdr 侧栏）与 `hc` + 只读 `git` 最小白名单（自动备份 `settings.json.bak`，重启旧 `agy` 生效）；`gpt-only` 用户可一键写入 `~/.codex/rules/herdr-multi-model-kit.rules`（仅放行 `hc` 协作子命令，排除 `server/exec/file`，且不创建任何 `.gemini` 文件）。
 - **`gpt-only` 用户手动启动 Codex 主控窗时找不到 `$HC_TERMINAL_ID`**：  
   在 Herdr 内启动 Codex 当主控时请务必带上 `--no-daemon`（如 `codex --no-daemon`），否则其子命令可能脱离 `hc` 上下文执行。
 

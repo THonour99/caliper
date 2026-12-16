@@ -11,6 +11,7 @@ EXPLICIT_SEARCH=0
 ENABLE_FAST="${HERDR_KIT_FAST:-1}"
 SETUP_AGY_TITLE="${HERDR_KIT_AGY_TITLE:-0}"
 SETUP_AGY_ALLOW_HC="${HERDR_KIT_AGY_ALLOW_HC:-0}"
+SETUP_CODEX_ALLOW_HC="${HERDR_KIT_CODEX_ALLOW_HC:-0}"
 NON_INTERACTIVE=0
 UNINSTALL=0
 
@@ -45,6 +46,10 @@ while [[ $# -gt 0 ]]; do
       SETUP_AGY_ALLOW_HC=1
       shift
       ;;
+    --setup-codex-allow-hc)
+      SETUP_CODEX_ALLOW_HC=1
+      shift
+      ;;
     --uninstall)
       UNINSTALL=1
       shift
@@ -54,7 +59,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--ref BRANCH] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--ref BRANCH] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -90,6 +95,10 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
     echo "  [REMOVED] Templates -> ${REMOVED[*]}"
   else
     echo "  [SKIP]    No kit-managed templates found in $TPL_DST"
+  fi
+  if [[ -f "$HOME/.codex/rules/herdr-multi-model-kit.rules" ]]; then
+    rm -f "$HOME/.codex/rules/herdr-multi-model-kit.rules"
+    echo "  [REMOVED] Codex rule -> $HOME/.codex/rules/herdr-multi-model-kit.rules"
   fi
   echo ""
   echo "Uninstall complete (your personal config.toml and custom templates were untouched)."
@@ -224,11 +233,12 @@ echo ""
 echo "[Step 3/4] Installing Global Skill & Herdr Templates..."
 mkdir -p "$SKILL_DST/references" "$SKILL_DST/scripts" "$TPL_DST"
 cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
-[[ -f "$KIT_ROOT/scripts/hc-spawn.ps1" ]] && cp -f "$KIT_ROOT/scripts/hc-spawn.ps1" "$SKILL_DST/scripts/hc-spawn.ps1"
-if [[ -f "$KIT_ROOT/scripts/hc-spawn.sh" ]]; then
-  cp -f "$KIT_ROOT/scripts/hc-spawn.sh" "$SKILL_DST/scripts/hc-spawn.sh"
-  chmod +x "$SKILL_DST/scripts/hc-spawn.sh"
-fi
+for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh; do
+  if [[ -f "$KIT_ROOT/scripts/$helper" ]]; then
+    cp -f "$KIT_ROOT/scripts/$helper" "$SKILL_DST/scripts/$helper"
+    [[ "$helper" == *.sh ]] && chmod +x "$SKILL_DST/scripts/$helper"
+  fi
+done
 
 case "$SELECTED" in
   grok)
@@ -320,7 +330,7 @@ if [[ "$HAS_AGY" -eq 1 && "$SELECTED" != "gpt-only" ]]; then
     if [[ "$WANT_ALLOW" -eq 0 ]]; then
       echo "  Antigravity allowlist option adds minimal cross-project rules for:"
       echo "    - hc collaboration subcommands (excludes 'hc server' and 'hc exec')"
-      echo "    - hc-spawn.sh and read-only git queries (excludes add/commit/push)"
+      echo "    - hc-spawn/hc-send/hc-handoff scripts and read-only git queries (excludes add/commit/push)"
       read -r -p "  Add minimal hc + read-only git allowlist to Antigravity settings.json? [Y/n]: " ANS_ALLOW </dev/tty
       [[ -z "$ANS_ALLOW" || "$ANS_ALLOW" =~ ^[Yy] ]] && WANT_ALLOW=1
     fi
@@ -366,8 +376,8 @@ if (wantAllow === "1") {
   const rules = [
     "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
     "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
-    "command(regex:.*hc-spawn\\.sh)",
-    "unsandboxed(regex:.*hc-spawn\\.sh)",
+    "command(regex:.*(hc-spawn|hc-send|hc-handoff)\\.sh)",
+    "unsandboxed(regex:.*(hc-spawn|hc-send|hc-handoff)\\.sh)",
     "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
     "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
     "command(git worktree list)",
@@ -422,8 +432,8 @@ if want_allow:
     rules = [
         "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
         "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
-        r"command(regex:.*hc-spawn\.sh)",
-        r"unsandboxed(regex:.*hc-spawn\.sh)",
+        r"command(regex:.*(hc-spawn|hc-send|hc-handoff)\.sh)",
+        r"unsandboxed(regex:.*(hc-spawn|hc-send|hc-handoff)\.sh)",
         "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
         "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
         "command(git worktree list)",
@@ -450,6 +460,41 @@ print(", ".join(changed))
     else
       echo "  [SKIP] Neither 'node' nor 'python3' found; skipped Antigravity settings.json update."
     fi
+  fi
+fi
+
+# Optional Codex execpolicy rule for gpt-only / Codex coordinators (excludes hc server/exec/file)
+WANT_CODEX_ALLOW=0
+[[ "$SETUP_CODEX_ALLOW_HC" == "1" || "$SETUP_CODEX_ALLOW_HC" == "true" ]] && WANT_CODEX_ALLOW=1
+if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_ALLOW" -eq 1 ) ]]; then
+  if [[ "$NON_INTERACTIVE" -eq 0 && "$WANT_CODEX_ALLOW" -eq 0 && -r /dev/tty ]]; then
+    read -r -p "  Add minimal hc collaboration rule to ~/.codex/rules/herdr-multi-model-kit.rules (for Codex coordinator)? [Y/n]: " ANS_CODEX </dev/tty
+    [[ -z "$ANS_CODEX" || "$ANS_CODEX" =~ ^[Yy] ]] && WANT_CODEX_ALLOW=1
+  fi
+  if [[ "$WANT_CODEX_ALLOW" -eq 1 ]]; then
+    CODEX_RULES_DIR="$HOME/.codex/rules"
+    mkdir -p "$CODEX_RULES_DIR"
+    CODEX_RULE_PATH="$CODEX_RULES_DIR/herdr-multi-model-kit.rules"
+    HC_BIN="$(command -v hc 2>/dev/null || true)"
+    if [[ -n "$HC_BIN" && "$HC_BIN" != "hc" ]]; then
+      HC_LIST="\"hc\", \"$HC_BIN\""
+    else
+      HC_LIST="\"hc\""
+    fi
+    cat > "$CODEX_RULE_PATH" <<EOF
+# Managed by herdr-multi-model-kit (safe to remove via ./install.sh --uninstall).
+# Allows Herdr multi-pane collaboration subcommands outside sandbox, excluding
+# destructive/host-wide subcommands like hc server, hc exec, and hc file.
+prefix_rule(
+    pattern = [
+        [$HC_LIST],
+        ["ls", "get", "read", "wait", "send", "keys", "interrupt", "run", "kill", "rm", "label", "templates", "events"],
+    ],
+    decision = "allow",
+    justification = "Allow Herdr multi-pane collaboration subcommands outside sandbox (excludes server/exec/file).",
+)
+EOF
+    echo "  [OK] Codex rule -> $CODEX_RULE_PATH"
   fi
 fi
 

@@ -18,6 +18,9 @@ Use this template when dispatching scoped implementation, rework, or whitelisted
 - Domain invariants (from `AGENTS.md`, 2-4 bullets max):
   - <Constraint 1>
   - <Constraint 2>
+- Bug-fix / optimization gate (include only when applicable):
+  - Bug fix: add or run a failing reproduction/regression test proving the root cause before claiming fixed.
+  - Perf/resource optimization: report same-methodology before/after metrics and explain any anomalous variance.
 - Worktree note (if applicable): `<list gitignored local docs already digested above>`
 
 ## Verification Commands

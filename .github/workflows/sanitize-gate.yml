@@ -14,4 +14,115 @@ jobs:
       - name: Run kit integrity & anti-regression checks
         run: python3 scripts/check_kit_integrity.py
       - name: Check shell script syntax
-        run: bash -n install.sh && bash -n scripts/hc-spawn.sh
+        run: bash -n install.sh && bash -n scripts/hc-spawn.sh && bash -n scripts/hc-send.sh && bash -n scripts/hc-handoff.sh
+
+  unix-installer-and-scripts:
+    needs: gates
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall) and helper scripts
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+
+          # Create mock bin dir with agy, codex, and stateful mock hc
+          MOCK_BIN="$WORK/mock-bin"
+          mkdir -p "$MOCK_BIN"
+          cat > "$MOCK_BIN/agy" <<'EOF'
+          #!/usr/bin/env bash
+          exit 0
+          EOF
+          cat > "$MOCK_BIN/codex" <<'EOF'
+          #!/usr/bin/env bash
+          exit 0
+          EOF
+          cat > "$MOCK_BIN/hc" <<'EOF'
+          #!/usr/bin/env bash
+          STATE_FILE="${MOCK_HC_STATE:-/tmp/mock-hc-state}"
+          case "${1:-}" in
+            templates)
+              echo '{"templates":[]}'
+              ;;
+            ls)
+              echo '{"terminals":[{"address":"t9","name":"worker","parent":"t1","state":"live","status":"working"}]}'
+              ;;
+            run)
+              if [[ "${MOCK_HC_MODE:-ok}" == "stuck" ]]; then
+                echo '{"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0,"first_message":{"sent":true,"started":false}}'
+              else
+                echo '{"address":"t99","state":"live","status":{"app":"codex","state":"working"},"turn":0,"first_message":{"sent":true,"started":true}}'
+              fi
+              ;;
+            send)
+              if [[ "${MOCK_HC_MODE:-ok}" == "stuck" ]]; then
+                echo '{"started":false,"status":"idle","turn":1}'
+              else
+                echo '{"started":true,"status":"working","turn":1}'
+              fi
+              ;;
+            get)
+              if [[ "${MOCK_HC_MODE:-ok}" == "stuck" ]]; then
+                echo '{"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0}'
+              else
+                echo '{"address":"t99","state":"live","status":{"app":"codex","state":"working"},"turn":2}'
+              fi
+              ;;
+            keys)
+              exit 0
+              ;;
+            wait)
+              echo '{"ended":true,"status":"done","turn":2}'
+              ;;
+          esac
+          EOF
+          chmod +x "$MOCK_BIN/agy" "$MOCK_BIN/codex" "$MOCK_BIN/hc"
+          export PATH="$MOCK_BIN:$PATH"
+
+          # 1. Test gemini-gpt + Agy title + Agy allowlist + idempotency + uninstall
+          HOME_A="$WORK/home-a"
+          mkdir -p "$HOME_A"
+          HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
+          test -f "$HOME_A/.agents/skills/hc-multi-model-dev/SKILL.md"
+          test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-spawn.sh"
+          test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-send.sh"
+          test -x "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/hc-handoff.sh"
+          test -f "$HOME_A/.gemini/antigravity-cli/settings.json"
+          HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
+          test -f "$HOME_A/.gemini/antigravity-cli/settings.json.bak"
+          HOME="$HOME_A" ./install.sh --uninstall
+          test ! -d "$HOME_A/.agents/skills/hc-multi-model-dev"
+
+          # 2. Test gpt-only isolation + Codex execpolicy rule + clean uninstall
+          HOME_B="$WORK/home-b"
+          mkdir -p "$HOME_B"
+          HOME="$HOME_B" ./install.sh --profile gpt-only --yes --setup-agy-title --setup-agy-allow-hc --setup-codex-allow-hc
+          test ! -d "$HOME_B/.gemini"
+          test -f "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
+          grep -q 'prefix_rule(' "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
+          HOME="$HOME_B" ./install.sh --uninstall
+          test ! -f "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
+
+          # 3. Test hc-spawn.sh, hc-send.sh (spill + stuck exit 10), and hc-handoff.sh
+          LONG_PROMPT="$(printf 'line1\nline2\n%.0s' {1..40})"
+          TMPDIR="$WORK" ./scripts/hc-spawn.sh test-pane "$PWD" codex-search "$LONG_PROMPT" >/dev/null
+          ls "$WORK/hc-spawn-briefs"/brief-test-pane-*.md >/dev/null
+          TMPDIR="$WORK" ./scripts/hc-send.sh --wait t99 "$LONG_PROMPT" >/dev/null
+          ls "$WORK/hc-spawn-briefs"/msg-t99-*.md >/dev/null
+
+          set +e
+          TMPDIR="$WORK" MOCK_HC_MODE=stuck ./scripts/hc-spawn.sh stuck-pane "$PWD" codex-search "hi" >/dev/null 2>&1
+          RC_STUCK=$?
+          set -e
+          test "$RC_STUCK" -eq 10
+
+          HO_OUT="$WORK/handoff.md"
+          ./scripts/hc-handoff.sh --cwd "$PWD" --objective "CI test" --next "Verify" --out "$HO_OUT" >/dev/null
+          grep -q "Session Handoff" "$HO_OUT"
+          grep -q "t9(worker:working)" "$HO_OUT"
+          echo "ALL UNIX MATRIX TESTS PASSED"

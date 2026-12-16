@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CWD="$(pwd)"
+OBJECTIVE=""
+COMPLETED="None"
+OPEN_ITEMS="None"
+DECISIONS="None"
+NEXT_ACTION=""
+OUT_FILE=""
+OPEN_TAB=0
+COORDINATOR="agy"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --cwd)         CWD="${2:?missing --cwd}"; shift 2 ;;
+    --objective)   OBJECTIVE="${2:?missing --objective}"; shift 2 ;;
+    --completed)   COMPLETED="${2:?missing --completed}"; shift 2 ;;
+    --open)        OPEN_ITEMS="${2:?missing --open}"; shift 2 ;;
+    --decisions)   DECISIONS="${2:?missing --decisions}"; shift 2 ;;
+    --next)        NEXT_ACTION="${2:?missing --next}"; shift 2 ;;
+    --out)         OUT_FILE="${2:?missing --out}"; shift 2 ;;
+    --open-tab)    OPEN_TAB=1; shift ;;
+    --coordinator) COORDINATOR="${2:?missing --coordinator}"; shift 2 ;;
+    -h|--help)
+      echo "Usage: hc-handoff.sh --objective TEXT --next TEXT [--cwd DIR] [--completed TEXT] [--open TEXT] [--decisions TEXT] [--out FILE] [--open-tab] [--coordinator agy|codex]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ -z "$OBJECTIVE" || -z "$NEXT_ACTION" ]]; then
+  echo "Error: --objective and --next are required." >&2
+  exit 2
+fi
+
+RESOLVED_CWD="$(cd "$CWD" && pwd)"
+REPO_NAME="$(basename "$RESOLVED_CWD")"
+SAFE_REPO="$(printf '%s' "$REPO_NAME" | tr -c 'A-Za-z0-9._-' '_')"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+NOW_ISO="$(date '+%Y-%m-%d %H:%M')"
+
+BRANCH="n/a"
+HEAD_SHA="n/a"
+DIRTY_SUMMARY="clean"
+if command -v git >/dev/null 2>&1; then
+  B_OUT="$(git -C "$RESOLVED_CWD" branch --show-current 2>/dev/null || true)"
+  H_OUT="$(git -C "$RESOLVED_CWD" rev-parse --short HEAD 2>/dev/null || true)"
+  [[ -n "$B_OUT" ]] && BRANCH="$B_OUT"
+  [[ -n "$H_OUT" ]] && HEAD_SHA="$H_OUT"
+  ST_OUT="$(git -C "$RESOLVED_CWD" status --short 2>/dev/null | head -n 15 | tr '\n' ';' | sed 's/;$//; s/;/; /g' || true)"
+  [[ -n "$ST_OUT" ]] && DIRTY_SUMMARY="$ST_OUT"
+fi
+
+PANES_SUMMARY="none"
+if command -v hc >/dev/null 2>&1; then
+  LS_RAW="$(hc ls 2>/dev/null || true)"
+  if [[ -n "$LS_RAW" ]] && command -v python3 >/dev/null 2>&1; then
+    PANES_SUMMARY="$(printf '%s' "$LS_RAW" | python3 -c '
+import json, sys
+txt = sys.stdin.read()
+lines = [l for l in txt.splitlines() if l.lstrip().startswith("{")]
+if not lines:
+    print("none")
+    raise SystemExit
+d = json.loads(lines[-1])
+live = [t for t in d.get("terminals", []) if t.get("parent") and t.get("state") == "live"]
+if not live:
+    print("none")
+else:
+    parts = []
+    for t in live:
+        addr = t.get("address") or ""
+        nm = t.get("name") or t.get("template") or ""
+        st = t.get("status") or ""
+        parts.append("{0}({1}:{2})".format(addr, nm, st))
+    print(", ".join(parts))
+' 2>/dev/null || echo "none")"
+  fi
+fi
+
+if [[ -z "$OUT_FILE" ]]; then
+  HANDOFF_DIR="${TMPDIR:-/tmp}/hc-handoffs"
+  mkdir -p "$HANDOFF_DIR"
+  OUT_FILE="$HANDOFF_DIR/handoff-${SAFE_REPO}-${STAMP}.md"
+else
+  mkdir -p "$(dirname "$OUT_FILE")"
+fi
+
+cat > "$OUT_FILE" <<EOF
+## Session Handoff ($NOW_ISO)
+- Repo / Branch / HEAD: \`$RESOLVED_CWD\` | \`$BRANCH\` @ \`$HEAD_SHA\`
+- Working Tree: $DIRTY_SUMMARY
+- Objective: $OBJECTIVE
+- Completed (Verified): $COMPLETED
+- Open / UNVERIFIED: $OPEN_ITEMS
+- Active hc Child Panes: $PANES_SUMMARY
+- Key Decisions / Blockers: $DECISIONS
+- Next Single Action: $NEXT_ACTION
+EOF
+
+echo "HANDOFF_FILE=$OUT_FILE"
+cat "$OUT_FILE"
+
+if [[ "$OPEN_TAB" -eq 1 ]]; then
+  RESUME_TASK="Read the session handoff snapshot at $OUT_FILE and continue from Next Single Action."
+  if command -v herdr-app >/dev/null 2>&1; then
+    if [[ "$COORDINATOR" == "codex" ]]; then
+      ARGV_JSON='["codex","--no-daemon"]'
+    else
+      ARGV_JSON='["agy"]'
+    fi
+    PAYLOAD="$(printf '{"folder":"%s","argv":%s,"task":"%s"}' "$RESOLVED_CWD" "$ARGV_JSON" "$RESUME_TASK")"
+    herdr-app do tab.new "$PAYLOAD"
+  else
+    echo "[WARN] herdr-app not found on PATH; open a new coordinator manually and send: $RESUME_TASK" >&2
+  fi
+fi
