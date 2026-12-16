@@ -7,10 +7,12 @@
 4. **Bounded Global Skill**: `skills/hc-multi-model-dev/SKILL.md` must stay `<= 120` lines; project-specific rules never enter global files.
 5. **Explicit Template Safety**: Every `herdr-templates/*.md` must pass `scripts/check_kit_integrity.py` (no outer quotes on `name`/`description`, explicit `--no-daemon`, `model_reasoning_effort`, and sandbox/plan flags; never default to `xhigh`).
 6. **Non-Destructive Installers**: `install.ps1` / `install.sh` must back up `settings.json` to `.bak` before edits, stay idempotent on re-runs, never create `.gemini` for `gpt-only`, and clean only kit-managed files on uninstall.
+7. **SemVer & Changelog Discipline**: `VERSION` (SemVer `X.Y.Z`) and `CHANGELOG.md` (`Keep a Changelog`) are the single release source of truth. Before delivery, run `python scripts/check_release_version.py` to judge whether changes since the latest `vX.Y.Z` tag require a bump (`BREAKING` -> `MAJOR`, `feat` -> `MINOR`, runtime `fix/perf/refactor` -> `PATCH`, `docs/chore/ci/test` only -> `NONE`); when releasing, update `VERSION` + `CHANGELOG.md` in the same round and create annotated tag `vX.Y.Z` only after explicit user approval.
 
 ## 2. Objective Verification Gates (Must run & report raw results)
 - Integrity: `python scripts/check_kit_integrity.py` -> PASS (exit 0)
 - Sanitization: `python scripts/check_sanitize.py --all --check-git-author` -> PASS (exit 0)
+- Release check: `python scripts/check_release_version.py` -> inspect recommended bump & CHANGELOG sync
 - Shell syntax: `bash -n install.sh scripts/hc-spawn.sh scripts/hc-send.sh scripts/hc-handoff.sh` -> exit 0
 - Windows PS 5.1 AST parse: `powershell.exe -NoProfile` `Parser::ParseFile` on `install.ps1` & `scripts/*.ps1` -> 0 errors
 
@@ -20,8 +22,9 @@
 - `.github/workflows/sanitize-gate.yml`, `.githooks/*`
 
 ## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in SAME round)
-- `install.ps1` / `install.sh` / `scripts/hc-*.{ps1,sh}` -> `README.md`, `docs/USAGE.md`
-- `skills/hc-multi-model-dev/**` / `herdr-templates/*.md` -> `README.md`, `docs/USAGE.md`
+- `install.ps1` / `install.sh` / `scripts/hc-*.{ps1,sh}` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
+- `skills/hc-multi-model-dev/**` / `herdr-templates/*.md` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md`
+- `VERSION` bump -> `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`) + annotated Git tag `vX.Y.Z`
 
 ## 5. Collaboration & Git Hygiene
 - Follow global `hc-multi-model-dev`; never modify files or `git commit/push` without explicit user approval.

@@ -57,7 +57,7 @@ $rc = $LASTEXITCODE
 $text = ($raw | Out-String).Trim()
 
 if ($rc -ne 0) {
-    Write-Error "hc send failed (exit=$rc): $text"
+    [Console]::Error.WriteLine("hc send failed (exit=$rc): $text")
     exit $rc
 }
 
@@ -100,7 +100,7 @@ if (-not $started) {
 
     if (-not $started) {
         Write-Output $stateLine
-        Write-Error ("[STUCK] Pane '$addr' did not start after {0} Enter retries (turn remained {1}). Run 'hc read {2}' to inspect, or 'hc keys {2} enter' to nudge." -f $delays.Count, $preTurn, $addr)
+        [Console]::Error.WriteLine(("[STUCK] Pane '$addr' did not start after {0} Enter retries (turn remained {1}). Run 'hc read {2}' to inspect, or 'hc keys {2} enter' to nudge." -f $delays.Count, $preTurn, $addr))
         exit 10
     }
 }

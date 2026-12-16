@@ -136,6 +136,9 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
 
 ```text
 herdr-multi-model-kit/
+├── VERSION                            # 单一真相 SemVer 版本号（与 CHANGELOG / Git Tag 对齐）
+├── CHANGELOG.md                       # Keep a Changelog 标准变更记录
+├── AGENTS.md                          # 本仓库自举协作与发版规范
 ├── install.ps1                        # Windows 远程/本地双模引导安装向导（纯 ASCII，兼容 PS 5.1/7）
 ├── install.sh                         # macOS/Linux 远程/本地双模引导安装向导
 ├── docs/
@@ -155,7 +158,8 @@ herdr-multi-model-kit/
 │   ├── hc-send.ps1 / hc-send.sh       # 向已有子窗续发长指令：自动落盘 + turn 感知补发 Enter
 │   ├── hc-handoff.ps1 / hc-handoff.sh # 自动采集 git / hc 现场生成 15 行交接快照（可选一键开新主控窗）
 │   ├── check_sanitize.py              # 脱敏与防泄密门禁脚本
-│   └── check_kit_integrity.py         # 无 BOM / 模板 frontmatter / SKILL 容量防回归校验
+│   ├── check_kit_integrity.py         # 无 BOM / 纯 ASCII / +x 权限位 / 版本与模板防回归校验
+│   └── check_release_version.py       # 按 Conventional Commits 自动判别 MAJOR/MINOR/PATCH/NONE 与 CHANGELOG 同步
 ├── .githooks/                         # pre-commit / pre-push 自动脱敏与防回归钩子
 └── .github/workflows/sanitize-gate.yml# GitHub Actions 脱敏 + 防回归 CI 门禁
 ```

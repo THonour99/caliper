@@ -21,6 +21,8 @@ MAX_SKILL_LINES = 120
 
 def check_no_bom(errors):
     targets = [
+        REPO_ROOT / "VERSION",
+        REPO_ROOT / "CHANGELOG.md",
         REPO_ROOT / "install.ps1",
         REPO_ROOT / "install.sh",
         REPO_ROOT / "skills" / "hc-multi-model-dev" / "SKILL.md",
@@ -162,11 +164,30 @@ def check_sh_exec_mode(errors):
             )
 
 
+def check_version_and_changelog(errors):
+    vfile = REPO_ROOT / "VERSION"
+    clfile = REPO_ROOT / "CHANGELOG.md"
+    if not vfile.is_file():
+        errors.append("[VERSION] Missing root VERSION file.")
+        return
+    ver = vfile.read_text(encoding="utf-8").strip()
+    if not re.match(r"^\d+\.\d+\.\d+$", ver):
+        errors.append(f"[VERSION] Invalid SemVer '{ver}' in VERSION (expected X.Y.Z).")
+        return
+    if not clfile.is_file():
+        errors.append("[CHANGELOG] Missing root CHANGELOG.md file.")
+        return
+    cl_text = clfile.read_text(encoding="utf-8")
+    if not re.search(rf"^##\s+\[{re.escape(ver)}\]", cl_text, re.MULTILINE):
+        errors.append(f"[CHANGELOG] CHANGELOG.md missing release heading '## [{ver}]'.")
+
+
 def main():
     errors = []
     check_no_bom(errors)
     check_ps1_ascii(errors)
     check_sh_exec_mode(errors)
+    check_version_and_changelog(errors)
     check_templates(errors)
     check_skill_cap(errors)
 

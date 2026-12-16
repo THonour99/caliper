@@ -57,7 +57,7 @@ $rc = $LASTEXITCODE
 $text = ($raw | Out-String).Trim()
 
 if ($rc -ne 0) {
-    Write-Error "hc run failed (exit=$rc): $text"
+    [Console]::Error.WriteLine("hc run failed (exit=$rc): $text")
     exit $rc
 }
 
@@ -74,7 +74,7 @@ $addr = if ($info.address) { $info.address } else { $Name }
 # Surface blocked startup (e.g. new-folder trust dialog) explicitly instead of returning silently
 if ($info.first_message -and $info.first_message.sent -eq $false) {
     Write-Output $jsonLine
-    Write-Error ("[BLOCKED] Pane '$addr' did not receive first_message (reason: {0}). Run 'hc read {1}' to resolve any trust/permission dialog, then send the task." -f $info.first_message.reason, $addr)
+    [Console]::Error.WriteLine(("[BLOCKED] Pane '$addr' did not receive first_message (reason: {0}). Run 'hc read {1}' to resolve any trust/permission dialog, then send the task." -f $info.first_message.reason, $addr))
     exit 9
 }
 
@@ -117,7 +117,7 @@ if ($needsNudge) {
 
     Write-Output $stateLine
     if (-not $started) {
-        Write-Error ("[STUCK] Pane '$addr' remained idle (turn=0) after {0} Enter retries. Run 'hc read {1}' to inspect, or 'hc keys {1} enter' to nudge." -f $delays.Count, $addr)
+        [Console]::Error.WriteLine(("[STUCK] Pane '$addr' remained idle (turn=0) after {0} Enter retries. Run 'hc read {1}' to inspect, or 'hc keys {1} enter' to nudge." -f $delays.Count, $addr))
         exit 10
     }
     exit 0
