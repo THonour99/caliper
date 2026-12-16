@@ -14,7 +14,9 @@ jobs:
       - name: Run kit integrity & anti-regression checks
         run: python3 scripts/check_kit_integrity.py
       - name: Check release version & CHANGELOG consistency
-        run: python3 scripts/check_release_version.py
+        run: |
+          python3 scripts/check_release_version.py
+          python3 scripts/check_release_version.py --extract-notes "$(tr -d '\r\n' < VERSION)" >/dev/null
       - name: Check shell script syntax
         run: bash -n install.sh && bash -n scripts/hc-spawn.sh && bash -n scripts/hc-send.sh && bash -n scripts/hc-handoff.sh
 

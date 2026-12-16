@@ -1,6 +1,7 @@
-# Changelog
+# Changelog / 变更记录
 
-All notable changes to `herdr-multi-model-kit` are documented in this file.
+All notable changes to `herdr-multi-model-kit` are documented in this file (bilingual: 中文 / English).
+本项目的所有重要变更均记录于此文件（中英双语）。
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -8,15 +9,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [1.0.0] - 2026-12-16
 
-### Added
-- **Cross-Platform Guided Installers** (`install.ps1`, `install.sh`): one-line remote or local installation, profile auto-detection (`gemini-gpt`, `claude`, `gpt-only`, `grok`), stale-template cleanup on profile switch, Fast/Standard toggle, Windows `Git\usr\bin\sh.exe` detection, and clean `--uninstall` / `-Uninstall`.
+### 中文说明 (Chinese)
+
+#### 新增功能 (Added)
+- **跨平台交互式安装器**（`install.ps1`、`install.sh`）：支持 Windows PowerShell 5.1/7、macOS 与 Linux 一行远程安装或本地安装；自动探测本机 CLI 并推荐协作方案（`gemini-gpt`、`claude`、`gpt-only`、`grok`）；切换方案时自动清理过期模板；支持 Fast/Standard 档位切换、Windows `Git\usr\bin\sh.exe` 探测与干净卸载（`-Uninstall` / `--uninstall`）。
+- **主控端可选一键集成**：
+  - **Antigravity CLI 增强**：支持安装 Herdr 侧边栏动态会话标题同步（`agy-title.js` / `agy-title.py`），以及 `hc` 协作指令与只读 `git` 最小放行白名单（修改前自动备份 `settings.json.bak`，`gpt-only` 方案自动跳过不创建 `.gemini`）。
+  - **Codex 主控 (`gpt-only`) 增强**：支持写入最小 `hc` 协作放行规则（`~/.codex/rules/herdr-multi-model-kit.rules`，显式排除 `server`/`exec`/`file`），并在卸载时自动清理。
+- **9 套标准化 Herdr 模板**（`herdr-templates/`）：统一显式绑定模型、思考档位（全线禁用 `xhigh`）、Fast 优先级、Windows `--no-daemon` 与沙箱/只读权限（`codex-impl`、`codex-impl-high`、`codex-review`、`codex-review-high`、`codex-arch`、`codex-search`、`claude-review`、`agy-hydrogen-review`、`grok-review`）。
+- **Herdr 协作辅助脚本**（`scripts/`）：
+  - `hc-spawn.ps1` / `hc-spawn.sh`：超长/多行提示词（>300 字符或含换行）自动落盘为临时简报文件，避免 ConPTY 吞回车；内置 3 步 `hc keys enter` 兜底重试，卡死时返回明确退出码 `10`（`[STUCK]`）。
+  - `hc-send.ps1` / `hc-send.sh`：支持多轮追问（Turn 2+）的自动落盘、回车自愈与 `--wait`/`-Wait` 等待。
+  - `hc-handoff.ps1` / `hc-handoff.sh`：实时采集 Git 状态与活跃 `hc` 子窗生成 ≤15 行跨会话交接快照，支持 `-OpenTab` / `--open-tab` 一键拉起新主控标签页。
+- **全局 Skill 与项目规范模板**（`skills/hc-multi-model-dev/`）：精简可控的全局 `SKILL.md`（≤120 行硬上限）、实施/净室审查/根因诊断/爆炸半径预检/交接简报模板、通用与嵌入式 `AGENTS.md` 起手模板，以及完整使用手册（`docs/USAGE.md`）。
+- **自动化治理与三平台 CI**：内置 `check_sanitize.py` 脱敏门禁、`check_kit_integrity.py` 完整性防回归检查（零 BOM、`.ps1` 纯 ASCII、`.sh` `100755` 可执行位、模板与 SemVer/Changelog 一致性）、`check_release_version.py` 版本与变更自动判定引擎、`.githooks` 本地钩子，以及覆盖 `ubuntu-latest` / `macos-latest` / `windows-latest` 的 GitHub Actions 矩阵验证。
+
+---
+
+### English
+
+#### Added
+- **Cross-Platform Guided Installers** (`install.ps1`, `install.sh`): one-line remote or local installation across Windows (PowerShell 5.1/7), macOS, and Linux; CLI auto-detection and profile selection (`gemini-gpt`, `claude`, `gpt-only`, `grok`); stale-template cleanup on profile switch; Fast/Standard tier toggle; Windows `Git\usr\bin\sh.exe` detection; and clean `--uninstall` / `-Uninstall`.
 - **Optional Coordinator Integrations**:
-  - Antigravity CLI -> Herdr dynamic session title sync (`agy-title.js` / `agy-title.py`) and minimal `hc` + read-only `git` permission allowlist (auto-skipped for `gpt-only`, backs up `settings.json.bak`).
-  - `gpt-only` / Codex coordinator minimal `hc` collaboration execpolicy rule (`~/.codex/rules/herdr-multi-model-kit.rules`, excludes `server`/`exec`/`file`).
-- **9 Standardized Herdr Templates** (`herdr-templates/`): explicit model, reasoning effort (no `xhigh`), Fast tier, `--no-daemon`, and read-only/workspace-write sandbox bindings (`codex-impl`, `codex-impl-high`, `codex-review`, `codex-review-high`, `codex-arch`, `codex-search`, `claude-review`, `agy-hydrogen-review`, `grok-review`).
+  - **Antigravity CLI**: Herdr sidebar dynamic session title sync (`agy-title.js` / `agy-title.py`) and minimal `hc` + read-only `git` permission allowlist (backs up `settings.json.bak` before editing; auto-skipped for `gpt-only`).
+  - **Codex (`gpt-only`)**: minimal `hc` collaboration execpolicy rule (`~/.codex/rules/herdr-multi-model-kit.rules`, explicitly excluding `server`/`exec`/`file`) with clean removal on uninstall.
+- **9 Standardized Herdr Templates** (`herdr-templates/`): explicit model, reasoning effort (no `xhigh`), Fast priority tier, `--no-daemon`, and read-only/workspace-write sandbox bindings (`codex-impl`, `codex-impl-high`, `codex-review`, `codex-review-high`, `codex-arch`, `codex-search`, `claude-review`, `agy-hydrogen-review`, `grok-review`).
 - **Herdr Orchestration Helper Scripts** (`scripts/`):
-  - `hc-spawn.ps1` / `hc-spawn.sh`: auto-spill long/multi-line prompts (>300 chars or multiline) to temp brief files + 3-step `hc keys enter` fallback with explicit `[STUCK]` exit code `10`.
-  - `hc-send.ps1` / `hc-send.sh`: turn-aware follow-up message delivery with auto-spill and Enter recovery.
-  - `hc-handoff.ps1` / `hc-handoff.sh`: live Git + active `hc` pane collection into a 15-line handoff snapshot with optional `-OpenTab` / `--open-tab` coordinator launch.
-- **Global Skill & Reference Templates** (`skills/hc-multi-model-dev/`): bounded `SKILL.md` (<=120 lines), implementer/reviewer/diagnostics/blast-radius/handoff briefs, universal & embedded `AGENTS.md` starter templates, and full guide (`docs/USAGE.md`).
+  - `hc-spawn.ps1` / `hc-spawn.sh`: auto-spill long/multi-line prompts (>300 chars or multiline) to temp brief files + 3-step `hc keys enter` recovery with explicit `[STUCK]` exit code `10`.
+  - `hc-send.ps1` / `hc-send.sh`: turn-aware follow-up message delivery with auto-spill, Enter recovery, and optional `--wait`/`-Wait`.
+  - `hc-handoff.ps1` / `hc-handoff.sh`: live Git + active `hc` pane collection into a ≤15-line handoff snapshot with optional `-OpenTab` / `--open-tab` coordinator launch.
+- **Global Skill & Reference Templates** (`skills/hc-multi-model-dev/`): bounded `SKILL.md` (≤120 lines), implementer/reviewer/diagnostics/blast-radius/handoff briefs, universal & embedded `AGENTS.md` starter templates, and full guide (`docs/USAGE.md`).
 - **Automated Governance & 3-OS CI**: `check_sanitize.py`, `check_kit_integrity.py` (no BOM, pure ASCII `.ps1`, `100755` `.sh` mode, template & SemVer/Changelog validation), `check_release_version.py` (automatic SemVer bump & Changelog decision engine), `.githooks`, and GitHub Actions matrix (`ubuntu-latest`, `macos-latest`, `windows-latest`).

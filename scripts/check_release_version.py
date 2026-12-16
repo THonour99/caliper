@@ -150,15 +150,50 @@ def check_changelog(version_str):
     return has_version, has_unreleased_notes, None
 
 
+def extract_release_notes(version_str):
+    cl_path = REPO_ROOT / "CHANGELOG.md"
+    if not cl_path.is_file():
+        return None, "CHANGELOG.md not found."
+    text = cl_path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        rf"^##\s+\[{re.escape(version_str)}\][^\r\n]*\r?\n(.*?)(?=^##\s+\[|\Z)",
+        re.MULTILINE | re.DOTALL,
+    )
+    m = pattern.search(text)
+    if not m:
+        return None, f"CHANGELOG.md has no section for version '{version_str}'."
+    body = m.group(1).strip()
+    if not body:
+        return None, f"CHANGELOG.md section '## [{version_str}]' is empty."
+    return body, None
+
+
 def main():
     parser = argparse.ArgumentParser(description="Automatic SemVer bump & Changelog consistency checker.")
     parser.add_argument("--json", action="store_true", help="Output JSON summary.")
+    parser.add_argument(
+        "--extract-notes",
+        metavar="VERSION",
+        help="Extract release notes markdown for the given version (e.g. 1.0.0 or v1.0.0) from CHANGELOG.md.",
+    )
     parser.add_argument(
         "--strict-release",
         action="store_true",
         help="Fail if pending user-facing commits require a bump not yet reflected in VERSION/CHANGELOG.md.",
     )
     args = parser.parse_args()
+
+    if args.extract_notes:
+        ver_arg = args.extract_notes.lstrip("v").strip()
+        if not SEMVER_RE.match(ver_arg):
+            print(f"[FAIL] Invalid version '{args.extract_notes}' (expected X.Y.Z or vX.Y.Z).", file=sys.stderr)
+            return 1
+        notes, err = extract_release_notes(ver_arg)
+        if err:
+            print(f"[FAIL] {err}", file=sys.stderr)
+            return 1
+        sys.stdout.buffer.write((notes + "\n").encode("utf-8"))
+        return 0
 
     version_str, ver_err = read_version()
     if ver_err:

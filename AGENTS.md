@@ -7,7 +7,7 @@
 4. **Bounded Global Skill**: `skills/hc-multi-model-dev/SKILL.md` must stay `<= 120` lines; project-specific rules never enter global files.
 5. **Explicit Template Safety**: Every `herdr-templates/*.md` must pass `scripts/check_kit_integrity.py` (no outer quotes on `name`/`description`, explicit `--no-daemon`, `model_reasoning_effort`, and sandbox/plan flags; never default to `xhigh`).
 6. **Non-Destructive Installers**: `install.ps1` / `install.sh` must back up `settings.json` to `.bak` before edits, stay idempotent on re-runs, never create `.gemini` for `gpt-only`, and clean only kit-managed files on uninstall.
-7. **SemVer & Changelog Discipline**: `VERSION` (SemVer `X.Y.Z`) and `CHANGELOG.md` (`Keep a Changelog`) are the single release source of truth. Before delivery, run `python scripts/check_release_version.py` to judge whether changes since the latest `vX.Y.Z` tag require a bump (`BREAKING` -> `MAJOR`, `feat` -> `MINOR`, runtime `fix/perf/refactor` -> `PATCH`, `docs/chore/ci/test` only -> `NONE`); when releasing, update `VERSION` + `CHANGELOG.md` in the same round and create annotated tag `vX.Y.Z` only after explicit user approval.
+7. **SemVer & Bilingual Changelog Discipline**: `VERSION` (SemVer `X.Y.Z`) and bilingual (`中文` + `English`) `CHANGELOG.md` (`Keep a Changelog`) are the single release source of truth. Before delivery, run `python scripts/check_release_version.py` to judge whether changes since the latest `vX.Y.Z` tag require a bump (`BREAKING` -> `MAJOR`, `feat` -> `MINOR`, runtime `fix/perf/refactor` -> `PATCH`, `docs/chore/ci/test` only -> `NONE`); when releasing, update `VERSION` + bilingual `CHANGELOG.md` in the same round and push annotated tag `vX.Y.Z` (which triggers `.github/workflows/release.yml` to publish the GitHub Release) only after explicit user approval.
 
 ## 2. Objective Verification Gates (Must run & report raw results)
 - Integrity: `python scripts/check_kit_integrity.py` -> PASS (exit 0)
@@ -19,7 +19,7 @@
 ## 3. High-Risk Paths (Trigger High-Risk Tier: `codex-impl-high` + heterogeneous clean-room review)
 - `install.ps1`, `install.sh`
 - `scripts/check_sanitize.py`, `scripts/check_kit_integrity.py`
-- `.github/workflows/sanitize-gate.yml`, `.githooks/*`
+- `.github/workflows/sanitize-gate.yml`, `.github/workflows/release.yml`, `.githooks/*`
 
 ## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in SAME round)
 - `install.ps1` / `install.sh` / `scripts/hc-*.{ps1,sh}` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
