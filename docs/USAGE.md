@@ -33,7 +33,8 @@
 1. 检测本机已安装 CLI（缺失 `hc` / `codex` 时给安装提示）；
 2. 引导选择协作档位、是否启用 Codex Fast 模式（默认开启）、自定义模型 ID（修改主模型后，搜索模型默认值自动跟随）；
 3. 安装全局技能至 `~/.agents/skills/hc-multi-model-dev/`，并按所选档位部署对应 Herdr 模板；
-4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`。
+4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`；
+5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`，不覆盖已有自定义配置；纯 GPT 用户自动静默跳过）。
 
 ### 2.2 一键切换档位（如切到全 GPT `gpt-only`）
 
@@ -82,6 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/herdr-multi-model-kit/mai
   ```bash
   codex --no-daemon -m gpt-6.3-astra -c model_reasoning_effort=medium
   ```
+  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；若在默认沙箱下调用 `hc` 连本地管道遇阻，按提示放行 `hc` 命令即可。派发长任务时同样推荐走 `hc-spawn.ps1` / `hc-spawn.sh`，自动规避 Windows ConPTY 粘贴吞回车。
 
 ### Step 2：30 秒首测 `hc` 真开子窗
 在主控窗中直接发送：
@@ -193,7 +195,10 @@ cp ./herdr-templates/agy-hydrogen-review.md "$HOME/.config/herdr-core/templates/
 hc templates
 ```
 
-> 使用 `agy-hydrogen-review` 时，由主控直接把 `git diff` 内联或写入临时 `.diff` 文件传给它，模板会禁掉全部 Shell 调用，从而在 `--mode plan` 下做到 **0 权限弹窗**。
+> **为什么 `agy-hydrogen-review` 窗口里会显示 `/plan`？**  
+> `agy` 只有 `plan` 模式能在权限层硬性禁止写入文件（对应 Codex 的 `--sandbox read-only`），因此模板刻意以 `--mode plan` 启动作为只读净室审查员，并非误切规划模式。使用时由主控把 `git diff` 内联或写入临时 `.diff` 文件传给它，模板会禁掉全部 Shell 调用，从而做到 **0 权限弹窗**；主控等其完成后用 `hc read` 读取结论即可。
+>
+> **关于 `settings.json` 生效时机**：若通过安装向导启用了 Antigravity 动态标题同步或 `hc` 白名单，**已打开的旧 `agy` 会话需 `/exit` 重进一次**（或新开会话）才会加载新配置。
 
 ### 8.2 Fork 后的团队规范维护与防泄密门禁
 ```bash

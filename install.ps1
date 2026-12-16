@@ -7,6 +7,8 @@ param(
     [string]$Ref = $(if ($env:HERDR_KIT_REF) { $env:HERDR_KIT_REF } else { 'main' }),
     [switch]$DisableFast,
     [switch]$FixPath,
+    [switch]$SetupAgyTitle,
+    [switch]$SetupAgyAllowHc,
     [switch]$Uninstall,
     [switch]$NonInteractive
 )
@@ -291,6 +293,179 @@ try {
         $codexCfg = Join-Path $env:USERPROFILE '.codex\config.toml'
         if ((Test-Path $codexCfg) -and ((Get-Content -Path $codexCfg -Raw -ErrorAction SilentlyContinue) -match 'service_tier\s*=\s*"priority"')) {
             Write-Host '  [TIP] Your ~/.codex/config.toml still sets `service_tier = "priority"`; comment it out if you want Standard tier globally.' -ForegroundColor DarkYellow
+        }
+    }
+
+    # Optional Antigravity CLI integrations (only when Antigravity is detected and profile != gpt-only)
+    if ($hasAgy -and $selectedProfile -ne 'gpt-only') {
+        $agyDir = Join-Path $env:USERPROFILE '.gemini\antigravity-cli'
+        $agyCfgPath = Join-Path $agyDir 'settings.json'
+        $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+        $pyCmd   = Get-Command python -ErrorAction SilentlyContinue
+
+        $wantTitle = $SetupAgyTitle.IsPresent -or ($env:HERDR_KIT_AGY_TITLE -eq '1') -or ($env:HERDR_KIT_AGY_TITLE -eq 'true')
+        $wantAllow = $SetupAgyAllowHc.IsPresent -or ($env:HERDR_KIT_AGY_ALLOW_HC -eq '1') -or ($env:HERDR_KIT_AGY_ALLOW_HC -eq 'true')
+
+        if (-not $NonInteractive) {
+            if (-not $wantTitle) {
+                $ansTitle = Read-Host "  Configure Antigravity -> Herdr dynamic session titles (replaces '1/2/3' tabs)? [Y/n]"
+                $wantTitle = [string]::IsNullOrWhiteSpace($ansTitle) -or ($ansTitle.Trim() -match '^[Yy]')
+            }
+            if (-not $wantAllow) {
+                Write-Host "  Antigravity allowlist option adds minimal cross-project rules for:" -ForegroundColor DarkGray
+                Write-Host "    - hc collaboration subcommands (excludes 'hc server' and 'hc exec')" -ForegroundColor DarkGray
+                Write-Host "    - hc-spawn.ps1 and read-only git queries (excludes add/commit/push)" -ForegroundColor DarkGray
+                $ansAllow = Read-Host "  Add minimal hc + read-only git allowlist to Antigravity settings.json? [Y/n]"
+                $wantAllow = [string]::IsNullOrWhiteSpace($ansAllow) -or ($ansAllow.Trim() -match '^[Yy]')
+            }
+        }
+
+        if ($wantTitle -or $wantAllow) {
+            if ($nodeCmd) {
+                New-Item -ItemType Directory -Force -Path $agyDir | Out-Null
+                $titleScript = Join-Path $agyDir 'agy-title.js'
+                if ($wantTitle) {
+                    $titleBody = @(
+                        'let raw = "";',
+                        'process.stdin.setEncoding("utf8");',
+                        'process.stdin.on("data", (c) => { raw += c; });',
+                        'process.stdin.on("end", () => {',
+                        '  try {',
+                        '    const t = (JSON.parse(raw).conversation_title || "").trim();',
+                        '    process.stdout.write(t || "Antigravity");',
+                        '  } catch {',
+                        '    process.stdout.write("Antigravity");',
+                        '  }',
+                        '});',
+                        ''
+                    ) -join "`n"
+                    [System.IO.File]::WriteAllText($titleScript, $titleBody, [System.Text.UTF8Encoding]::new($false))
+                }
+                $mergeJs = @'
+const fs = require("fs");
+const cfgPath = process.argv[2];
+const titleScript = process.argv[3];
+const wantTitle = process.argv[4] === "1";
+const wantAllow = process.argv[5] === "1";
+
+let cfg = {};
+if (fs.existsSync(cfgPath)) {
+  fs.copyFileSync(cfgPath, cfgPath + ".bak");
+  cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+}
+
+const changed = [];
+if (wantTitle) {
+  if (!cfg.title) {
+    cfg.title = {
+      type: "command",
+      command: "node " + titleScript.replace(/\\/g, "/"),
+      enabled: true
+    };
+    changed.push("title-hook");
+  } else {
+    changed.push("title-kept-existing");
+  }
+}
+
+if (wantAllow) {
+  const patterns = [
+    "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
+    "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?hc-spawn\\.ps1[\"']?(\\s+[^;&|]+)?$",
+    "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'[^']+'))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$"
+  ];
+  cfg.permissions = cfg.permissions || {};
+  cfg.permissions.allow = Array.isArray(cfg.permissions.allow) ? cfg.permissions.allow : [];
+  let added = 0;
+  for (const p of patterns) {
+    for (const r of [`command(regex:${p})`, `unsandboxed(regex:${p})`]) {
+      if (!cfg.permissions.allow.includes(r)) {
+        cfg.permissions.allow.push(r);
+        added++;
+      }
+    }
+  }
+  changed.push("allowlist(+" + added + ")");
+}
+
+fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n", "utf8");
+console.log(changed.join(", "));
+'@
+                $tmpMerge = Join-Path ([System.IO.Path]::GetTempPath()) ("herdr-kit-merge-" + [guid]::NewGuid().ToString('N') + ".js")
+                try {
+                    [System.IO.File]::WriteAllText($tmpMerge, $mergeJs, [System.Text.UTF8Encoding]::new($false))
+                    $res = & $nodeCmd.Source $tmpMerge $agyCfgPath $titleScript $(if ($wantTitle) { '1' } else { '0' }) $(if ($wantAllow) { '1' } else { '0' })
+                } finally {
+                    Remove-Item -Force -ErrorAction SilentlyContinue $tmpMerge
+                }
+                Write-Host "  [OK] Antigravity settings updated ($res) -> $agyCfgPath (backup: settings.json.bak)" -ForegroundColor Green
+                Write-Host "  [NOTE] Restart any already-running 'agy' sessions for settings.json changes to take effect." -ForegroundColor Cyan
+            } elseif ($pyCmd) {
+                New-Item -ItemType Directory -Force -Path $agyDir | Out-Null
+                $titleScript = Join-Path $agyDir 'agy-title.py'
+                if ($wantTitle) {
+                    $titleBody = @(
+                        'import json, sys',
+                        'try:',
+                        '    d = json.loads(sys.stdin.read() or "{}")',
+                        '    t = (d.get("conversation_title") or "").strip()',
+                        '    sys.stdout.write(t or "Antigravity")',
+                        'except Exception:',
+                        '    sys.stdout.write("Antigravity")',
+                        ''
+                    ) -join "`n"
+                    [System.IO.File]::WriteAllText($titleScript, $titleBody, [System.Text.UTF8Encoding]::new($false))
+                }
+                $mergePy = @'
+import json, os, shutil, sys
+cfg_path, title_script, want_title, want_allow = sys.argv[1], sys.argv[2], sys.argv[3] == "1", sys.argv[4] == "1"
+cfg = {}
+if os.path.exists(cfg_path):
+    shutil.copy2(cfg_path, cfg_path + ".bak")
+    with open(cfg_path, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+changed = []
+if want_title:
+    if "title" not in cfg:
+        cfg["title"] = {"type": "command", "command": "python -X utf8 " + title_script.replace("\\", "/"), "enabled": True}
+        changed.append("title-hook")
+    else:
+        changed.append("title-kept-existing")
+if want_allow:
+    patterns = [
+        r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
+        r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?hc-spawn\.ps1[\"']?(\s+[^;&|]+)?$",
+        r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'[^']+'))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$",
+    ]
+    perms = cfg.setdefault("permissions", {})
+    allow = perms.setdefault("allow", [])
+    if not isinstance(allow, list):
+        allow = []
+        perms["allow"] = allow
+    added = 0
+    for p in patterns:
+        for r in (f"command(regex:{p})", f"unsandboxed(regex:{p})"):
+            if r not in allow:
+                allow.append(r)
+                added += 1
+    changed.append(f"allowlist(+{added})")
+with open(cfg_path, "w", encoding="utf-8", newline="\n") as f:
+    json.dump(cfg, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+print(", ".join(changed))
+'@
+                $tmpMerge = Join-Path ([System.IO.Path]::GetTempPath()) ("herdr-kit-merge-" + [guid]::NewGuid().ToString('N') + ".py")
+                try {
+                    [System.IO.File]::WriteAllText($tmpMerge, $mergePy, [System.Text.UTF8Encoding]::new($false))
+                    $res = & $pyCmd.Source -X utf8 $tmpMerge $agyCfgPath $titleScript $(if ($wantTitle) { '1' } else { '0' }) $(if ($wantAllow) { '1' } else { '0' })
+                } finally {
+                    Remove-Item -Force -ErrorAction SilentlyContinue $tmpMerge
+                }
+                Write-Host "  [OK] Antigravity settings updated ($res) -> $agyCfgPath (backup: settings.json.bak)" -ForegroundColor Green
+                Write-Host "  [NOTE] Restart any already-running 'agy' sessions for settings.json changes to take effect." -ForegroundColor Cyan
+            } else {
+                Write-Host "  [SKIP] Neither 'node' nor 'python' found; skipped Antigravity settings.json update." -ForegroundColor DarkYellow
+            }
         }
     }
 

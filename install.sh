@@ -9,6 +9,8 @@ CODEX_SEARCH_MODEL="${HERDR_KIT_SEARCH_MODEL:-gpt-6.3-astra}"
 EXPLICIT_SEARCH=0
 [[ -n "${HERDR_KIT_SEARCH_MODEL:-}" ]] && EXPLICIT_SEARCH=1
 ENABLE_FAST="${HERDR_KIT_FAST:-1}"
+SETUP_AGY_TITLE="${HERDR_KIT_AGY_TITLE:-0}"
+SETUP_AGY_ALLOW_HC="${HERDR_KIT_AGY_ALLOW_HC:-0}"
 NON_INTERACTIVE=0
 UNINSTALL=0
 
@@ -35,6 +37,14 @@ while [[ $# -gt 0 ]]; do
       ENABLE_FAST=0
       shift
       ;;
+    --setup-agy-title)
+      SETUP_AGY_TITLE=1
+      shift
+      ;;
+    --setup-agy-allow-hc)
+      SETUP_AGY_ALLOW_HC=1
+      shift
+      ;;
     --uninstall)
       UNINSTALL=1
       shift
@@ -44,7 +54,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--ref BRANCH] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--ref BRANCH] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -290,6 +300,156 @@ else
   echo '  [OK] Codex Standard mode enabled in codex-* templates (Fast disabled by user).'
   if [[ -f "$HOME/.codex/config.toml" ]] && grep -Eq 'service_tier[[:space:]]*=[[:space:]]*"priority"' "$HOME/.codex/config.toml"; then
     echo '  [TIP] Your ~/.codex/config.toml still sets `service_tier = "priority"`; comment it out if you want Standard tier globally.'
+  fi
+fi
+
+# Optional Antigravity CLI integrations (only when Antigravity is detected and profile != gpt-only)
+if [[ "$HAS_AGY" -eq 1 && "$SELECTED" != "gpt-only" ]]; then
+  AGY_DIR="$HOME/.gemini/antigravity-cli"
+  AGY_CFG="$AGY_DIR/settings.json"
+  WANT_TITLE=0
+  WANT_ALLOW=0
+  [[ "$SETUP_AGY_TITLE" == "1" || "$SETUP_AGY_TITLE" == "true" ]] && WANT_TITLE=1
+  [[ "$SETUP_AGY_ALLOW_HC" == "1" || "$SETUP_AGY_ALLOW_HC" == "true" ]] && WANT_ALLOW=1
+
+  if [[ "$NON_INTERACTIVE" -eq 0 && -r /dev/tty ]]; then
+    if [[ "$WANT_TITLE" -eq 0 ]]; then
+      read -r -p "  Configure Antigravity -> Herdr dynamic session titles (replaces '1/2/3' tabs)? [Y/n]: " ANS_TITLE </dev/tty
+      [[ -z "$ANS_TITLE" || "$ANS_TITLE" =~ ^[Yy] ]] && WANT_TITLE=1
+    fi
+    if [[ "$WANT_ALLOW" -eq 0 ]]; then
+      echo "  Antigravity allowlist option adds minimal cross-project rules for:"
+      echo "    - hc collaboration subcommands (excludes 'hc server' and 'hc exec')"
+      echo "    - hc-spawn.sh and read-only git queries (excludes add/commit/push)"
+      read -r -p "  Add minimal hc + read-only git allowlist to Antigravity settings.json? [Y/n]: " ANS_ALLOW </dev/tty
+      [[ -z "$ANS_ALLOW" || "$ANS_ALLOW" =~ ^[Yy] ]] && WANT_ALLOW=1
+    fi
+  fi
+
+  if [[ "$WANT_TITLE" -eq 1 || "$WANT_ALLOW" -eq 1 ]]; then
+    if has_cmd node; then
+      mkdir -p "$AGY_DIR"
+      TITLE_SCRIPT="$AGY_DIR/agy-title.js"
+      if [[ "$WANT_TITLE" -eq 1 ]]; then
+        cat > "$TITLE_SCRIPT" <<'EOF'
+let raw = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { raw += c; });
+process.stdin.on("end", () => {
+  try {
+    const t = (JSON.parse(raw).conversation_title || "").trim();
+    process.stdout.write(t || "Antigravity");
+  } catch {
+    process.stdout.write("Antigravity");
+  }
+});
+EOF
+      fi
+      RES="$(node -e '
+const fs = require("fs");
+const [cfgPath, titleScript, wantTitle, wantAllow] = process.argv.slice(1);
+let cfg = {};
+if (fs.existsSync(cfgPath)) {
+  fs.copyFileSync(cfgPath, cfgPath + ".bak");
+  cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+}
+const changed = [];
+if (wantTitle === "1") {
+  if (!cfg.title) {
+    cfg.title = { type: "command", command: "node " + titleScript, enabled: true };
+    changed.push("title-hook");
+  } else {
+    changed.push("title-kept-existing");
+  }
+}
+if (wantAllow === "1") {
+  const rules = [
+    "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+    "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+    "command(regex:.*hc-spawn\\.sh)",
+    "unsandboxed(regex:.*hc-spawn\\.sh)",
+    "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+    "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+    "command(git worktree list)",
+    "unsandboxed(git worktree list)"
+  ];
+  cfg.permissions = cfg.permissions || {};
+  cfg.permissions.allow = Array.isArray(cfg.permissions.allow) ? cfg.permissions.allow : [];
+  let added = 0;
+  for (const r of rules) {
+    if (!cfg.permissions.allow.includes(r)) {
+      cfg.permissions.allow.push(r);
+      added++;
+    }
+  }
+  changed.push("allowlist(+" + added + ")");
+}
+fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n", "utf8");
+console.log(changed.join(", "));
+' "$AGY_CFG" "$TITLE_SCRIPT" "$WANT_TITLE" "$WANT_ALLOW")"
+      echo "  [OK] Antigravity settings updated ($RES) -> $AGY_CFG (backup: settings.json.bak)"
+      echo "  [NOTE] Restart any already-running 'agy' sessions for settings.json changes to take effect."
+    elif has_cmd python3; then
+      mkdir -p "$AGY_DIR"
+      TITLE_SCRIPT="$AGY_DIR/agy-title.py"
+      if [[ "$WANT_TITLE" -eq 1 ]]; then
+        cat > "$TITLE_SCRIPT" <<'EOF'
+import json, sys
+try:
+    d = json.loads(sys.stdin.read() or "{}")
+    t = (d.get("conversation_title") or "").strip()
+    sys.stdout.write(t or "Antigravity")
+except Exception:
+    sys.stdout.write("Antigravity")
+EOF
+      fi
+      RES="$(python3 -c '
+import json, os, shutil, sys
+cfg_path, title_script, want_title, want_allow = sys.argv[1], sys.argv[2], sys.argv[3] == "1", sys.argv[4] == "1"
+cfg = {}
+if os.path.exists(cfg_path):
+    shutil.copy2(cfg_path, cfg_path + ".bak")
+    with open(cfg_path, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+changed = []
+if want_title:
+    if "title" not in cfg:
+        cfg["title"] = {"type": "command", "command": "python3 " + title_script, "enabled": True}
+        changed.append("title-hook")
+    else:
+        changed.append("title-kept-existing")
+if want_allow:
+    rules = [
+        "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+        "unsandboxed(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))",
+        r"command(regex:.*hc-spawn\.sh)",
+        r"unsandboxed(regex:.*hc-spawn\.sh)",
+        "command(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+        "unsandboxed(regex:git (status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag))",
+        "command(git worktree list)",
+        "unsandboxed(git worktree list)",
+    ]
+    perms = cfg.setdefault("permissions", {})
+    allow = perms.setdefault("allow", [])
+    if not isinstance(allow, list):
+        allow = []
+        perms["allow"] = allow
+    added = 0
+    for r in rules:
+        if r not in allow:
+            allow.append(r)
+            added += 1
+    changed.append(f"allowlist(+{added})")
+with open(cfg_path, "w", encoding="utf-8", newline="\n") as f:
+    json.dump(cfg, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+print(", ".join(changed))
+' "$AGY_CFG" "$TITLE_SCRIPT" "$WANT_TITLE" "$WANT_ALLOW")"
+      echo "  [OK] Antigravity settings updated ($RES) -> $AGY_CFG (backup: settings.json.bak)"
+      echo "  [NOTE] Restart any already-running 'agy' sessions for settings.json changes to take effect."
+    else
+      echo "  [SKIP] Neither 'node' nor 'python3' found; skipped Antigravity settings.json update."
+    fi
   fi
 fi
 
