@@ -54,7 +54,7 @@ is_started() {
   if [[ "$cur_turn" -gt "$prev" ]]; then
     return 0
   fi
-  if printf '%s' "$line" | grep -q '"state":"working"\|"status":"working"'; then
+  if printf '%s' "$line" | grep -Eq '"state":"working"|"status":"working"'; then
     return 0
   fi
   return 1
