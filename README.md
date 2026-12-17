@@ -167,8 +167,13 @@ flowchart LR
     R2 --> G
     G --> D["文档同轮同步 + 4 项交付摘要\nhc-handoff 15 行接力 · 重复 UNVERIFIED 升维"]
 
-    I -.->|"caliper.* 标签驱动"| UI["herdr-ui/ 原生 GPUI 工作台\ncaliper-deck · status · links"]
+    I -.->|"Herdr 子窗与角色标签"| UI["可选只读摘要\n状态栏与折叠侧栏"]
+    D -.->|"主控上报的审查与验收记录"| UI
 ```
+
+### 可选的只读协作摘要
+
+首次安装默认关闭，升级沿用上次选择。通过 `-InstallHerdrUI` 或 `--install-herdr-ui` 启用后，切换到 `caliper` 布局。状态栏汇总当前主控的子窗，展开侧栏可看阻塞、分工和声明的文件范围。审查结论与验收退出码来自可选的 `hc-report.py` 主控报告（Git、Python 3.8+）。报告缺失不影响协作。任务控制、验证和交接仍走原有入口。详见[启用与上报](docs/USAGE.md#9-herdr-只读协作摘要)。
 
 ### 双层解耦：全局纯净骨架 x 项目薄配置
 
@@ -181,7 +186,7 @@ flowchart LR
 │   └─ references/                        # playbooks 路由与原则 + 施工/审查/Arena/诊断简报 + AGENTS 模板
 ├─ Herdr 模板（Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates）
 │   └─ 按本机已装 CLI 自动选装，切换档位自动清理旧模板
-├─ Herdr 原生工作台（可选，-InstallHerdrUI / --install-herdr-ui）
+├─ Herdr 只读协作摘要（可选，-InstallHerdrUI / --install-herdr-ui）
 │   └─ layouts/caliper.json + caliper-deck / caliper-status / caliper-links
 └─ 主控自动触发与最小放行（可选）
     └─ Antigravity: settings.json 白名单/标题 | Codex >= 0.176.0: ~/.codex/AGENTS.md 触发块 + caliper.rules
@@ -269,12 +274,14 @@ caliper/
 │       ├── embedded-agents-template.md      # 嵌入式项目 AGENTS.md 起步模板
 │       └── ledger-and-agents-template.md    # 通用项目 AGENTS.md 与台账模板
 ├── herdr-templates/                         # 9 套标准 Herdr 模板（向导按设备自动选装）
-├── herdr-ui/                                # 可选 Herdr 原生 GPUI 工作台（caliper 布局 + deck/status/links 3 个 Mod）
+├── herdr-ui/                                # 可选 Herdr 只读协作摘要（侧栏、状态栏、预览）
+├── tests/                                   # 协作摘要与隔离安装回归
 ├── examples/                                # 脱敏 AGENTS.md 实战示例（嵌入式 / Web 后端）
 ├── scripts/
 │   ├── hc-spawn.ps1 / hc-spawn.sh           # 拉起子窗：超 300 字/多行自动落盘 + 3 次梯度补发 Enter 防卡死
 │   ├── hc-send.ps1 / hc-send.sh             # 多轮续发：自动落盘 + turn 感知回车自愈 + --wait
 │   ├── hc-handoff.ps1 / hc-handoff.sh       # 实时采集 Git + hc 子窗生成 15 行交接快照（可选一键开新窗）
+│   ├── hc-report.py                         # 主控按会话上报最近一次审查与验收摘要
 │   ├── check_sanitize.py                    # 脱敏与防泄密门禁
 │   ├── check_kit_integrity.py               # 零 BOM / 纯 ASCII .ps1 / 100755 .sh / 版本与模板防回归校验
 │   └── check_release_version.py             # Conventional Commits 自动升版判别 & Release Notes 提取引擎

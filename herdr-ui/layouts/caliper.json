@@ -7,8 +7,8 @@
   "options": {
     "deck_width": {
       "kind": "choice",
-      "label": "Deck width",
-      "description": "Default width of the Caliper Deck drawer.",
+      "label": "Summary width / 摘要宽度",
+      "description": "Default width of the summary drawer. / 摘要抽屉默认宽度。",
       "default": "380",
       "choices": [
         { "value": "320", "label": "Compact (320px)" },
@@ -24,7 +24,7 @@
     "caliper_status": {
       "kind": "choice",
       "label": "Caliper status bar",
-      "description": "Show or hide the bottom Caliper pipeline and gate status bar.",
+      "description": "Show or hide the current session summary. / 显示或隐藏当前会话摘要。",
       "default": "show",
       "choices": [
         { "value": "show", "label": "Shown" },
@@ -34,16 +34,6 @@
         "show": { "caliper-status": { "hidden": false } },
         "hide": { "caliper-status": { "hidden": true } }
       }
-    },
-    "stage_effects": {
-      "kind": "choice",
-      "label": "Pipeline signal flow",
-      "description": "Animate the vertical signal-flow connectors and active stage spinner.",
-      "default": "on",
-      "choices": [
-        { "value": "on", "label": "On" },
-        { "value": "off", "label": "Off" }
-      ]
     },
     "pane_gaps": {
       "kind": "choice",
@@ -255,7 +245,7 @@
                 {
                   "id": "panel",
                   "type": "column",
-                  "hidden": false,
+                  "hidden": true,
                   "size": { "px": 380 },
                   "min": 280,
                   "max": 760,

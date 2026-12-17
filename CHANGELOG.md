@@ -8,11 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### 中文说明 (Chinese)
-- **Herdr 原生 GPUI 可视化工作台 (`herdr-ui/`)**：新增专属布局 `layouts/caliper.json` 与 3 个原生 Mod——`caliper-deck`（流水线阶段条、实时子代理拓扑卡、`[STUCK]` 告警、一键 `Peek`/`Split`/`Clean`、Arena 双窗对比、白名单与高危路径护栏、`AGENTS.md` 客观门禁一键实跑与退出码看板、15 行交接快照）、`caliper-status`（底部状态条与快捷抽屉切换）、`caliper-links`（终端 `Ctrl+Click` `file:line` 与简报浮窗预览）。
+- 新增可选的 Herdr 只读协作摘要。状态栏和单页侧栏按主控会话展示分工、阻塞与文件范围，保留窗口导航和文本预览。移除试验版的固定流水线、任务控制、Git 写入、验收执行和交接操作。
+- 摘要按任务、协作窗口和最近报告分组。状态栏用圆点和文字区分状态，上报时间显示本地时分，悬停可查完整时间。只读预览优先显示文件名与行号。
+- 新装默认关闭 UI，升级继承偏好。主控可用 `hc-report.py` 按工作树和会话发布带时间的审查与验收记录。面板不再从窗口空闲或部分退出码推断整体验收结果。
 - **结构化 `hc label` 协议与安装器集成**（`scripts/hc-spawn.{ps1,sh}`、`install.ps1`、`install.sh`、`scripts/check_kit_integrity.py`）：`hc-spawn` 自动打标 `caliper.role` / `caliper.tier` / `caliper.whitelist` / `caliper.brief`；安装器新增 `-InstallHerdrUI` / `--install-herdr-ui` 可选部署与干净卸载。
 
 ### English
-- **Native GPUI Herdr Workspace UI (`herdr-ui/`)**: added dedicated `layouts/caliper.json` layout and 3 native mods — `caliper-deck` (5-stage pipeline bar, live sub-agent topology cards, `[STUCK]` alerts, 1-click `Peek`/`Split`/`Clean`, Arena side-by-side split, whitelist/high-risk file guard, 1-click `AGENTS.md` objective gate runner with raw exit codes, and 15-line handoff snapshot), `caliper-status` (bottom telemetry & quick drawer bar), and `caliper-links` (`Ctrl/Cmd-click` `file:line` & brief floating preview).
+- Added an optional read-only Herdr summary with a status bar, a single panel scoped to the coordinator, terminal navigation and text previews. Removed the experimental pipeline, terminal controls, Git writes, check runner and handoff actions from the UI.
+- The drawer groups the task, terminals and latest report. Status dots have text labels. Report times use local hours and minutes with the full timestamp on hover. Read-only previews put the file name and line number first.
+- New installations leave the UI off and upgrades preserve the saved choice. `hc-report.py` publishes timestamped review and verification snapshots per worktree and session. The panel no longer infers acceptance from idle terminals or a subset of checks.
 - **Structured `hc label` Protocol & Installer Integration** (`scripts/hc-spawn.{ps1,sh}`, `install.ps1`, `install.sh`, `scripts/check_kit_integrity.py`): `hc-spawn` automatically attaches `caliper.role` / `caliper.tier` / `caliper.whitelist` / `caliper.brief` labels; installers add opt-in `-InstallHerdrUI` / `--install-herdr-ui` deployment and clean uninstall.
 
 ## [1.3.0] - 2026-12-17

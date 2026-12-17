@@ -13,6 +13,8 @@ jobs:
         run: python3 scripts/check_sanitize.py --all
       - name: Run kit integrity & anti-regression checks
         run: python3 scripts/check_kit_integrity.py
+      - name: Check read-only Herdr summary and coordinator reports
+        run: node --test tests/ui-summary.test.mjs
       - name: Check release version & CHANGELOG consistency
         run: |
           python3 scripts/check_release_version.py
@@ -29,6 +31,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Test optional UI installation and upgrades
+        run: python3 tests/ui-install.py
       - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall) and helper scripts
         run: |
           set -euo pipefail
@@ -178,6 +182,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test optional UI installation and upgrades
+        run: python tests/ui-install.py
       - name: Parse all .ps1 files under Windows PowerShell 5.1
         shell: powershell
         run: |

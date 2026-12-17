@@ -13,7 +13,8 @@ SETUP_AGY_TITLE="${CALIPER_AGY_TITLE:-${HERDR_KIT_AGY_TITLE:-0}}"
 SETUP_AGY_ALLOW_HC="${CALIPER_AGY_ALLOW_HC:-${HERDR_KIT_AGY_ALLOW_HC:-0}}"
 SETUP_CODEX_ALLOW_HC="${CALIPER_CODEX_ALLOW_HC:-${HERDR_KIT_CODEX_ALLOW_HC:-0}}"
 SETUP_CODEX_AGENTS="${CALIPER_CODEX_AGENTS:-0}"
-INSTALL_HERDR_UI="${CALIPER_HERDR_UI:-0}"
+INSTALL_HERDR_UI="${CALIPER_HERDR_UI:-}"
+NO_HERDR_UI=0
 EXPLICIT_PROFILE=0
 [[ -n "${CALIPER_PROFILE:-${HERDR_KIT_PROFILE:-}}" ]] && EXPLICIT_PROFILE=1
 EXPLICIT_MAIN=0
@@ -82,6 +83,10 @@ while [[ $# -gt 0 ]]; do
       INSTALL_HERDR_UI=1
       shift
       ;;
+    --no-herdr-ui)
+      NO_HERDR_UI=1
+      shift
+      ;;
     --reconfigure)
       RECONFIGURE=1
       shift
@@ -95,7 +100,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--setup-codex-agents] [--reconfigure] [--ref BRANCH|TAG] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--setup-codex-agents] [--install-herdr-ui|--no-herdr-ui] [--reconfigure] [--ref BRANCH|TAG] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -109,7 +114,111 @@ SKILL_DST="$HOME/.agents/skills/caliper"
 LEGACY_SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
 HERDR_APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
-MANAGED_HERDR_MODS=(caliper-deck caliper-status caliper-links)
+CONFIG_FILE="$SKILL_DST/.kit-config"
+UI_RECEIPT="$HERDR_APP_HOME/.caliper-ui.sha256"
+UI_HEADER='# Caliper UI SHA256 v1'
+SAVED_INSTALL_HERDR_UI=0
+if [[ -f "$CONFIG_FILE" ]] && grep -Eq '^INSTALL_HERDR_UI=1[[:space:]]*$' "$CONFIG_FILE"; then
+  SAVED_INSTALL_HERDR_UI=1
+fi
+
+# Only these relative names can be written or removed. The first UI installer
+# (0252c47) saved the choice but no hashes. Recognize its unmodified files too.
+UI_FILES=(
+  layouts/caliper.json
+  mods/caliper-deck/{main.js,mod.json,summary.js,report.js}
+  mods/caliper-status/{main.js,mod.json,summary.js,report.js}
+  mods/caliper-links/{main.js,mod.json,link.js,paths.js}
+)
+legacy_ui_hash() {
+  case "$1" in
+    layouts/caliper.json) echo 856da9986d8a7666143048140bb5734609e0b243518752d773e6b33818ba8d06 ;;
+    mods/caliper-deck/main.js) echo e4cd3abc1817db2a2153ca73a4eeb50903d4cb5ead932c688fca50e72667a287 ;;
+    mods/caliper-deck/mod.json) echo 7ebf72e278646408b5ce529ba660dfdc359e437fcab09142f4e2bc8e2b15ccdb ;;
+    mods/caliper-status/main.js) echo ac1424261b8dd7aeecaf647f83216f43b2e10c508b2ceb8cb89687b8b8d0a032 ;;
+    mods/caliper-status/mod.json) echo 58d21b1522f57e9ad0b40d6b368ef6d4e86929371272b97cec3be9f681e523bb ;;
+    mods/caliper-links/main.js) echo 343d4b7d0c15ce74dc96a6bee26442359427e5f3fe2ceea521c158d2fb90edd5 ;;
+    mods/caliper-links/mod.json) echo b7cc1003091939ae120c5c367f34189222d24260b58b474c9ec6e9437963d17e ;;
+    mods/caliper-links/link.js) echo 9b1b29baa6d53657a71c658056aa91b30d36b10ade42550caa2b86747c3bee19 ;;
+  esac
+}
+
+ui_hash() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | awk '{print $1}'
+}
+
+sync_herdr_ui() {
+  local enabled=$1 rel dst src parent hash tmp receipt='' legacy=0
+  [[ $enabled == 1 || $SAVED_INSTALL_HERDR_UI == 1 || -f "$UI_RECEIPT" ]] || return 0
+  if [[ -L "$UI_RECEIPT" || -L "${HERDR_APP_HOME%/}" || -L "$HERDR_APP_HOME/mods" || -L "$HERDR_APP_HOME/layouts" ]]; then
+    echo '  [WARN] Skipping linked Herdr UI path.' >&2
+    return 0
+  fi
+  if [[ $enabled == 1 && ! -f "$KIT_ROOT/herdr-ui/layouts/caliper.json" ]]; then
+    echo '  [WARN] Herdr UI package missing. Keeping existing files.' >&2
+    return 0
+  fi
+  # A missing receipt in a different app home is not a legacy installation.
+  if [[ -e "$UI_RECEIPT" ]]; then
+    if [[ ! -f "$UI_RECEIPT" || $(head -n 1 "$UI_RECEIPT") != "$UI_HEADER" ]]; then
+      echo "  [WARN] Preserved unmanaged receipt path: $UI_RECEIPT" >&2
+      return 0
+    fi
+  elif [[ $enabled == 0 ]]; then
+    # A saved preference never proves ownership at the current app home.
+    return 0
+  elif [[ $SAVED_INSTALL_HERDR_UI == 1 && ( $INSTALL_HERDR_UI == 1 || $INSTALL_HERDR_UI == [Tt][Rr][Uu][Ee] ) ]]; then
+    legacy=1
+  elif [[ $SAVED_INSTALL_HERDR_UI == 1 && -f "$HERDR_APP_HOME/layouts/caliper.json" ]]; then
+    echo '  [WARN] No UI receipt here. Use --install-herdr-ui in the original app home to migrate unmodified files.' >&2
+    return 0
+  fi
+  for rel in "${UI_FILES[@]}"; do
+    dst="$HERDR_APP_HOME/$rel"
+    parent=${dst%/*}
+    src="${KIT_ROOT:-}/herdr-ui/$rel"
+    if [[ -L "$parent" || -L "$dst" || ( -e "$dst" && ! -f "$dst" ) ]]; then
+      echo "  [WARN] Preserved non-regular UI path: $dst" >&2
+      continue
+    fi
+    if [[ -f "$dst" ]]; then
+      if [[ $legacy == 1 ]]; then
+        hash=$(sed $'s/\r$//' < "$dst" | ui_hash)
+        [[ $hash == "$(legacy_ui_hash "$rel")" ]] || hash=''
+      else
+        hash=$(ui_hash < "$dst")
+        if [[ ! -f "$UI_RECEIPT" ]] || ! grep -Fqx "$hash  $rel" "$UI_RECEIPT"; then hash=''; fi
+      fi
+      if [[ -z $hash ]]; then
+        echo "  [WARN] Preserved modified or unmanaged UI file: $dst" >&2
+        continue
+      fi
+      if [[ $enabled == 0 || ! -f "$src" ]]; then
+        rm -f -- "$dst"
+        echo "  [REMOVED] Herdr UI -> $dst"
+        continue
+      fi
+    fi
+    if [[ $enabled == 1 && -f "$src" ]]; then
+      mkdir -p -- "$parent"
+      if ! cmp -s "$src" "$dst"; then
+        tmp=$(mktemp "$parent/.caliper.XXXXXXXX")
+        if ! cp "$src" "$tmp" || ! mv -f -- "$tmp" "$dst"; then rm -f -- "$tmp"; return 1; fi
+      fi
+      hash=$(ui_hash < "$src")
+      receipt+="$hash  $rel"$'\n'
+    fi
+  done
+  if [[ $enabled == 1 ]]; then
+    tmp=$(mktemp "$HERDR_APP_HOME/.caliper-ui.XXXXXXXX")
+    printf '%s\n%s' "$UI_HEADER" "$receipt" > "$tmp"
+    mv -f -- "$tmp" "$UI_RECEIPT"
+    echo "  [UI] Synced read-only Herdr UI -> $HERDR_APP_HOME"
+    echo '       Switch layout anytime: herdr-app do layout.switch --name caliper'
+  elif [[ -f "$UI_RECEIPT" ]]; then
+    rm -f -- "$UI_RECEIPT"
+  fi
+}
 MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md agy-hydrogen-review.md)
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
@@ -117,6 +226,7 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   echo "  Caliper - Uninstall (Unix)"
   echo "=========================================================="
   echo ""
+  sync_herdr_ui 0
   if [[ -d "$SKILL_DST" ]]; then
     rm -rf "$SKILL_DST"
     echo "  [REMOVED] Skill -> $SKILL_DST"
@@ -179,16 +289,6 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
       rm -f "$TMP_AGENTS"
     fi
   fi
-  if [[ -f "$HERDR_APP_HOME/layouts/caliper.json" ]]; then
-    rm -f "$HERDR_APP_HOME/layouts/caliper.json"
-    echo "  [REMOVED] Herdr layout -> $HERDR_APP_HOME/layouts/caliper.json"
-  fi
-  for mod_name in "${MANAGED_HERDR_MODS[@]}"; do
-    if [[ -d "$HERDR_APP_HOME/mods/$mod_name" ]]; then
-      rm -rf "$HERDR_APP_HOME/mods/$mod_name"
-      echo "  [REMOVED] Herdr mod -> $HERDR_APP_HOME/mods/$mod_name"
-    fi
-  done
   echo ""
   echo "Uninstall complete (your personal config.toml and custom templates were untouched)."
   exit 0
@@ -277,7 +377,6 @@ else
 fi
 
 # Load saved .kit-config for zero-prompt returning-user upgrades (unless --reconfigure is passed)
-CONFIG_FILE="$SKILL_DST/.kit-config"
 FAST_UPGRADE=0
 SAVED_PROFILE=""
 SAVED_MAIN=""
@@ -287,7 +386,6 @@ SAVED_AGY_TITLE=""
 SAVED_AGY_ALLOW=""
 SAVED_CODEX_ALLOW=""
 SAVED_CODEX_AGENTS=""
-SAVED_INSTALL_HERDR_UI=""
 if [[ "$RECONFIGURE" -eq 0 && -f "$CONFIG_FILE" ]]; then
   while IFS='=' read -r k v; do
     v="$(printf '%s' "${v:-}" | tr -d '\r')"
@@ -300,7 +398,6 @@ if [[ "$RECONFIGURE" -eq 0 && -f "$CONFIG_FILE" ]]; then
       SETUP_AGY_ALLOW_HC)   SAVED_AGY_ALLOW="$v" ;;
       SETUP_CODEX_ALLOW_HC) SAVED_CODEX_ALLOW="$v" ;;
       SETUP_CODEX_AGENTS)   SAVED_CODEX_AGENTS="$v" ;;
-      INSTALL_HERDR_UI)     SAVED_INSTALL_HERDR_UI="$v" ;;
     esac
   done < "$CONFIG_FILE"
   case "$SAVED_PROFILE" in
@@ -398,7 +495,7 @@ fi
 rm -rf "$SKILL_DST/references" "$SKILL_DST/scripts"
 mkdir -p "$SKILL_DST/references" "$SKILL_DST/scripts" "$TPL_DST"
 cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
-for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh; do
+for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh hc-report.py; do
   if [[ -f "$KIT_ROOT/scripts/$helper" ]]; then
     cp -f "$KIT_ROOT/scripts/$helper" "$SKILL_DST/scripts/$helper"
     [[ "$helper" == *.sh ]] && chmod +x "$SKILL_DST/scripts/$helper"
@@ -743,31 +840,15 @@ EOF
   fi
 fi
 
-# Optional Herdr App UI (caliper layout + caliper-deck / caliper-status / caliper-links mods)
+# UI is opt-in even in interactive mode. Reconfiguration resets an omitted choice.
 WANT_HERDR_UI=0
-[[ "$INSTALL_HERDR_UI" == "1" || "$INSTALL_HERDR_UI" == "true" ]] && WANT_HERDR_UI=1
-if [[ "$WANT_HERDR_UI" -eq 0 && "${SAVED_INSTALL_HERDR_UI:-0}" == "1" ]]; then
-  WANT_HERDR_UI=1
-fi
-if [[ -d "$KIT_ROOT/herdr-ui" && -d "$HERDR_APP_HOME" ]]; then
-  if [[ "$SKIP_PROMPTS" -eq 0 && "$WANT_HERDR_UI" -eq 0 && -r /dev/tty ]]; then
-    read -r -p "  Install Caliper Herdr UI (caliper layout + caliper-deck / status / links mods)? [Y/n]: " ANS_UI </dev/tty
-    [[ -z "$ANS_UI" || "$ANS_UI" =~ ^[Yy] ]] && WANT_HERDR_UI=1
-  fi
-  if [[ "$WANT_HERDR_UI" -eq 1 ]]; then
-    mkdir -p "$HERDR_APP_HOME/layouts"
-    cp -f "$KIT_ROOT/herdr-ui/layouts/caliper.json" "$HERDR_APP_HOME/layouts/caliper.json"
-    for mod_name in "${MANAGED_HERDR_MODS[@]}"; do
-      if [[ -d "$KIT_ROOT/herdr-ui/mods/$mod_name" ]]; then
-        rm -rf "$HERDR_APP_HOME/mods/$mod_name"
-        mkdir -p "$HERDR_APP_HOME/mods/$mod_name"
-        cp -R "$KIT_ROOT/herdr-ui/mods/$mod_name/." "$HERDR_APP_HOME/mods/$mod_name/"
-      fi
-    done
-    echo "  [OK] Herdr UI (caliper layout + 3 mods) -> $HERDR_APP_HOME"
-    echo "       Switch layout anytime: herdr-app do layout.switch --name caliper"
-  fi
-fi
+case "$INSTALL_HERDR_UI" in
+  1|[Tt][Rr][Uu][Ee]) WANT_HERDR_UI=1 ;;
+  0|[Ff][Aa][Ll][Ss][Ee]) WANT_HERDR_UI=0 ;;
+  *) if [[ $RECONFIGURE == 0 ]]; then WANT_HERDR_UI=$SAVED_INSTALL_HERDR_UI; fi ;;
+esac
+if [[ $NO_HERDR_UI == 1 ]]; then WANT_HERDR_UI=0; fi
+sync_herdr_ui "$WANT_HERDR_UI"
 
 # Save .kit-config so future upgrades run with zero interactive prompts (use --reconfigure to change)
 cat > "$CONFIG_FILE" <<EOF

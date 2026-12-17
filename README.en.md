@@ -165,8 +165,13 @@ flowchart LR
     R2 --> G
     G --> D["Same-Round Doc Sync + 4-Part Summary\nhc-handoff 15-Line Snapshot · Promote Recurring UNVERIFIED"]
 
-    I -.->|"Driven by caliper.* labels"| UI["herdr-ui/ Native GPUI Workspace\ncaliper-deck · status · links"]
+    I -.->|"Herdr children and role labels"| UI["Optional read-only summary\nStatus bar and collapsible panel"]
+    D -.->|"Coordinator reports"| UI
 ```
+
+### Optional read-only collaboration summary
+
+New installs leave the UI off. Upgrades respect your saved choice. Enable it with `-InstallHerdrUI` or `--install-herdr-ui` and select the `caliper` layout in Herdr. Expand the status bar to inspect blocked work, assignments and declared file scopes for the current coordinator. The optional `hc-report.py` helper (Git and Python 3.8+) supplies reported review results and exit codes. Coordination works without reports. Use the original workflow to run checks, manage terminals and hand off work. See [reporting instructions](skills/caliper/references/playbooks.md#3-optional-herdr-summary).
 
 ### Two-Layer Decoupling: Clean Global Skeleton x Thin Project Rules
 
@@ -179,7 +184,7 @@ flowchart LR
 │   └─ references/                        # Playbooks & principles + impl/review/Arena/diagnostics briefs + AGENTS starters
 ├─ Herdr Templates (Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates)
 │   └─ Auto-selected for local CLIs; stale templates cleaned on profile switch
-├─ Native Herdr GPUI Workspace (Optional, -InstallHerdrUI / --install-herdr-ui)
+├─ Read-only Herdr summary (optional, -InstallHerdrUI / --install-herdr-ui)
 │   └─ layouts/caliper.json + caliper-deck / caliper-status / caliper-links
 └─ Coordinator Auto-Trigger & Allowlist (Optional)
     └─ Antigravity: settings.json allowlist/title | Codex >= 0.176.0: ~/.codex/AGENTS.md trigger + caliper.rules
@@ -259,12 +264,14 @@ caliper/
 │   ├── SKILL.md                             # Global orchestration skeleton (hard cap <= 120 lines)
 │   └── references/                          # Task playbooks/principles, Deslop/Arena/reviewer/implementer/diagnostics briefs & AGENTS starters
 ├── herdr-templates/                         # 9 standardized Herdr templates
-├── herdr-ui/                                # Optional native Herdr GPUI workspace (caliper layout + deck/status/links mods)
+├── herdr-ui/                                # Optional read-only Herdr summary, status bar and preview
+├── tests/                                   # Summary and isolated installer regression tests
 ├── examples/                                # Sanitized AGENTS.md examples (embedded & web/backend)
 ├── scripts/
 │   ├── hc-spawn.ps1 / hc-spawn.sh           # Spawn pane with >300-char/multiline brief spill + 3-step Enter recovery
 │   ├── hc-send.ps1 / hc-send.sh             # Turn-aware follow-up delivery with spill + Enter recovery + --wait
 │   ├── hc-handoff.ps1 / hc-handoff.sh       # Live git + hc pane collector into <=15-line handoff snapshot
+│   ├── hc-report.py                         # Publish a coordinator's latest review and verification snapshot
 │   ├── check_sanitize.py                    # Sanitization & secret-leak gate
 │   ├── check_kit_integrity.py               # Zero-BOM, pure ASCII .ps1, 100755 .sh, template & SemVer/Changelog gate
 │   └── check_release_version.py             # Conventional Commits SemVer bump advisor & release-note extractor

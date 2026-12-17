@@ -40,19 +40,4 @@ Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32,
 - Excluded from Git: `AGENTS.md`, local build/IDE/packaging secrets, logs, temp outputs.
 ```
 
----
-
-## Optional: `caliper-herdr-ui` Per-Project Pipeline (`.caliper/pipeline.json`)
-
-When the user uses [caliper-herdr-ui](https://github.com/kovarit/caliper-herdr-ui), optionally generate `.caliper/pipeline.json` alongside `AGENTS.md` so the Herdr cockpit switches to this embedded project's custom stages automatically:
-
-```json
-{
-  "stages": [
-    { "id": "search", "icon": "search", "tpl": "codex-search", "tier": "low", "title": { "zh": "调研与勘误", "en": "Recon & Errata" } },
-    { "id": "impl", "icon": "terminal", "tpl": "codex-impl", "tier": "medium", "title": { "zh": "固件施工", "en": "Firmware Impl" } },
-    { "id": "review", "icon": "git-compare", "tpl": "codex-review", "tier": "medium", "title": { "zh": "中断/并发审", "en": "ISR Review" } },
-    { "id": "gate", "icon": "circle-check", "tpl": null, "tier": "verify", "title": { "zh": "编译与 HIL", "en": "Build & HIL" } }
-  ]
-}
-```
+For the [optional Herdr summary](playbooks.md#3-optional-herdr-summary), report host tests, target builds and board verification separately. Keep missing hardware evidence unverified.

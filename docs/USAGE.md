@@ -229,15 +229,13 @@ python scripts/check_sanitize.py --all --check-git-author
 
 ---
 
-## 9. Herdr 原生可视化工作台（`herdr-ui/`）
+## 9. Herdr 只读协作摘要
 
-Caliper 内置了一套基于 Herdr GPUI 的原生可视化工作台（零 WebView 开销），包含专属布局 `layouts/caliper.json` 与 3 个原生 Mod：
-- **`caliper-deck`**（右侧战情抽屉）：
-  - **Pipeline**：5 阶段进度条（`SRCH -> ARCH -> IMPL -> REVW -> GATE`）、主控卡片、实时子代理拓扑卡（角色/档位/耗时/白名单/`[STUCK]` 告警）及一键 `Peek` / `Split` / `Brief` / `Stop` / `Clean` / `Arena Split`。
-  - **Gates**：自动解析当前仓库 `AGENTS.md` 中的客观验收命令，支持 `Run All` 一键现场实跑并展示原始退出码与输出摘录；同步监控 `git status` 未跟踪新文件（一键 `git add -N`）、高危路径（`HIGH-RISK`）与白名单越界（`OUT-SCOPE`）。
-  - **Handoff**：一键刷新 15 行交接快照并开新 Tab 接棒。
-- **`caliper-status`**（底部状态条）：实时显示当前阶段、分支、子代理数、门禁状态、脏文件数，以及 `Deck` / `Files` / `Changes` / `Clean` / `Handoff` 快捷按钮。
-- **`caliper-links`**（终端链接增强）：在终端输出中 `Ctrl+Click`（macOS `Cmd+Click`）代码路径（支持 `:line` / `#L12`）或落盘简报文件，直接在悬浮窗预览定位行。
+首次安装默认关闭 UI，升级沿用已保存的选择。关闭或不安装 UI 时，派工、审查、验收和 `hc-handoff` 继续独立工作。
+
+- **状态栏与侧栏** 只显示当前主控及可确认归属的子窗。遇到阻塞先查看对应窗口。角色、档位和文件范围来自派工标签，范围仅表示任务分工。Herdr 的 `done` 在查看后可能变为 `idle`，两者均不能证明审查通过。
+- **导航** 支持查看子窗和预览代码行或简报。文件和变更沿用 Herdr 原生视图。运行测试、暂存、停止、清理和交接仍由主控或原工具负责。
+- **审查与验收** 只显示主控上报的快照。结果只对应记录时间和当次运行，不保证当前代码仍然通过。没有上报时，窗口观察仍然可用。旧的 `.caliper/pipeline.json` 和 `<git-dir>/caliper-run.json` 保留在原处，新面板不再读取。
 
 ### 安装与切换布局
 ```powershell
@@ -252,3 +250,24 @@ herdr-app do layout.switch --name caliper
 ./install.sh --install-herdr-ui
 herdr-app do layout.switch --name caliper
 ```
+
+每个 `HERDR_APP_HOME` 单独保存 `.caliper-ui.sha256` 安装清单。旧版没有清单的用户，首次迁移请在原安装目录明确执行上面的启用命令，安装器只接管哈希匹配的原版文件。已修改的文件会保留并提示，需先核对提示再切换布局。没有清单时直接关闭或卸载不会删除旧文件。
+
+如果要关闭，先在 Herdr 里切回常用布局，再运行 `./install.sh --no-herdr-ui` 或 `.\install.ps1 -NoHerdrUI`。也可在安装时设置 `CALIPER_HERDR_UI=1` 或 `0` 明确选择。
+
+### 主控上报与清理
+
+可选上报需要 Git、Python 3.8+ 和主控终端的 `HC_TERMINAL_ID`。在目标工作树运行，Windows 使用 `python`，Unix 使用 `python3`。只读任务跳过上报。下面是命令格式示例，实际使用时用本轮任务标识和已核实的结果替换示例值。
+
+```bash
+report="$HOME/.agents/skills/caliper/scripts/hc-report.py"
+python3 "$report" --run-id rx-42 --goal '修复接收溢出' --stage '开发'
+python3 "$report" --run-id rx-42 --goal '修复接收溢出' --stage '交付' \
+  --review APPROVE 0 0 --gate '主机测试' 0 'ctest 32/32' --gate '板上验证' '?' '未连接设备'
+# 取消本轮任务时可清理当前记录
+python3 "$report" --run-id rx-42 --clear
+```
+
+侧栏和状态栏可见时各自每 15 秒读取一次记录。首次定位工作树使用 `git rev-parse --absolute-git-dir`。面板不会执行项目命令，也不调用 `git status`。预览只接受来源目录内的规范文本路径或对应会话的简报。Herdr 未提供解析文件实际路径的接口，不能识别全部符号链接目标，请仅预览可信工程中的文件。
+
+每次上报完整替换 `<git-dir>/caliper-runs/<编码后的主控地址>.json`，未传的结果同时清空。每个主控顺序执行，一轮一个 `run-id`，并行任务使用独立主控。新一轮开始先发布新目标，修改代码后移除旧验证记录。仅上报简短摘要，避免敏感信息。面板忽略超过 30 分钟的报告，过期不会自动删除磁盘文件。已交付的证据仍以项目验收记录为准。

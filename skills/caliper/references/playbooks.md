@@ -33,11 +33,12 @@ Both the coordinator and the user can invoke these by name to steer or correct a
 
 ---
 
-## 3. Optional `caliper-herdr-ui` Live Contract Protocol
+## 3. Optional Herdr summary
 
-When the user runs [caliper-herdr-ui](https://github.com/kovarit/caliper-herdr-ui) in Herdr, the coordinator acts as the **producer** of live task state (zero Git pollution):
+The coordinator alone may publish a short report when the installed `.kit-config` has `INSTALL_HERDR_UI=1`, the task permits writes and the current terminal has `HC_TERMINAL_ID`. Skip on read-only tasks. Missing Git, Python 3.8+ or UI support never blocks collaboration. Keep secrets and raw logs out of the report.
 
-1. **Repo onboarding (optional)**: alongside `AGENTS.md`, ask whether to generate `.caliper/pipeline.json` to customize stages for this repository (embedded, web, etc.); omit to keep the default 5 stages.
-2. **Task start**: write `<git-dir>/caliper-run.json` (`goal`, `playbook`, `stage`, `p0: 0`, `p1: 0`, `whitelist`, optional `metric`).
-3. **Review / optimization updates**: update `stage`, `p0`, `p1`, and `metric` in `<git-dir>/caliper-run.json` as clean-room reviews or hillclimb iterations complete.
-4. **Delivery close-out**: delete `<git-dir>/caliper-run.json` once the task is delivered so the cockpit returns cleanly to idle readiness.
+Run `python ~/.agents/skills/caliper/scripts/hc-report.py` from the worktree (use `python3` on Unix). Use the same unique `--run-id` for one task, including when the terminal serves several tasks in sequence.
+
+- At task start publish `--run-id <id> --goal "<short goal>" --stage "<current stage>"`. Publish a new full snapshot at meaningful changes. Omitted fields are cleared.
+- After independent review, include `--review <verdict> <p0-count> <p1-count>` only if reported by the reviewer. For each fresh check include `--gate "<name>" <exit-code> "<command and short result>"`. Use `"?"` with the reason for an unverified check. A changed worktree needs fresh evidence.
+- At delivery publish the final summary. The view expires reports after 30 minutes. Use `--run-id <id> --clear` to retire a cancelled task. Keep the authoritative review and test results in the normal delivery.

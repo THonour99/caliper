@@ -57,20 +57,6 @@ Use in a project status doc when running multi-phase projects:
 
 ---
 
-## 3. Optional `caliper-herdr-ui` Live Contract & Custom Pipeline
+## 3. Optional Herdr summary
 
-When [caliper-herdr-ui](https://github.com/kovarit/caliper-herdr-ui) is installed:
-- **Per-project pipeline** (`.caliper/pipeline.json`): optionally generated alongside `AGENTS.md` during onboarding; overrides the default 5 stages in Herdr's top Vernier Bar automatically when switching Spaces.
-- **Live task contract** (`<git-dir>/caliper-run.json`, never pollutes Git): Coordinator may write current task state so the Mission Caliper cockpit displays live goal, whitelist chips, and P0/P1 counters:
-
-```json
-{
-  "goal": "Implement timeout retry for module A",
-  "playbook": "0->1 Feature",
-  "stage": "impl",
-  "p0": 0,
-  "p1": 1,
-  "whitelist": ["src/module_a.c", "tests/test_module_a.c"],
-  "metric": { "name": "Latency", "value": "12ms -> 4ms" }
-}
-```
+See [the coordinator reporting instructions](playbooks.md#3-optional-herdr-summary). Keep the acceptance ledger independent of the short-lived UI report. The summary needs no project configuration.

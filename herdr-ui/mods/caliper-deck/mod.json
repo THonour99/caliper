@@ -1,37 +1,17 @@
 {
   "place": "none",
-  "focusable": true,
   "palette": [
     {
-      "title": "Caliper: Toggle Deck",
+      "title": "Caliper: Select summary / 切换到摘要",
+      "command": "layout.select",
+      "args": { "stack": "panel-body", "child": "caliper" },
+      "words": "caliper summary 摘要"
+    },
+    {
+      "title": "Caliper: Toggle side panel / 显示或隐藏侧栏",
       "command": "layout.toggle",
       "args": { "id": "panel" },
-      "words": "caliper deck pipeline gates"
-    },
-    {
-      "title": "Caliper: Show Pipeline View",
-      "command": "caliper-deck.tab_pipeline",
-      "words": "caliper pipeline agents workers"
-    },
-    {
-      "title": "Caliper: Run Objective Gates",
-      "command": "caliper-deck.run_gates",
-      "words": "caliper gates verify test build"
-    },
-    {
-      "title": "Caliper: Clean Done Sub-Agents",
-      "command": "caliper-deck.clean_done",
-      "words": "caliper clean kill subagents"
-    },
-    {
-      "title": "Caliper: Generate Handoff Snapshot",
-      "command": "caliper-deck.handoff",
-      "words": "caliper handoff snapshot"
-    },
-    {
-      "title": "Caliper: Toggle Language (中文 / EN)",
-      "command": "caliper-deck.toggle_lang",
-      "words": "caliper language chinese english 中文 英文"
+      "words": "caliper summary 摘要"
     }
   ]
 }
