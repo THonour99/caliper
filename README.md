@@ -147,23 +147,27 @@ hc templates
 
 ```mermaid
 flowchart LR
-    U["用户需求"] --> L["主控窗 (Coordinator)\n拆任务 · 定契约 · 守红线"]
+    U["用户需求"] --> L["主控窗 (Coordinator)\nPlaybook 路由 · 4 大原则 · 定契约"]
 
-    L -->|"低档并行扫库 / 爆炸半径"| S["codex-search\n只读 · low · 用完即关"]
-    L -->|"0->1 冻结前 3 问挑刺"| A["codex-arch\n只读 · high · 用完即关"]
-    L -->|"hc-spawn / hc-send\n自动落盘防吞回车"| I["codex-impl / high\n白名单施工 · 自闭环编译"]
+    L -->|"同厂轻量只读"| N["宿主原生 Subagent / rg\n零终端开销"]
+    L -->|"跨厂调研 / 爆炸半径"| S["codex-search\n只读 · low · 用完即关"]
+    L -->|"0->1 挑刺 / 双窗 Arena"| A["codex-arch / 双窗 PK\n只读 · high · 用完即关"]
+    L -->|"hc-spawn (.git/caliper-briefs)\ncaliper.* 标签 + hc wait --children all"| I["codex-impl / high\n白名单并行施工 · 自闭环编译"]
 
+    N --> L
     S --> L
     A --> L
-    I --> R{"80/20 风险分级"}
+    I --> R{"80/20 风险分级\n含 git add -N 新文件"}
 
-    R -->|"极小 1~2 行"| G["主控现场实跑构建与单测"]
-    R -->|"常规改动"| R1["codex-review\n净室只读 · medium · 仅报 P0/P1"]
+    R -->|"极小 1~2 行"| G["主控现场实跑构建与单测\n(Prove It Works)"]
+    R -->|"常规改动"| R1["codex-review\n净室只读 · medium · P0/P1 + Deslop"]
     R -->|"高危路径"| R2["异构 / 高档净室审\nclaude / hydrogen / codex-high"]
 
     R1 --> G
     R2 --> G
-    G --> D["文档同轮同步 + 4 项交付摘要\n长会话可用 hc-handoff 15 行接力"]
+    G --> D["文档同轮同步 + 4 项交付摘要\nhc-handoff 15 行接力 · 重复 UNVERIFIED 升维"]
+
+    I -.->|"caliper.* 标签驱动"| UI["herdr-ui/ 原生 GPUI 工作台\ncaliper-deck · status · links"]
 ```
 
 ### 双层解耦：全局纯净骨架 x 项目薄配置
@@ -172,10 +176,15 @@ flowchart LR
 [全局层 · 由本 Kit 安装 · 跨项目共享零污染]
 ├─ ~/.agents/skills/caliper/
 │   ├─ SKILL.md                           # 核心协作骨架（严格 <= 120 行）
+│   ├─ .kit-config / .kit-version         # 老用户零交互静默升级状态（-Reconfigure 重配）
 │   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff 辅助脚本
-│   └─ references/                        # 施工 / 审查 / 根因诊断 / 交接简报 + AGENTS.md 起步模板
-└─ Herdr 模板（Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates）
-    └─ 按本机已装 CLI 自动选装，切换档位自动清理旧模板
+│   └─ references/                        # playbooks 路由与原则 + 施工/审查/Arena/诊断简报 + AGENTS 模板
+├─ Herdr 模板（Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates）
+│   └─ 按本机已装 CLI 自动选装，切换档位自动清理旧模板
+├─ Herdr 原生工作台（可选，-InstallHerdrUI / --install-herdr-ui）
+│   └─ layouts/caliper.json + caliper-deck / caliper-status / caliper-links
+└─ 主控自动触发与最小放行（可选）
+    └─ Antigravity: settings.json 白名单/标题 | Codex >= 0.176.0: ~/.codex/AGENTS.md 触发块 + caliper.rules
 
         ▲ 运行时组合生效（项目规则 > 全局默认；项目坑永不反写污染全局）
 
@@ -193,7 +202,7 @@ flowchart LR
 |---|---|---|---|---|
 | **`gemini-gpt`** *(默认推荐)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high`（`high`）+ 主控复核 / 可选 `agy-hydrogen-review` | Antigravity 侧栏动态标题 + `hc` 最小白名单 |
 | **`claude`** *(三厂异构)* | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（`plan` 只读） | 同上 |
-| **`gpt-only`** *(纯 GPT)* | 仅 Codex (GPT) | `codex-review` | 独立新窗 `codex-review-high`（`high`，禁 `xhigh`） | Codex `execpolicy` 最小 `hc` 规则（零 `.gemini` 残留） |
+| **`gpt-only`** *(纯 GPT)* | 仅 Codex (GPT) | `codex-review` | 独立新窗 `codex-review-high`（`high`，禁 `xhigh`） | Codex `execpolicy` 最小 `hc` 规则 + `~/.codex/AGENTS.md` 3 行自动触发块（适配 Codex `>= 0.176.0`，零 `.gemini` 残留） |
 | **`grok`** *(可选兼容)* | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`low` 无记忆 `plan`，约 2~3min） | Antigravity 侧栏标题 + `hc` 白名单 |
 
 > [!IMPORTANT]

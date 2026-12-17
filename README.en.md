@@ -145,23 +145,27 @@ Once `AGENTS.md` is in place, drive daily work with one sentence:
 
 ```mermaid
 flowchart LR
-    U["User Request"] --> L["Coordinator Lead\nScope · Contracts · Guardrails"]
+    U["User Request"] --> L["Coordinator Lead\nPlaybooks · 4 Principles · Contracts"]
 
-    L -->|"Fast Read-Only Survey / Blast Radius"| S["codex-search\nread-only · low · ephemeral"]
-    L -->|"0->1 3-Question Critique"| A["codex-arch\nread-only · high · ephemeral"]
-    L -->|"hc-spawn / hc-send\nAuto-Spill + Enter Recovery"| I["codex-impl / high\nScoped Edits · Build Loop"]
+    L -->|"Same-Vendor Fast Read"| N["Host-Native Subagent / rg\nZero Terminal Overhead"]
+    L -->|"Cross-Vendor Survey / Blast Radius"| S["codex-search\nread-only · low · ephemeral"]
+    L -->|"0->1 Critique / Dual Arena"| A["codex-arch / Dual Arena\nread-only · high · ephemeral"]
+    L -->|"hc-spawn (.git/caliper-briefs)\ncaliper.* labels + hc wait --children all"| I["codex-impl / high\nParallel Scoped Edits · Build Loop"]
 
+    N --> L
     S --> L
     A --> L
-    I --> R{"80/20 Risk Tier"}
+    I --> R{"80/20 Risk Tier\nIncludes git add -N New Files"}
 
-    R -->|"Trivial 1-2 lines"| G["Live Build & Test Gates"]
-    R -->|"Standard Change"| R1["codex-review\nClean-Room · medium · P0/P1"]
+    R -->|"Trivial 1-2 lines"| G["Live Build & Test Gates\n(Prove It Works)"]
+    R -->|"Standard Change"| R1["codex-review\nClean-Room · medium · P0/P1 + Deslop"]
     R -->|"High-Risk Path"| R2["Cross-Vendor / High Review\nclaude / hydrogen / codex-high"]
 
     R1 --> G
     R2 --> G
-    G --> D["Same-Round Doc Sync + 4-Part Summary\nUse hc-handoff for 15-line session handoff"]
+    G --> D["Same-Round Doc Sync + 4-Part Summary\nhc-handoff 15-Line Snapshot · Promote Recurring UNVERIFIED"]
+
+    I -.->|"Driven by caliper.* labels"| UI["herdr-ui/ Native GPUI Workspace\ncaliper-deck · status · links"]
 ```
 
 ### Two-Layer Decoupling: Clean Global Skeleton x Thin Project Rules
@@ -170,10 +174,15 @@ flowchart LR
 [Global Layer · Installed by this Kit · Shared Across All Repos]
 ├─ ~/.agents/skills/caliper/
 │   ├─ SKILL.md                           # Core orchestration skeleton (hard cap <= 120 lines)
+│   ├─ .kit-config / .kit-version         # Zero-prompt returning-user upgrade state (-Reconfigure to change)
 │   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff helpers
-│   └─ references/                        # Implementer, reviewer, diagnostics/handoff briefs & AGENTS starters
-└─ Herdr Templates (Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates)
-    └─ Auto-selected for local CLIs; stale templates cleaned on profile switch
+│   └─ references/                        # Playbooks & principles + impl/review/Arena/diagnostics briefs + AGENTS starters
+├─ Herdr Templates (Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates)
+│   └─ Auto-selected for local CLIs; stale templates cleaned on profile switch
+├─ Native Herdr GPUI Workspace (Optional, -InstallHerdrUI / --install-herdr-ui)
+│   └─ layouts/caliper.json + caliper-deck / caliper-status / caliper-links
+└─ Coordinator Auto-Trigger & Allowlist (Optional)
+    └─ Antigravity: settings.json allowlist/title | Codex >= 0.176.0: ~/.codex/AGENTS.md trigger + caliper.rules
 
         ▲ Merged at runtime (Project rules > Global defaults; project quirks never leak globally)
 
@@ -189,7 +198,7 @@ flowchart LR
 |---|---|---|---|---|
 | **`gemini-gpt`** *(default)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high` (`high`) + lead check / optional `agy-hydrogen-review` | Antigravity dynamic sidebar title + minimal `hc` allowlist |
 | **`claude`** *(3-vendor)* | Antigravity + Codex + Claude Code | `codex-review` | Cross-vendor `claude-review` (`plan` read-only) | Same as above |
-| **`gpt-only`** *(GPT only)* | Codex (GPT) only | `codex-review` | Fresh read-only `codex-review-high` (`high`, no `xhigh`) | Codex `execpolicy` minimal `hc` rule (zero `.gemini` footprint) |
+| **`gpt-only`** *(GPT only)* | Codex (GPT) only | `codex-review` | Fresh read-only `codex-review-high` (`high`, no `xhigh`) | Codex `execpolicy` minimal `hc` rule + 3-line `~/.codex/AGENTS.md` auto-trigger (for Codex `>= 0.176.0`, zero `.gemini` footprint) |
 | **`grok`** *(opt-in)* | Antigravity + Codex + Grok | `codex-review` | Cross-vendor `grok-review` (`low`, no-memory `plan`, ~2-3m) | Antigravity sidebar title + `hc` allowlist |
 
 > [!IMPORTANT]
@@ -250,6 +259,7 @@ caliper/
 │   ├── SKILL.md                             # Global orchestration skeleton (hard cap <= 120 lines)
 │   └── references/                          # Task playbooks/principles, Deslop/Arena/reviewer/implementer/diagnostics briefs & AGENTS starters
 ├── herdr-templates/                         # 9 standardized Herdr templates
+├── herdr-ui/                                # Optional native Herdr GPUI workspace (caliper layout + deck/status/links mods)
 ├── examples/                                # Sanitized AGENTS.md examples (embedded & web/backend)
 ├── scripts/
 │   ├── hc-spawn.ps1 / hc-spawn.sh           # Spawn pane with >300-char/multiline brief spill + 3-step Enter recovery
