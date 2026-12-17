@@ -11,6 +11,7 @@ param(
     [switch]$SetupAgyAllowHc,
     [switch]$SetupCodexAllowHc,
     [switch]$SetupCodexAgents,
+    [switch]$InstallHerdrUI,
     [switch]$Reconfigure,
     [switch]$Uninstall,
     [switch]$NonInteractive
@@ -23,6 +24,8 @@ $tempDir = $null
 $skillDst = Join-Path $env:USERPROFILE '.agents\skills\caliper'
 $legacySkillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
 $tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
+$herdrAppHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $env:USERPROFILE '.config\herdr-app' }
+$managedHerdrMods = @('caliper-deck', 'caliper-status', 'caliper-links')
 $managedTemplates = @(
     'codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-review-high.md',
     'codex-arch.md', 'codex-search.md', 'grok-review.md', 'claude-review.md',
@@ -98,6 +101,18 @@ if ($Uninstall) {
                 [System.IO.File]::WriteAllText($codexAgentsFile, (($kept -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
                 Write-Host "  [REMOVED] Caliper block from -> $codexAgentsFile (user content preserved)" -ForegroundColor Green
             }
+        }
+    }
+    $caliperLayout = Join-Path $herdrAppHome 'layouts\caliper.json'
+    if (Test-Path $caliperLayout) {
+        Remove-Item -Force $caliperLayout
+        Write-Host "  [REMOVED] Herdr layout -> $caliperLayout" -ForegroundColor Green
+    }
+    foreach ($modName in $managedHerdrMods) {
+        $modDir = Join-Path $herdrAppHome ("mods\$modName")
+        if (Test-Path $modDir) {
+            Remove-Item -Recurse -Force $modDir
+            Write-Host "  [REMOVED] Herdr mod -> $modDir" -ForegroundColor Green
         }
     }
     Write-Host "`nUninstall complete (your personal config.toml, PATH, and custom templates were untouched)." -ForegroundColor Green
@@ -722,6 +737,35 @@ print(", ".join(changed))
         }
     }
 
+    # Optional Herdr App UI (caliper layout + caliper-deck / caliper-status / caliper-links mods)
+    $herdrUiSrc = Join-Path $kitRoot 'herdr-ui'
+    $wantHerdrUI = [bool]$InstallHerdrUI
+    if (-not $wantHerdrUI -and $savedCfg -and $savedCfg['INSTALL_HERDR_UI'] -eq '1') {
+        $wantHerdrUI = $true
+    }
+    if ((Test-Path $herdrUiSrc) -and (Test-Path $herdrAppHome)) {
+        if (-not $skipPrompts -and -not $wantHerdrUI) {
+            $ansUi = Read-Host "  Install Caliper Herdr UI (caliper layout + caliper-deck / status / links mods)? [Y/n]"
+            $wantHerdrUI = [string]::IsNullOrWhiteSpace($ansUi) -or ($ansUi.Trim() -match '^[Yy]')
+        }
+        if ($wantHerdrUI) {
+            $layoutsDst = Join-Path $herdrAppHome 'layouts'
+            New-Item -ItemType Directory -Force -Path $layoutsDst | Out-Null
+            Copy-Item -Path (Join-Path $herdrUiSrc 'layouts\caliper.json') -Destination (Join-Path $layoutsDst 'caliper.json') -Force
+            foreach ($modName in $managedHerdrMods) {
+                $mSrc = Join-Path $herdrUiSrc ("mods\$modName")
+                $mDst = Join-Path $herdrAppHome ("mods\$modName")
+                if (Test-Path $mSrc) {
+                    if (Test-Path $mDst) { Remove-Item -Recurse -Force $mDst }
+                    New-Item -ItemType Directory -Force -Path $mDst | Out-Null
+                    Copy-Item -Path (Join-Path $mSrc '*') -Destination $mDst -Recurse -Force
+                }
+            }
+            Write-Host "  [OK] Herdr UI (caliper layout + 3 mods) -> $herdrAppHome" -ForegroundColor Green
+            Write-Host "       Switch layout anytime: herdr-app do layout.switch --name caliper" -ForegroundColor DarkGray
+        }
+    }
+
     # Save .kit-config so future upgrades run with zero interactive prompts (use -Reconfigure to change)
     $cfgLines = @(
         "PROFILE=$selectedProfile",
@@ -732,6 +776,7 @@ print(", ".join(changed))
         "SETUP_AGY_ALLOW_HC=$(if ($wantAllow) { '1' } else { '0' })",
         "SETUP_CODEX_ALLOW_HC=$(if ($wantCodexAllow) { '1' } else { '0' })",
         "SETUP_CODEX_AGENTS=$(if ($wantCodexAgents) { '1' } else { '0' })",
+        "INSTALL_HERDR_UI=$(if ($wantHerdrUI) { '1' } else { '0' })",
         ""
     ) -join "`n"
     [System.IO.File]::WriteAllText($configFile, $cfgLines, [System.Text.UTF8Encoding]::new($false))

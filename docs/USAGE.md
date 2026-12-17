@@ -226,3 +226,29 @@ git config core.hooksPath .githooks
 python scripts/check_kit_integrity.py
 python scripts/check_sanitize.py --all --check-git-author
 ```
+
+---
+
+## 9. Herdr 原生可视化工作台（`herdr-ui/`）
+
+Caliper 内置了一套基于 Herdr GPUI 的原生可视化工作台（零 WebView 开销），包含专属布局 `layouts/caliper.json` 与 3 个原生 Mod：
+- **`caliper-deck`**（右侧战情抽屉）：
+  - **Pipeline**：5 阶段进度条（`SRCH -> ARCH -> IMPL -> REVW -> GATE`）、主控卡片、实时子代理拓扑卡（角色/档位/耗时/白名单/`[STUCK]` 告警）及一键 `Peek` / `Split` / `Brief` / `Stop` / `Clean` / `Arena Split`。
+  - **Gates**：自动解析当前仓库 `AGENTS.md` 中的客观验收命令，支持 `Run All` 一键现场实跑并展示原始退出码与输出摘录；同步监控 `git status` 未跟踪新文件（一键 `git add -N`）、高危路径（`HIGH-RISK`）与白名单越界（`OUT-SCOPE`）。
+  - **Handoff**：一键刷新 15 行交接快照并开新 Tab 接棒。
+- **`caliper-status`**（底部状态条）：实时显示当前阶段、分支、子代理数、门禁状态、脏文件数，以及 `Deck` / `Files` / `Changes` / `Clean` / `Handoff` 快捷按钮。
+- **`caliper-links`**（终端链接增强）：在终端输出中 `Ctrl+Click`（macOS `Cmd+Click`）代码路径（支持 `:line` / `#L12`）或落盘简报文件，直接在悬浮窗预览定位行。
+
+### 安装与切换布局
+```powershell
+# Windows：安装/升级时启用 Herdr UI
+.\install.ps1 -InstallHerdrUI
+
+# 切换到 Caliper 专属布局（随时可在 Settings > Look 调整宽度与开关）
+herdr-app do layout.switch --name caliper
+```
+```bash
+# macOS / Linux
+./install.sh --install-herdr-ui
+herdr-app do layout.switch --name caliper
+```

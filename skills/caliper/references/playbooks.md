@@ -30,3 +30,14 @@ Both the coordinator and the user can invoke these by name to steer or correct a
    A green compiler or mocked unit test is not proof. Exercise the real entry point (CLI invocation, integration test, or target hardware path) whenever practical; otherwise explicitly mark what remains `UNVERIFIED`.
 4. **Single-Variable Hillclimb（单变量爬山）**
    For optimization or tuning tasks, lock one objective metric, change one variable per iteration, keep only measurable wins, and revert regressions immediately.
+
+---
+
+## 3. Optional `caliper-herdr-ui` Live Contract Protocol
+
+When the user runs [caliper-herdr-ui](https://github.com/kovarit/caliper-herdr-ui) in Herdr, the coordinator acts as the **producer** of live task state (zero Git pollution):
+
+1. **Repo onboarding (optional)**: alongside `AGENTS.md`, ask whether to generate `.caliper/pipeline.json` to customize stages for this repository (embedded, web, etc.); omit to keep the default 5 stages.
+2. **Task start**: write `<git-dir>/caliper-run.json` (`goal`, `playbook`, `stage`, `p0: 0`, `p1: 0`, `whitelist`, optional `metric`).
+3. **Review / optimization updates**: update `stage`, `p0`, `p1`, and `metric` in `<git-dir>/caliper-run.json` as clean-room reviews or hillclimb iterations complete.
+4. **Delivery close-out**: delete `<git-dir>/caliper-run.json` once the task is delivered so the cockpit returns cleanly to idle readiness.

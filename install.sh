@@ -13,6 +13,7 @@ SETUP_AGY_TITLE="${CALIPER_AGY_TITLE:-${HERDR_KIT_AGY_TITLE:-0}}"
 SETUP_AGY_ALLOW_HC="${CALIPER_AGY_ALLOW_HC:-${HERDR_KIT_AGY_ALLOW_HC:-0}}"
 SETUP_CODEX_ALLOW_HC="${CALIPER_CODEX_ALLOW_HC:-${HERDR_KIT_CODEX_ALLOW_HC:-0}}"
 SETUP_CODEX_AGENTS="${CALIPER_CODEX_AGENTS:-0}"
+INSTALL_HERDR_UI="${CALIPER_HERDR_UI:-0}"
 EXPLICIT_PROFILE=0
 [[ -n "${CALIPER_PROFILE:-${HERDR_KIT_PROFILE:-}}" ]] && EXPLICIT_PROFILE=1
 EXPLICIT_MAIN=0
@@ -77,6 +78,10 @@ while [[ $# -gt 0 ]]; do
       EXPLICIT_CODEX_AGENTS=1
       shift
       ;;
+    --install-herdr-ui)
+      INSTALL_HERDR_UI=1
+      shift
+      ;;
     --reconfigure)
       RECONFIGURE=1
       shift
@@ -103,6 +108,8 @@ done
 SKILL_DST="$HOME/.agents/skills/caliper"
 LEGACY_SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
+HERDR_APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+MANAGED_HERDR_MODS=(caliper-deck caliper-status caliper-links)
 MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md agy-hydrogen-review.md)
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
@@ -172,6 +179,16 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
       rm -f "$TMP_AGENTS"
     fi
   fi
+  if [[ -f "$HERDR_APP_HOME/layouts/caliper.json" ]]; then
+    rm -f "$HERDR_APP_HOME/layouts/caliper.json"
+    echo "  [REMOVED] Herdr layout -> $HERDR_APP_HOME/layouts/caliper.json"
+  fi
+  for mod_name in "${MANAGED_HERDR_MODS[@]}"; do
+    if [[ -d "$HERDR_APP_HOME/mods/$mod_name" ]]; then
+      rm -rf "$HERDR_APP_HOME/mods/$mod_name"
+      echo "  [REMOVED] Herdr mod -> $HERDR_APP_HOME/mods/$mod_name"
+    fi
+  done
   echo ""
   echo "Uninstall complete (your personal config.toml and custom templates were untouched)."
   exit 0
@@ -270,6 +287,7 @@ SAVED_AGY_TITLE=""
 SAVED_AGY_ALLOW=""
 SAVED_CODEX_ALLOW=""
 SAVED_CODEX_AGENTS=""
+SAVED_INSTALL_HERDR_UI=""
 if [[ "$RECONFIGURE" -eq 0 && -f "$CONFIG_FILE" ]]; then
   while IFS='=' read -r k v; do
     v="$(printf '%s' "${v:-}" | tr -d '\r')"
@@ -282,6 +300,7 @@ if [[ "$RECONFIGURE" -eq 0 && -f "$CONFIG_FILE" ]]; then
       SETUP_AGY_ALLOW_HC)   SAVED_AGY_ALLOW="$v" ;;
       SETUP_CODEX_ALLOW_HC) SAVED_CODEX_ALLOW="$v" ;;
       SETUP_CODEX_AGENTS)   SAVED_CODEX_AGENTS="$v" ;;
+      INSTALL_HERDR_UI)     SAVED_INSTALL_HERDR_UI="$v" ;;
     esac
   done < "$CONFIG_FILE"
   case "$SAVED_PROFILE" in
@@ -724,6 +743,32 @@ EOF
   fi
 fi
 
+# Optional Herdr App UI (caliper layout + caliper-deck / caliper-status / caliper-links mods)
+WANT_HERDR_UI=0
+[[ "$INSTALL_HERDR_UI" == "1" || "$INSTALL_HERDR_UI" == "true" ]] && WANT_HERDR_UI=1
+if [[ "$WANT_HERDR_UI" -eq 0 && "${SAVED_INSTALL_HERDR_UI:-0}" == "1" ]]; then
+  WANT_HERDR_UI=1
+fi
+if [[ -d "$KIT_ROOT/herdr-ui" && -d "$HERDR_APP_HOME" ]]; then
+  if [[ "$SKIP_PROMPTS" -eq 0 && "$WANT_HERDR_UI" -eq 0 && -r /dev/tty ]]; then
+    read -r -p "  Install Caliper Herdr UI (caliper layout + caliper-deck / status / links mods)? [Y/n]: " ANS_UI </dev/tty
+    [[ -z "$ANS_UI" || "$ANS_UI" =~ ^[Yy] ]] && WANT_HERDR_UI=1
+  fi
+  if [[ "$WANT_HERDR_UI" -eq 1 ]]; then
+    mkdir -p "$HERDR_APP_HOME/layouts"
+    cp -f "$KIT_ROOT/herdr-ui/layouts/caliper.json" "$HERDR_APP_HOME/layouts/caliper.json"
+    for mod_name in "${MANAGED_HERDR_MODS[@]}"; do
+      if [[ -d "$KIT_ROOT/herdr-ui/mods/$mod_name" ]]; then
+        rm -rf "$HERDR_APP_HOME/mods/$mod_name"
+        mkdir -p "$HERDR_APP_HOME/mods/$mod_name"
+        cp -R "$KIT_ROOT/herdr-ui/mods/$mod_name/." "$HERDR_APP_HOME/mods/$mod_name/"
+      fi
+    done
+    echo "  [OK] Herdr UI (caliper layout + 3 mods) -> $HERDR_APP_HOME"
+    echo "       Switch layout anytime: herdr-app do layout.switch --name caliper"
+  fi
+fi
+
 # Save .kit-config so future upgrades run with zero interactive prompts (use --reconfigure to change)
 cat > "$CONFIG_FILE" <<EOF
 PROFILE=$SELECTED
@@ -734,6 +779,7 @@ SETUP_AGY_TITLE=$WANT_TITLE
 SETUP_AGY_ALLOW_HC=$WANT_ALLOW
 SETUP_CODEX_ALLOW_HC=$WANT_CODEX_ALLOW
 SETUP_CODEX_AGENTS=$WANT_CODEX_AGENTS
+INSTALL_HERDR_UI=$WANT_HERDR_UI
 EOF
 
 if [[ "$HAS_HC" -eq 1 ]]; then

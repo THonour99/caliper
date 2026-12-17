@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 中文说明 (Chinese)
+- **Herdr 原生 GPUI 可视化工作台 (`herdr-ui/`)**：新增专属布局 `layouts/caliper.json` 与 3 个原生 Mod——`caliper-deck`（流水线阶段条、实时子代理拓扑卡、`[STUCK]` 告警、一键 `Peek`/`Split`/`Clean`、Arena 双窗对比、白名单与高危路径护栏、`AGENTS.md` 客观门禁一键实跑与退出码看板、15 行交接快照）、`caliper-status`（底部状态条与快捷抽屉切换）、`caliper-links`（终端 `Ctrl+Click` `file:line` 与简报浮窗预览）。
+- **结构化 `hc label` 协议与安装器集成**（`scripts/hc-spawn.{ps1,sh}`、`install.ps1`、`install.sh`、`scripts/check_kit_integrity.py`）：`hc-spawn` 自动打标 `caliper.role` / `caliper.tier` / `caliper.whitelist` / `caliper.brief`；安装器新增 `-InstallHerdrUI` / `--install-herdr-ui` 可选部署与干净卸载。
+
+### English
+- **Native GPUI Herdr Workspace UI (`herdr-ui/`)**: added dedicated `layouts/caliper.json` layout and 3 native mods — `caliper-deck` (5-stage pipeline bar, live sub-agent topology cards, `[STUCK]` alerts, 1-click `Peek`/`Split`/`Clean`, Arena side-by-side split, whitelist/high-risk file guard, 1-click `AGENTS.md` objective gate runner with raw exit codes, and 15-line handoff snapshot), `caliper-status` (bottom telemetry & quick drawer bar), and `caliper-links` (`Ctrl/Cmd-click` `file:line` & brief floating preview).
+- **Structured `hc label` Protocol & Installer Integration** (`scripts/hc-spawn.{ps1,sh}`, `install.ps1`, `install.sh`, `scripts/check_kit_integrity.py`): `hc-spawn` automatically attaches `caliper.role` / `caliper.tier` / `caliper.whitelist` / `caliper.brief` labels; installers add opt-in `-InstallHerdrUI` / `--install-herdr-ui` deployment and clean uninstall.
+
 ## [1.3.0] - 2026-12-17
 
 ### 中文说明 (Chinese)

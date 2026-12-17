@@ -260,6 +260,7 @@ caliper/
 │       ├── embedded-agents-template.md      # 嵌入式项目 AGENTS.md 起步模板
 │       └── ledger-and-agents-template.md    # 通用项目 AGENTS.md 与台账模板
 ├── herdr-templates/                         # 9 套标准 Herdr 模板（向导按设备自动选装）
+├── herdr-ui/                                # 可选 Herdr 原生 GPUI 工作台（caliper 布局 + deck/status/links 3 个 Mod）
 ├── examples/                                # 脱敏 AGENTS.md 实战示例（嵌入式 / Web 后端）
 ├── scripts/
 │   ├── hc-spawn.ps1 / hc-spawn.sh           # 拉起子窗：超 300 字/多行自动落盘 + 3 次梯度补发 Enter 防卡死

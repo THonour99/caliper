@@ -10,6 +10,7 @@ Validates:
   4. Global `SKILL.md` stays within the 120-line bounded capacity cap
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -30,6 +31,8 @@ def check_no_bom(errors):
         *sorted((REPO_ROOT / "scripts").glob("*.ps1")),
         *sorted((REPO_ROOT / "scripts").glob("*.sh")),
         *sorted((REPO_ROOT / "herdr-templates").glob("*.md")),
+        *sorted((REPO_ROOT / "herdr-ui").rglob("*.json")),
+        *sorted((REPO_ROOT / "herdr-ui").rglob("*.js")),
     ]
     for path in targets:
         if not path.is_file():
@@ -182,6 +185,18 @@ def check_version_and_changelog(errors):
         errors.append(f"[CHANGELOG] CHANGELOG.md missing release heading '## [{ver}]'.")
 
 
+def check_herdr_ui(errors):
+    ui_dir = REPO_ROOT / "herdr-ui"
+    if not ui_dir.is_dir():
+        return
+    for jpath in sorted(ui_dir.rglob("*.json")):
+        rel = jpath.relative_to(REPO_ROOT).as_posix()
+        try:
+            json.loads(jpath.read_text(encoding="utf-8"))
+        except Exception as exc:
+            errors.append(f"[HERDR_UI] {rel}: invalid JSON ({exc}).")
+
+
 def main():
     errors = []
     check_no_bom(errors)
@@ -190,6 +205,7 @@ def main():
     check_version_and_changelog(errors)
     check_templates(errors)
     check_skill_cap(errors)
+    check_herdr_ui(errors)
 
     if errors:
         print(f"[FAIL] Kit integrity check failed ({len(errors)} issue(s)):")

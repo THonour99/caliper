@@ -54,3 +54,23 @@ Use in a project status doc when running multi-phase projects:
 |---|---|---|---|---|---|---|
 | `TD-01` | `<Task>` | `<Temporary shortcut>` | `<Why>` | `<files>` | `<Target milestone>` | Open / Closed |
 ```
+
+---
+
+## 3. Optional `caliper-herdr-ui` Live Contract & Custom Pipeline
+
+When [caliper-herdr-ui](https://github.com/kovarit/caliper-herdr-ui) is installed:
+- **Per-project pipeline** (`.caliper/pipeline.json`): optionally generated alongside `AGENTS.md` during onboarding; overrides the default 5 stages in Herdr's top Vernier Bar automatically when switching Spaces.
+- **Live task contract** (`<git-dir>/caliper-run.json`, never pollutes Git): Coordinator may write current task state so the Mission Caliper cockpit displays live goal, whitelist chips, and P0/P1 counters:
+
+```json
+{
+  "goal": "Implement timeout retry for module A",
+  "playbook": "0->1 Feature",
+  "stage": "impl",
+  "p0": 0,
+  "p1": 1,
+  "whitelist": ["src/module_a.c", "tests/test_module_a.c"],
+  "metric": { "name": "Latency", "value": "12ms -> 4ms" }
+}
+```
