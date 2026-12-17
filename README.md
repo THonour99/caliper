@@ -4,8 +4,8 @@
 
 **面向 Herdr (`hc`) 的轻量级多模型工程协作套件——用卡尺般的客观基线、并行施工、净室审查与实跑门禁约束 AI 交付**
 
-[![Sanitization Gate](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml)
-[![Latest Release](https://img.shields.io/github/v/release/THonour99/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/caliper/releases)
+[![Sanitization Gate](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml)
+[![Latest Release](https://img.shields.io/github/v/release/kovarit/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/kovarit/caliper/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-秒极速安装免-git-clone)
 
@@ -42,13 +42,13 @@ AI 协作最常见的事故不是写不出代码，而是**“看起来完工了
 ### Windows（PowerShell 5.1 / 7）
 
 ```powershell
-irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 ```
 
 ### macOS / Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | bash
 ```
 
 > [!NOTE]
@@ -59,13 +59,13 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh |
 
 ```powershell
 # Windows：锁定指定 Release Tag 安装（支持分支、vX.Y.Z 标签或 Commit SHA）
-$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.ps1 | iex
+$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.ps1 | iex
 
 # Windows：一行免克隆直接切到全 GPT（gpt-only，自动清理互斥旧模板）
-$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 
 # Windows：本地克隆 + 非交互全配（加 -DisableFast 切回 Standard 省额）
-git clone https://github.com/THonour99/caliper.git
+git clone https://github.com/kovarit/caliper.git
 cd caliper
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath -SetupAgyTitle -SetupAgyAllowHc
 
@@ -75,11 +75,11 @@ cd caliper
 
 ```bash
 # macOS / Linux：锁定指定 Release Tag 安装
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.sh \
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.sh \
   | CALIPER_REF=v1.1.0 bash
 
 # macOS / Linux：一行切全 GPT（加 CALIPER_FAST=0 切回 Standard 省额）
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
   | CALIPER_PROFILE=gpt-only bash -s -- --yes
 
 # 一键干净卸载

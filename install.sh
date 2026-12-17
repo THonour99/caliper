@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_SLUG="THonour99/caliper"
+REPO_SLUG="kovarit/caliper"
 REF="${CALIPER_REF:-${HERDR_KIT_REF:-main}}"
 PROFILE="${CALIPER_PROFILE:-${HERDR_KIT_PROFILE:-auto}}"
 CODEX_MAIN_MODEL="${CALIPER_MAIN_MODEL:-${HERDR_KIT_MAIN_MODEL:-gpt-6.3-astra}}"

@@ -5,7 +5,7 @@ Thanks for your interest in contributing! This repository is self-hosted under i
 ## Quick Setup
 
 ```bash
-git clone https://github.com/THonour99/caliper.git
+git clone https://github.com/kovarit/caliper.git
 cd caliper
 git config core.hooksPath .githooks
 ```

@@ -22,11 +22,11 @@
 
 - **Windows（PowerShell 5.1 / PowerShell 7 均可）**：
   ```powershell
-  irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
   ```
 - **macOS / Linux**：
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | bash
   ```
 
 向导会自动完成：
@@ -42,19 +42,19 @@
 
 ```powershell
 # Windows：一行切到全 GPT（gpt-only）
-$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 
 # Windows：切到全 GPT 且关闭 Fast 模式（省约一半 Codex 额度）
-$env:CALIPER_PROFILE='gpt-only'; $env:CALIPER_FAST='0'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; $env:CALIPER_FAST='0'; irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 ```
 
 ```bash
 # macOS / Linux：一行切到全 GPT（gpt-only）
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
   | CALIPER_PROFILE=gpt-only bash -s -- --yes
 
 # macOS / Linux：关闭 Fast 模式并自定义模型
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
   | CALIPER_PROFILE=gpt-only CALIPER_FAST=0 CALIPER_MAIN_MODEL=gpt-6.3-astra bash -s -- --yes
 ```
 

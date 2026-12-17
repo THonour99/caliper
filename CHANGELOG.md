@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-17
+
+### 中文说明 (Chinese)
+- **更新仓库迁移地址**（`install.ps1`、`install.sh`、`README.md`、`README.en.md`、`docs/USAGE.md`、`CONTRIBUTING.md`）：将远程安装源、徽章与克隆地址统一由 `THonour99/caliper` 更新为 `kovarit/caliper`。
+
+---
+
+### English
+- **Updated Repository Slug After Transfer** (`install.ps1`, `install.sh`, `README.md`, `README.en.md`, `docs/USAGE.md`, `CONTRIBUTING.md`): updated remote installer URLs, badges, and clone links from `THonour99/caliper` to `kovarit/caliper`.
+
 ## [1.2.1] - 2026-12-17
 
 ### 中文说明 (Chinese)

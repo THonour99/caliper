@@ -4,8 +4,8 @@
 
 **A lightweight multi-model engineering kit for Herdr (`hc`) — objective baselines, parallel implementation, clean-room reviews, and live verification gates out of the box**
 
-[![Sanitization Gate](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/THonour99/caliper/actions/workflows/sanitize-gate.yml)
-[![Latest Release](https://img.shields.io/github/v/release/THonour99/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/THonour99/caliper/releases)
+[![Sanitization Gate](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml)
+[![Latest Release](https://img.shields.io/github/v/release/kovarit/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/kovarit/caliper/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-second-quick-install-no-git-clone)
 
@@ -42,13 +42,13 @@ The guided installer detects local CLIs (`hc` / `codex` / `agy` / `claude` / `gr
 ### Windows (PowerShell 5.1 / 7)
 
 ```powershell
-irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 ```
 
 ### macOS / Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | bash
 ```
 
 > [!NOTE]
@@ -59,13 +59,13 @@ curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh |
 
 ```powershell
 # Windows: pin a specific release tag (supports branch, vX.Y.Z tag, or commit SHA)
-$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.ps1 | iex
+$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.ps1 | iex
 
 # Windows: switch directly to GPT-only (auto-cleans stale templates)
-$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/THonour99/caliper/main/install.ps1 | iex
+$env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 
 # Windows: local clone + non-interactive setup (add -DisableFast for Standard tier)
-git clone https://github.com/THonour99/caliper.git
+git clone https://github.com/kovarit/caliper.git
 cd caliper
 .\install.ps1 -Profile gemini-gpt -NonInteractive -FixPath -SetupAgyTitle -SetupAgyAllowHc
 
@@ -75,11 +75,11 @@ cd caliper
 
 ```bash
 # macOS / Linux: pin a specific release tag
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/v1.1.0/install.sh \
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.sh \
   | CALIPER_REF=v1.1.0 bash
 
 # macOS / Linux: switch to GPT-only (add CALIPER_FAST=0 for Standard tier)
-curl -fsSL https://raw.githubusercontent.com/THonour99/caliper/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
   | CALIPER_PROFILE=gpt-only bash -s -- --yes
 
 # Clean uninstall

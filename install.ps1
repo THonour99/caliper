@@ -16,7 +16,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repoSlug = 'THonour99/caliper'
+$repoSlug = 'kovarit/caliper'
 $tempDir = $null
 $skillDst = Join-Path $env:USERPROFILE '.agents\skills\caliper'
 $legacySkillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
