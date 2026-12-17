@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-17
+
+### 中文说明 (Chinese)
+- **Skill 自动触发优化**（`skills/caliper/SKILL.md`）：将 frontmatter `description` 改为按任务类型自动触发（在 Herdr 中进行多文件开发、重构、疑难 Bug 排错、性能优化、架构设计或代码审查时默认自动启用，无需用户显式点名 `caliper`；极小 1~2 行修复、普通构建与只读问答仍自动跳过）。
+
+---
+
+### English
+- **Task-Driven Skill Auto-Trigger** (`skills/caliper/SKILL.md`): updated frontmatter `description` so agents automatically activate `caliper` in Herdr for multi-file features, refactors, tricky bug investigations, performance optimizations, architecture design, or code reviews without requiring the user to name `caliper` explicitly (trivial 1-2 line edits, routine builds, and read-only Q&A remain skipped).
+
 ## [1.2.0] - 2026-12-16
 
 ### 中文说明 (Chinese)

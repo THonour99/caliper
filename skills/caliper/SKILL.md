@@ -1,6 +1,6 @@
 ---
 name: caliper
-description: "Caliper 多模型工程协作骨架。用户要求使用 caliper、Herdr 多模型开发、关键架构挑刺或独立净室审查时使用。极小局部修复、普通构建与只读解释无需编排多模型。"
+description: "Caliper 多模型工程协作骨架（基于 Herdr）。在 Herdr 环境中进行多文件功能开发、重构、疑难 Bug 排错、性能优化、架构设计或代码审查时默认自动启用；仅在极小 1~2 行修复、普通构建与只读问答时跳过。"
 ---
 
 # Caliper — 多模型工程协作骨架（基于 Herdr）
