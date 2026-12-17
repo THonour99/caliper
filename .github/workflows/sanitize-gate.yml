@@ -133,22 +133,31 @@ jobs:
           HOME="$HOME_A" ./install.sh --uninstall
           test ! -d "$HOME_A/.agents/skills/caliper"
 
-          # 2. Test gpt-only isolation + legacy Codex rule migration + clean uninstall
+          # 2. Test gpt-only isolation + legacy Codex rule migration + Codex AGENTS.md trigger + zero-prompt fast upgrade + clean uninstall
           HOME_B="$WORK/home-b"
           mkdir -p "$HOME_B/.codex/rules"
           printf '# legacy\n' > "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
-          HOME="$HOME_B" ./install.sh --profile gpt-only --yes --setup-agy-title --setup-agy-allow-hc --setup-codex-allow-hc
+          printf '# personal codex rule\n' > "$HOME_B/.codex/AGENTS.md"
+          HOME="$HOME_B" ./install.sh --profile gpt-only --yes --setup-agy-title --setup-agy-allow-hc --setup-codex-allow-hc --setup-codex-agents
           test ! -d "$HOME_B/.gemini"
           test ! -f "$HOME_B/.codex/rules/herdr-multi-model-kit.rules"
           test -f "$HOME_B/.codex/rules/caliper.rules"
           grep -q 'prefix_rule(' "$HOME_B/.codex/rules/caliper.rules"
+          grep -q '<!-- caliper:start -->' "$HOME_B/.codex/AGENTS.md"
+          test -f "$HOME_B/.agents/skills/caliper/.kit-config"
+          # Re-run with zero flags to verify fast upgrade idempotency
+          HOME="$HOME_B" ./install.sh
+          test ! -d "$HOME_B/.gemini"
+          grep -q '<!-- caliper:start -->' "$HOME_B/.codex/AGENTS.md"
           HOME="$HOME_B" ./install.sh --uninstall
           test ! -f "$HOME_B/.codex/rules/caliper.rules"
+          ! grep -q '<!-- caliper:start -->' "$HOME_B/.codex/AGENTS.md"
+          grep -q '# personal codex rule' "$HOME_B/.codex/AGENTS.md"
 
-          # 3. Test hc-spawn.sh, hc-send.sh (spill + stuck exit 10), and hc-handoff.sh
+          # 3. Test hc-spawn.sh (workspace .git spill), hc-send.sh (fallback TMPDIR spill + stuck exit 10), and hc-handoff.sh
           LONG_PROMPT="$(printf 'line1\nline2\n%.0s' {1..40})"
           TMPDIR="$WORK" ./scripts/hc-spawn.sh test-pane "$PWD" codex-search "$LONG_PROMPT" >/dev/null
-          ls "$WORK/hc-spawn-briefs"/brief-test-pane-*.md >/dev/null
+          ls "$PWD/.git/caliper-briefs"/brief-test-pane-*.md >/dev/null
           TMPDIR="$WORK" ./scripts/hc-send.sh --wait t99 "$LONG_PROMPT" >/dev/null
           ls "$WORK/hc-spawn-briefs"/msg-t99-*.md >/dev/null
 
@@ -253,23 +262,35 @@ jobs:
             & .\install.ps1 -Uninstall
             if (Test-Path $skillA) { throw "Uninstall left skill dir" }
 
-            # 2. gpt-only isolation + legacy Codex rule migration + uninstall
+            # 2. gpt-only isolation + legacy Codex rule migration + Codex AGENTS.md trigger + zero-prompt fast upgrade + uninstall
             $homeB = Join-Path $work 'homeB'; $appB = Join-Path $work 'appB'
             $rulesB = Join-Path $homeB '.codex\rules'
             New-Item -ItemType Directory -Force -Path $homeB, $appB, $rulesB | Out-Null
             Set-Content -Path (Join-Path $rulesB 'herdr-multi-model-kit.rules') -Value '# legacy' -Encoding Ascii
+            Set-Content -Path (Join-Path $homeB '.codex\AGENTS.md') -Value '# personal codex rule' -Encoding Ascii
             $env:USERPROFILE = $homeB; $env:APPDATA = $appB
-            & .\install.ps1 -Profile gpt-only -NonInteractive -SetupAgyTitle -SetupAgyAllowHc -SetupCodexAllowHc
+            & .\install.ps1 -Profile gpt-only -NonInteractive -SetupAgyTitle -SetupAgyAllowHc -SetupCodexAllowHc -SetupCodexAgents
             if (Test-Path (Join-Path $homeB '.gemini')) { throw "gpt-only leaked .gemini" }
             if (Test-Path (Join-Path $rulesB 'herdr-multi-model-kit.rules')) { throw "Legacy Codex rule was not migrated/removed" }
             $ruleFile = Join-Path $rulesB 'caliper.rules'
             if (-not (Test-Path $ruleFile)) { throw "Missing caliper.rules file" }
+            $agentsB = Get-Content (Join-Path $homeB '.codex\AGENTS.md') -Raw -Encoding UTF8
+            if ($agentsB -notmatch '<!-- caliper:start -->') { throw "Missing Codex AGENTS.md trigger block" }
+            if (-not (Test-Path (Join-Path $homeB '.agents\skills\caliper\.kit-config'))) { throw "Missing .kit-config" }
+            # Re-run with zero flags (no -NonInteractive) to verify zero-prompt fast upgrade
+            & .\install.ps1
+            if ($LASTEXITCODE -ne 0) { throw "Fast upgrade run failed" }
+            if (Test-Path (Join-Path $homeB '.gemini')) { throw "Fast upgrade leaked .gemini" }
             & .\install.ps1 -Uninstall
             if (Test-Path $ruleFile) { throw "Uninstall left caliper.rules file" }
+            $agentsAfter = Get-Content (Join-Path $homeB '.codex\AGENTS.md') -Raw -Encoding UTF8
+            if ($agentsAfter -match '<!-- caliper:start -->') { throw "Uninstall left caliper block in Codex AGENTS.md" }
+            if ($agentsAfter -notmatch '# personal codex rule') { throw "Uninstall wiped personal Codex rule" }
 
-            # 3. hc-spawn.ps1, hc-send.ps1 (spill + stuck exit 10), hc-handoff.ps1
+            # 3. hc-spawn.ps1 (workspace .git spill), hc-send.ps1 (spill + stuck exit 10), hc-handoff.ps1
             $longPrompt = ("line1`nline2`n" * 40)
             & .\scripts\hc-spawn.ps1 -Name 'ci-win' -Cwd $PWD.Path -Template 'codex-search' -Prompt $longPrompt | Out-Null
+            if (-not (Get-ChildItem (Join-Path $PWD.Path '.git\caliper-briefs') -Filter 'brief-ci-win-*.md' -ErrorAction SilentlyContinue)) { throw "hc-spawn did not spill to .git/caliper-briefs" }
             & .\scripts\hc-send.ps1 -Target 't99' -Message $longPrompt -Wait | Out-Null
 
             $env:MOCK_HC_MODE = 'stuck'

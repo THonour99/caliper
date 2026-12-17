@@ -74,7 +74,7 @@ live = [
     t for t in d.get("terminals", [])
     if t.get("state") == "live" and (
         (cur_parent and t.get("parent") == cur_parent) or
-        ((not cur_parent) and t.get("parent") and t.get("cwd") == cur_cwd)
+        ((not cur_parent) and t.get("parent") and ((not t.get("cwd")) or t.get("cwd") == cur_cwd))
     )
 ]
 if not live:
