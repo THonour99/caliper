@@ -89,8 +89,8 @@ function Resolve-CaliperRole {
 function Resolve-CaliperTier {
     param([string]$ExplicitTier, [string]$Tpl)
     if (-not [string]::IsNullOrWhiteSpace($ExplicitTier)) { return $ExplicitTier.Trim() }
-    if ($Tpl -match 'high|arch') { return 'high' }
     if ($Tpl -match 'search|grok') { return 'low' }
+    if ($Tpl -match '(^|[-_])(high|arch)($|[-_])') { return 'high' }
     return 'medium'
 }
 

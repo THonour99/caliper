@@ -91,8 +91,8 @@ resolve_role() {
 resolve_tier() {
   if [[ -n "$TIER" ]]; then printf '%s' "$TIER"; return; fi
   case "$TEMPLATE" in
-    *high*|*arch*) printf 'high' ;;
     *search*|*grok*) printf 'low' ;;
+    *high*|*-arch*|*_arch*|arch) printf 'high' ;;
     *) printf 'medium' ;;
   esac
 }
