@@ -34,7 +34,7 @@
 2. 引导选择协作档位、是否启用 Codex Fast 模式（默认开启）、自定义模型 ID（修改主模型后，搜索模型默认值自动跟随）；
 3. 安装全局技能至 `~/.agents/skills/caliper/`，并按所选档位部署对应 Herdr 模板；
 4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`；
-5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`）；若选择 `gpt-only`（或显式传 `-SetupCodexAllowHc` / `--setup-codex-allow-hc`），可选一键写入 `~/.codex/rules/caliper.rules` 放行 Codex 主控调用 `hc` 协作子命令（自动排除 `server/exec/file`，且不碰 `.gemini`）。
+5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`）；若选择 `gpt-only`（或显式传 `-SetupCodexAllowHc` / `-SetupCodexAgents`），可选一键写入 `~/.codex/rules/caliper.rules` 放行 Codex 主控调用 `hc` 协作子命令（自动排除 `server/exec/file`，且不碰 `.gemini`）及 `~/.codex/AGENTS.md` 3 行受管自动触发块（适配 Codex `>= 0.176.0`）。
 
 ### 2.2 一键切换档位（如切到全 GPT `gpt-only`）
 
@@ -62,7 +62,8 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 
 ### 2.3 原地升级与干净卸载
 
-- **升级到最新版**：直接重跑同一行 `irm ... | iex` 或 `curl ... | bash` 即可原地覆盖更新，不碰 `~/.codex/config.toml` 与你自定义的模板。
+- **升级到最新版（老用户零交互静默升级）**：首次安装后会把档位、模型与集成选项保存在 `~/.agents/skills/caliper/.kit-config`；日后重跑同一行 `irm ... | iex` 或 `curl ... | bash` 会**自动复用上次配置、跳过全部问答直接原地升级**，不碰 `~/.codex/config.toml` 与自定义模板。如需重新选择配置，追加 `-Reconfigure`（Windows）或 `--reconfigure`（macOS/Linux）。
+- **关于各 Agent 自动触发差异**：Antigravity / Claude Code 通过 `SKILL.md` 的 `description` 自动触发；Codex CLI `>= 0.176.0` 默认在启动列表隐藏 `description`，选择 `gpt-only`（或传 `-SetupCodexAgents` / `--setup-codex-agents`）时安装器可一键向 `~/.codex/AGENTS.md` 写入 3 行受管触发块（卸载时自动无痕移除）。
 - **干净卸载**：
   ```powershell
   # Windows（本地克隆目录）
@@ -83,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
   ```bash
   codex --no-daemon -m gpt-6.3-astra -c model_reasoning_effort=medium
   ```
-  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；安装向导在 `gpt-only` 下支持一键写入 `~/.codex/rules/caliper.rules` 放行 `hc` 协作子命令。派发与续发长任务时同样推荐走 `hc-spawn` / `hc-send`，自动规避 Windows ConPTY 粘贴吞回车。
+  > 注：Codex 原生已将对话摘要推送到 Herdr 侧边栏标题，无需额外标题钩子；安装向导在 `gpt-only` 下支持一键写入 `~/.codex/rules/caliper.rules` 放行 `hc` 协作子命令，并可选写入 `~/.codex/AGENTS.md` 3 行自动触发块（适配 Codex `>= 0.176.0` 隐藏 `description` 的特性）。派发与续发长任务时同样推荐走 `hc-spawn` / `hc-send`，简报优先落盘到 `<repo>/.git/caliper-briefs/`，自动规避 Windows ConPTY 粘贴吞回车与只读沙箱跨目录限制。
 
 ### Step 2：30 秒首测 `hc` 真开子窗
 在主控窗中直接发送：
@@ -119,10 +120,11 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 2. **高危施工**：命中项目 `AGENTS.md` 高危目录（如 DMA/IRQ/锁/鉴权/迁移/核心支付）时，派 `codex-impl-high`（`high`）施工。
 3. **高危净室审查**：按本机档位自动走 `codex-review-high`（+ 主控 Gemini 异构终审一眼）或跨厂商 `claude-review`；两轮未收敛时由主控列出代码证据与分歧交你拍板。
 
-### 场景 C：多模块并行提速
+### 场景 C：多模块并行提速（结合 `hc` 原生原语）
 当 2~3 个子任务的文件白名单**严格不重叠**时，主控可同时派 2~3 个 `codex-impl` 并行施工：
-- 并行子窗严禁触碰共享工程配置文件、全局注册表及共用构建目录；
-- 所有子窗完工汇报后，由主控窗统一收口改共享配置并串行跑全量构建与测试。
+- 同厂、短平快的只读调研/单点读库优先用宿主原生只读 Subagent（零终端开销），跨厂商异构审查、独立写沙箱施工或需要右侧分屏盯屏时才开 Herdr `hc` 子窗；
+- 并行子窗严禁触碰共享工程配置文件、全局注册表及共用构建目录；主控可用 `hc label <t> role=impl` 标记角色，并用 `hc wait --children all` 零轮询统一等待收口；
+- 所有子窗完工汇报后，由主控窗核对 `git status --short`（新建未跟踪文件用 `git add -N` 纳入 `git diff` 避免漏审），再串行跑全量构建与测试。
 
 ### 场景 D：疑难 Bug 排错 / 性能优化 / 高不确定性方案 PK
 - **疑难 Bug 排错（先查根因再动笔）**：先派只读 `codex-search` / `codex-review` 按 `brief-diagnostics-and-handoff.md` 列假设并拿代码/日志证据定位根因，确认后再派 `codex-impl` 补失败回归用例并做最小修复，杜绝“猜一版改改看”。

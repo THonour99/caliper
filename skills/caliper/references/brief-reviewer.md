@@ -10,6 +10,7 @@ Always run these in a **brand-new, clean, read-only Herdr pane**, and close the 
 ```markdown
 ## Scope to Review
 - Target diff: `<git diff command, inline diff, or .diff file path>`
+- Newly created / untracked files (MANDATORY if any—`git diff` omits untracked files unless `git add -N` was run): `<list or none>`
 - Frozen contracts: `<path/to/contract>`
 - Key invariants (`AGENTS.md`, 3-5 bullets max):
   - <Invariant 1>

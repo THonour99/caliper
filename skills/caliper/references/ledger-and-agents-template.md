@@ -25,7 +25,7 @@ Place at a new repository's root. Keep generic multi-model orchestration in glob
 - Historical/design proposals marked `Frozen` are read-only background, never maintained.
 
 ## 5. Collaboration & Local Overrides
-- Follow global `caliper` (Neon orchestrates/gates -> `gpt-6.3-astra` Fast implements -> clean-room P0/P1 review -> evidence-based sign-off).
+- In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
 - Local overrides (if any): `<optional project-only deviation from global defaults>`
 - Never modify code or `git commit/push` without explicit user approval.
 

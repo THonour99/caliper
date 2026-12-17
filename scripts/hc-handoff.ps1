@@ -47,11 +47,24 @@ if (Get-Command hc -ErrorAction SilentlyContinue) {
         $lsJsonLine = ($lsRaw -split "`r?`n" | Where-Object { $_.TrimStart().StartsWith('{') } | Select-Object -Last 1)
         if ($lsJsonLine) {
             $lsObj = $lsJsonLine | ConvertFrom-Json
-            $live = @($lsObj.terminals | Where-Object { $_.parent -and $_.state -eq 'live' })
+            $curParent = $env:HC_TERMINAL_ID
+            $live = @($lsObj.terminals | Where-Object {
+                $_.state -eq 'live' -and (
+                    (-not [string]::IsNullOrWhiteSpace($curParent) -and $_.parent -eq $curParent) -or
+                    ([string]::IsNullOrWhiteSpace($curParent) -and $_.parent -and $_.cwd -eq $resolvedCwd)
+                )
+            })
             if ($live.Count -gt 0) {
                 $panesSummary = ($live | ForEach-Object {
                     $nm = if ($_.name) { $_.name } else { $_.template }
-                    "{0}({1}:{2})" -f $_.address, $nm, $_.status
+                    $lbl = ''
+                    if ($_.labels) {
+                        $pairs = @($_.labels.PSObject.Properties | Where-Object {
+                            $_.Name -notmatch '^(alma\.|herdr\.|where$)'
+                        } | ForEach-Object { "$($_.Name)=$($_.Value)" })
+                        if ($pairs.Count -gt 0) { $lbl = "[$($pairs -join ',')]" }
+                    }
+                    "{0}({1}:{2}){3}" -f $_.address, $nm, $_.status, $lbl
                 }) -join ', '
             }
         }
@@ -60,6 +73,17 @@ if (Get-Command hc -ErrorAction SilentlyContinue) {
 
 if ([string]::IsNullOrWhiteSpace($OutFile)) {
     $handoffDir = Join-Path ([System.IO.Path]::GetTempPath()) 'hc-handoffs'
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        try {
+            $gitDir = (& git -C $resolvedCwd rev-parse --git-dir 2>$null | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitDir)) {
+                if (-not [System.IO.Path]::IsPathRooted($gitDir)) {
+                    $gitDir = [System.IO.Path]::GetFullPath((Join-Path $resolvedCwd $gitDir))
+                }
+                $handoffDir = Join-Path $gitDir 'caliper-handoffs'
+            }
+        } catch {}
+    }
     if (-not (Test-Path $handoffDir)) {
         New-Item -ItemType Directory -Path $handoffDir -Force | Out-Null
     }

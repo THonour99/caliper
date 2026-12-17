@@ -60,15 +60,23 @@ PANES_SUMMARY="none"
 if command -v hc >/dev/null 2>&1; then
   LS_RAW="$(hc ls 2>/dev/null || true)"
   if [[ -n "$LS_RAW" ]] && command -v python3 >/dev/null 2>&1; then
-    PANES_SUMMARY="$(printf '%s' "$LS_RAW" | python3 -c '
-import json, sys
+    PANES_SUMMARY="$(printf '%s' "$LS_RAW" | HC_CUR_PARENT="${HC_TERMINAL_ID:-}" HC_CUR_CWD="$RESOLVED_CWD" python3 -c '
+import json, os, sys
 txt = sys.stdin.read()
 lines = [l for l in txt.splitlines() if l.lstrip().startswith("{")]
 if not lines:
     print("none")
     raise SystemExit
 d = json.loads(lines[-1])
-live = [t for t in d.get("terminals", []) if t.get("parent") and t.get("state") == "live"]
+cur_parent = os.environ.get("HC_CUR_PARENT", "")
+cur_cwd = os.environ.get("HC_CUR_CWD", "")
+live = [
+    t for t in d.get("terminals", [])
+    if t.get("state") == "live" and (
+        (cur_parent and t.get("parent") == cur_parent) or
+        ((not cur_parent) and t.get("parent") and t.get("cwd") == cur_cwd)
+    )
+]
 if not live:
     print("none")
 else:
@@ -77,7 +85,13 @@ else:
         addr = t.get("address") or ""
         nm = t.get("name") or t.get("template") or ""
         st = t.get("status") or ""
-        parts.append("{0}({1}:{2})".format(addr, nm, st))
+        lbl = t.get("labels") or {}
+        if isinstance(lbl, dict):
+            kept = [(k, v) for k, v in lbl.items() if not (k.startswith("alma.") or k.startswith("herdr.") or k == "where")]
+        else:
+            kept = []
+        lbl_str = ("[" + ",".join("{0}={1}".format(k, v) for k, v in kept) + "]") if kept else ""
+        parts.append("{0}({1}:{2}){3}".format(addr, nm, st, lbl_str))
     print(", ".join(parts))
 ' 2>/dev/null || echo "none")"
   fi
@@ -85,6 +99,13 @@ fi
 
 if [[ -z "$OUT_FILE" ]]; then
   HANDOFF_DIR="${TMPDIR:-/tmp}/hc-handoffs"
+  if command -v git >/dev/null 2>&1; then
+    GDIR="$(git -C "$RESOLVED_CWD" rev-parse --git-dir 2>/dev/null || true)"
+    if [[ -n "$GDIR" ]]; then
+      [[ "$GDIR" != /* ]] && GDIR="$(cd "$RESOLVED_CWD" && cd "$GDIR" && pwd)"
+      HANDOFF_DIR="$GDIR/caliper-handoffs"
+    fi
+  fi
   mkdir -p "$HANDOFF_DIR"
   OUT_FILE="$HANDOFF_DIR/handoff-${SAFE_REPO}-${STAMP}.md"
 else

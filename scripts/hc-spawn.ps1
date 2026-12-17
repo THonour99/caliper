@@ -10,7 +10,10 @@ param(
     [string]$Prompt,
     [int]$EnterDelayMs = 600,
     [int]$MaxSpillChars = 300,
-    [switch]$NoSpill
+    [switch]$NoSpill,
+    [string]$Role = '',
+    [string]$Tier = '',
+    [string]$Whitelist = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,11 +40,29 @@ function Test-PaneStillIdleZero {
     return ($st -eq 'idle')
 }
 
-# Spill long or multi-line prompts to a temp file so Windows ConPTY + Codex TUI
+function Resolve-BriefDir {
+    param([string]$RepoCwd)
+    if (-not [string]::IsNullOrWhiteSpace($RepoCwd) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        try {
+            $gitDir = (& git -C $RepoCwd rev-parse --git-dir 2>$null | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitDir)) {
+                if (-not [System.IO.Path]::IsPathRooted($gitDir)) {
+                    $gitDir = [System.IO.Path]::GetFullPath((Join-Path $RepoCwd $gitDir))
+                }
+                return (Join-Path $gitDir 'caliper-briefs')
+            }
+        } catch {}
+    }
+    return (Join-Path ([System.IO.Path]::GetTempPath()) 'hc-spawn-briefs')
+}
+
+# Spill long or multi-line prompts to a brief file so Windows ConPTY + Codex TUI
 # never swallows Enter after a large / multi-line bracketed paste ([Pasted Content]).
+# Prefer <git-dir>/caliper-briefs so workspace-scoped read-only sandboxes can read it cleanly.
+$spilledBrief = ''
 $effectivePrompt = $Prompt
 if ((-not $NoSpill) -and ($Prompt -match '[\r\n]' -or $Prompt.Length -gt $MaxSpillChars)) {
-    $briefDir = Join-Path ([System.IO.Path]::GetTempPath()) 'hc-spawn-briefs'
+    $briefDir = Resolve-BriefDir -RepoCwd $Cwd
     if (-not (Test-Path $briefDir)) {
         New-Item -ItemType Directory -Path $briefDir -Force | Out-Null
     }
@@ -53,6 +74,37 @@ if ((-not $NoSpill) -and ($Prompt -match '[\r\n]' -or $Prompt.Length -gt $MaxSpi
     $spilledBrief = Join-Path $briefDir ("brief-{0}-{1}-{2}.md" -f $safeName, $stamp, $PID)
     [System.IO.File]::WriteAllText($spilledBrief, $Prompt, [System.Text.UTF8Encoding]::new($false))
     $effectivePrompt = "Read and strictly follow the full task brief at: $spilledBrief"
+}
+
+function Resolve-CaliperRole {
+    param([string]$ExplicitRole, [string]$Tpl)
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitRole)) { return $ExplicitRole.Trim() }
+    if ($Tpl -match 'search') { return 'search' }
+    if ($Tpl -match 'arch') { return 'arch' }
+    if ($Tpl -match 'review') { return 'review' }
+    if ($Tpl -match 'impl') { return 'impl' }
+    return 'worker'
+}
+
+function Resolve-CaliperTier {
+    param([string]$ExplicitTier, [string]$Tpl)
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitTier)) { return $ExplicitTier.Trim() }
+    if ($Tpl -match 'high|arch') { return 'high' }
+    if ($Tpl -match 'search|grok') { return 'low' }
+    return 'medium'
+}
+
+function Set-CaliperLabels {
+    param([string]$Address, [string]$RoleVal, [string]$TierVal, [string]$WhitelistVal, [string]$BriefVal)
+    if ([string]::IsNullOrWhiteSpace($Address)) { return }
+    $labelArgs = @('label', $Address, "caliper.role=$RoleVal", "caliper.tier=$TierVal")
+    if (-not [string]::IsNullOrWhiteSpace($WhitelistVal)) {
+        $labelArgs += ("caliper.whitelist=$WhitelistVal")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($BriefVal)) {
+        $labelArgs += ("caliper.brief=$BriefVal")
+    }
+    try { & hc @labelArgs 2>$null | Out-Null } catch {}
 }
 
 $raw = & hc run --bg --name $Name --cwd $Cwd $Template $effectivePrompt 2>&1
@@ -74,6 +126,10 @@ if (-not $jsonLine) {
 $info = $jsonLine | ConvertFrom-Json
 $addr = if ($info.address) { $info.address } else { $Name }
 
+$resolvedRole = Resolve-CaliperRole -ExplicitRole $Role -Tpl $Template
+$resolvedTier = Resolve-CaliperTier -ExplicitTier $Tier -Tpl $Template
+Set-CaliperLabels -Address $addr -RoleVal $resolvedRole -TierVal $resolvedTier -WhitelistVal $Whitelist -BriefVal $spilledBrief
+
 # Surface blocked startup (e.g. new-folder trust dialog) explicitly instead of returning silently
 if ($info.first_message -and $info.first_message.sent -eq $false) {
     Write-Output $jsonLine
@@ -81,46 +137,54 @@ if ($info.first_message -and $info.first_message.sent -eq $false) {
     exit 9
 }
 
-# Work around Windows Codex TUI swallowing trailing Enter on bracketed paste
-$needsNudge = $false
+# Verify startup for all templates; restrict automatic Enter nudges to codex-* templates
+# while idle so we never dismiss trust/permission dialogs on other CLIs.
+$isCodexTemplate = ($Template -match '^codex')
+$needsCheck = $false
 if ($info.first_message -and $info.first_message.sent -eq $true -and $info.first_message.started -eq $false) {
-    $needsNudge = $true
+    $needsCheck = $true
 } elseif (Test-PaneStillIdleZero -Obj $info) {
-    $needsNudge = $true
+    $needsCheck = $true
 }
 
-if ($needsNudge) {
+if ($needsCheck) {
     $stateLine = $jsonLine
-    $delays = @([Math]::Max($EnterDelayMs, 600), 1000, 1500)
+    $delays = if ($isCodexTemplate) { @([Math]::Max($EnterDelayMs, 600), 1000, 1500) } else { @([Math]::Max($EnterDelayMs, 600)) }
     $started = $false
 
     for ($attempt = 0; $attempt -lt $delays.Count; $attempt++) {
         Start-Sleep -Milliseconds $delays[$attempt]
         $before = Get-PaneJson -Address $addr
+        $canNudge = $false
         if ($before) {
             $stateLine = $before.Line
             if (-not (Test-PaneStillIdleZero -Obj $before.Obj)) {
                 $started = $true
                 break
             }
+            $stBefore = if ($before.Obj.status -and $before.Obj.status.state) { [string]$before.Obj.status.state } else { '' }
+            $canNudge = $isCodexTemplate -and ($stBefore -eq 'idle')
         }
 
-        & hc keys $addr enter | Out-Null
-        Start-Sleep -Milliseconds 1200
+        if ($canNudge) {
+            & hc keys $addr enter | Out-Null
+            Start-Sleep -Milliseconds 1200
 
-        $after = Get-PaneJson -Address $addr
-        if ($after) {
-            $stateLine = $after.Line
-            if (-not (Test-PaneStillIdleZero -Obj $after.Obj)) {
-                $started = $true
-                break
+            $after = Get-PaneJson -Address $addr
+            if ($after) {
+                $stateLine = $after.Line
+                if (-not (Test-PaneStillIdleZero -Obj $after.Obj)) {
+                    $started = $true
+                    break
+                }
             }
         }
     }
 
     Write-Output $stateLine
     if (-not $started) {
-        [Console]::Error.WriteLine(("[STUCK] Pane '$addr' remained idle (turn=0) after {0} Enter retries. Run 'hc read {1}' to inspect, or 'hc keys {1} enter' to nudge." -f $delays.Count, $addr))
+        $hint = if ($isCodexTemplate) { "after $($delays.Count) Enter retries" } else { "without auto-Enter on non-codex template '$Template'" }
+        [Console]::Error.WriteLine(("[STUCK] Pane '$addr' remained idle (turn=0) {0}. Run 'hc read {1}' to inspect, or 'hc keys {1} enter' to nudge." -f $hint, $addr))
         exit 10
     }
     exit 0

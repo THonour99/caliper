@@ -12,6 +12,22 @@ ENABLE_FAST="${CALIPER_FAST:-${HERDR_KIT_FAST:-1}}"
 SETUP_AGY_TITLE="${CALIPER_AGY_TITLE:-${HERDR_KIT_AGY_TITLE:-0}}"
 SETUP_AGY_ALLOW_HC="${CALIPER_AGY_ALLOW_HC:-${HERDR_KIT_AGY_ALLOW_HC:-0}}"
 SETUP_CODEX_ALLOW_HC="${CALIPER_CODEX_ALLOW_HC:-${HERDR_KIT_CODEX_ALLOW_HC:-0}}"
+SETUP_CODEX_AGENTS="${CALIPER_CODEX_AGENTS:-0}"
+EXPLICIT_PROFILE=0
+[[ -n "${CALIPER_PROFILE:-${HERDR_KIT_PROFILE:-}}" ]] && EXPLICIT_PROFILE=1
+EXPLICIT_MAIN=0
+[[ -n "${CALIPER_MAIN_MODEL:-${HERDR_KIT_MAIN_MODEL:-}}" ]] && EXPLICIT_MAIN=1
+EXPLICIT_FAST=0
+[[ -n "${CALIPER_FAST:-${HERDR_KIT_FAST:-}}" ]] && EXPLICIT_FAST=1
+EXPLICIT_AGY_TITLE=0
+[[ -n "${CALIPER_AGY_TITLE:-${HERDR_KIT_AGY_TITLE:-}}" ]] && EXPLICIT_AGY_TITLE=1
+EXPLICIT_AGY_ALLOW=0
+[[ -n "${CALIPER_AGY_ALLOW_HC:-${HERDR_KIT_AGY_ALLOW_HC:-}}" ]] && EXPLICIT_AGY_ALLOW=1
+EXPLICIT_CODEX_ALLOW=0
+[[ -n "${CALIPER_CODEX_ALLOW_HC:-${HERDR_KIT_CODEX_ALLOW_HC:-}}" ]] && EXPLICIT_CODEX_ALLOW=1
+EXPLICIT_CODEX_AGENTS=0
+[[ -n "${CALIPER_CODEX_AGENTS:-}" ]] && EXPLICIT_CODEX_AGENTS=1
+RECONFIGURE=0
 NON_INTERACTIVE=0
 UNINSTALL=0
 
@@ -19,10 +35,12 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile)
       PROFILE="${2:?missing value for --profile}"
+      EXPLICIT_PROFILE=1
       shift 2
       ;;
     --codex-main-model)
       CODEX_MAIN_MODEL="${2:?missing value}"
+      EXPLICIT_MAIN=1
       shift 2
       ;;
     --codex-search-model)
@@ -36,18 +54,31 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-fast)
       ENABLE_FAST=0
+      EXPLICIT_FAST=1
       shift
       ;;
     --setup-agy-title)
       SETUP_AGY_TITLE=1
+      EXPLICIT_AGY_TITLE=1
       shift
       ;;
     --setup-agy-allow-hc)
       SETUP_AGY_ALLOW_HC=1
+      EXPLICIT_AGY_ALLOW=1
       shift
       ;;
     --setup-codex-allow-hc)
       SETUP_CODEX_ALLOW_HC=1
+      EXPLICIT_CODEX_ALLOW=1
+      shift
+      ;;
+    --setup-codex-agents)
+      SETUP_CODEX_AGENTS=1
+      EXPLICIT_CODEX_AGENTS=1
+      shift
+      ;;
+    --reconfigure)
+      RECONFIGURE=1
       shift
       ;;
     --uninstall)
@@ -59,7 +90,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--ref BRANCH|TAG] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--setup-codex-agents] [--reconfigure] [--ref BRANCH|TAG] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -107,6 +138,40 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
       echo "  [REMOVED] Codex rule -> $HOME/.codex/rules/$rule_name"
     fi
   done
+  CODEX_AGENTS_FILE="$HOME/.codex/AGENTS.md"
+  if [[ -f "$CODEX_AGENTS_FILE" ]]; then
+    TMP_AGENTS="$(mktemp)"
+    set +e
+    awk '
+      /^[[:space:]]*<!-- caliper:start -->[[:space:]]*$/ { if (in_blk) { bad=1; exit 2 } in_blk=1; found=1; next }
+      /^[[:space:]]*<!-- caliper:end -->[[:space:]]*$/   { if (!in_blk) { bad=1; exit 2 } in_blk=0; next }
+      !in_blk { lines[++n]=$0 }
+      END {
+        if (bad || in_blk) exit 2
+        if (!found) exit 3
+        while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--
+        for (i=1; i<=n; i++) print lines[i]
+      }
+    ' "$CODEX_AGENTS_FILE" > "$TMP_AGENTS"
+    AWK_RC=$?
+    set -e
+    if [[ "$AWK_RC" -eq 2 ]]; then
+      rm -f "$TMP_AGENTS"
+      echo "  [WARN] Unpaired caliper markers in $CODEX_AGENTS_FILE; left untouched to preserve user content."
+    elif [[ "$AWK_RC" -eq 3 ]]; then
+      rm -f "$TMP_AGENTS"
+    elif [[ "$AWK_RC" -eq 0 ]]; then
+      if [[ ! -s "$TMP_AGENTS" ]]; then
+        rm -f "$CODEX_AGENTS_FILE" "$TMP_AGENTS"
+        echo "  [REMOVED] Codex trigger file -> $CODEX_AGENTS_FILE"
+      else
+        mv "$TMP_AGENTS" "$CODEX_AGENTS_FILE"
+        echo "  [REMOVED] Caliper block from -> $CODEX_AGENTS_FILE (user content preserved)"
+      fi
+    else
+      rm -f "$TMP_AGENTS"
+    fi
+  fi
   echo ""
   echo "Uninstall complete (your personal config.toml and custom templates were untouched)."
   exit 0
@@ -194,9 +259,54 @@ else
   RECOMMENDED="gemini-gpt"
 fi
 
+# Load saved .kit-config for zero-prompt returning-user upgrades (unless --reconfigure is passed)
+CONFIG_FILE="$SKILL_DST/.kit-config"
+FAST_UPGRADE=0
+SAVED_PROFILE=""
+SAVED_MAIN=""
+SAVED_SEARCH=""
+SAVED_FAST=""
+SAVED_AGY_TITLE=""
+SAVED_AGY_ALLOW=""
+SAVED_CODEX_ALLOW=""
+SAVED_CODEX_AGENTS=""
+if [[ "$RECONFIGURE" -eq 0 && -f "$CONFIG_FILE" ]]; then
+  while IFS='=' read -r k v; do
+    v="$(printf '%s' "${v:-}" | tr -d '\r')"
+    case "$k" in
+      PROFILE)              SAVED_PROFILE="$v" ;;
+      CODEX_MAIN_MODEL)     SAVED_MAIN="$v" ;;
+      CODEX_SEARCH_MODEL)   SAVED_SEARCH="$v" ;;
+      ENABLE_FAST)          SAVED_FAST="$v" ;;
+      SETUP_AGY_TITLE)      SAVED_AGY_TITLE="$v" ;;
+      SETUP_AGY_ALLOW_HC)   SAVED_AGY_ALLOW="$v" ;;
+      SETUP_CODEX_ALLOW_HC) SAVED_CODEX_ALLOW="$v" ;;
+      SETUP_CODEX_AGENTS)   SAVED_CODEX_AGENTS="$v" ;;
+    esac
+  done < "$CONFIG_FILE"
+  case "$SAVED_PROFILE" in
+    grok|claude|gemini-gpt|gpt-only)
+      FAST_UPGRADE=1
+      [[ "$EXPLICIT_PROFILE" -eq 0 ]] && PROFILE="$SAVED_PROFILE"
+      [[ "$EXPLICIT_MAIN" -eq 0 && -n "$SAVED_MAIN" ]] && CODEX_MAIN_MODEL="$SAVED_MAIN"
+      [[ "$EXPLICIT_SEARCH" -eq 0 && -n "$SAVED_SEARCH" ]] && CODEX_SEARCH_MODEL="$SAVED_SEARCH"
+      [[ "$EXPLICIT_FAST" -eq 0 && -n "$SAVED_FAST" ]] && ENABLE_FAST="$SAVED_FAST"
+      [[ "$EXPLICIT_AGY_TITLE" -eq 0 && -n "$SAVED_AGY_TITLE" ]] && SETUP_AGY_TITLE="$SAVED_AGY_TITLE"
+      [[ "$EXPLICIT_AGY_ALLOW" -eq 0 && -n "$SAVED_AGY_ALLOW" ]] && SETUP_AGY_ALLOW_HC="$SAVED_AGY_ALLOW"
+      [[ "$EXPLICIT_CODEX_ALLOW" -eq 0 && -n "$SAVED_CODEX_ALLOW" ]] && SETUP_CODEX_ALLOW_HC="$SAVED_CODEX_ALLOW"
+      [[ "$EXPLICIT_CODEX_AGENTS" -eq 0 && -n "$SAVED_CODEX_AGENTS" ]] && SETUP_CODEX_AGENTS="$SAVED_CODEX_AGENTS"
+      echo ""
+      echo "[Fast Upgrade] Reusing saved config (profile=$PROFILE, main=$CODEX_MAIN_MODEL, fast=$( [[ "$ENABLE_FAST" == "0" || "$ENABLE_FAST" == "false" ]] && echo OFF || echo ON )). Pass --reconfigure to change options."
+      ;;
+  esac
+fi
+
+SKIP_PROMPTS=0
+[[ "$NON_INTERACTIVE" -eq 1 || "$FAST_UPGRADE" -eq 1 ]] && SKIP_PROMPTS=1
+
 SELECTED="$PROFILE"
 if [[ "$SELECTED" == "auto" ]]; then
-  if [[ "$NON_INTERACTIVE" -eq 1 || ! -r /dev/tty ]]; then
+  if [[ "$SKIP_PROMPTS" -eq 1 || ! -r /dev/tty ]]; then
     SELECTED="$RECOMMENDED"
   else
     echo ""
@@ -355,15 +465,15 @@ else
 fi
 
 # Optional Antigravity CLI integrations (only when Antigravity is detected and profile != gpt-only)
+WANT_TITLE=0
+WANT_ALLOW=0
 if [[ "$HAS_AGY" -eq 1 && "$SELECTED" != "gpt-only" ]]; then
   AGY_DIR="$HOME/.gemini/antigravity-cli"
   AGY_CFG="$AGY_DIR/settings.json"
-  WANT_TITLE=0
-  WANT_ALLOW=0
   [[ "$SETUP_AGY_TITLE" == "1" || "$SETUP_AGY_TITLE" == "true" ]] && WANT_TITLE=1
   [[ "$SETUP_AGY_ALLOW_HC" == "1" || "$SETUP_AGY_ALLOW_HC" == "true" ]] && WANT_ALLOW=1
 
-  if [[ "$NON_INTERACTIVE" -eq 0 && -r /dev/tty ]]; then
+  if [[ "$SKIP_PROMPTS" -eq 0 && -r /dev/tty ]]; then
     if [[ "$WANT_TITLE" -eq 0 ]]; then
       read -r -p "  Configure Antigravity -> Herdr dynamic session titles (replaces '1/2/3' tabs)? [Y/n]: " ANS_TITLE </dev/tty
       [[ -z "$ANS_TITLE" || "$ANS_TITLE" =~ ^[Yy] ]] && WANT_TITLE=1
@@ -532,7 +642,7 @@ fi
 WANT_CODEX_ALLOW=0
 [[ "$SETUP_CODEX_ALLOW_HC" == "1" || "$SETUP_CODEX_ALLOW_HC" == "true" ]] && WANT_CODEX_ALLOW=1
 if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_ALLOW" -eq 1 ) ]]; then
-  if [[ "$NON_INTERACTIVE" -eq 0 && "$WANT_CODEX_ALLOW" -eq 0 && -r /dev/tty ]]; then
+  if [[ "$SKIP_PROMPTS" -eq 0 && "$WANT_CODEX_ALLOW" -eq 0 && -r /dev/tty ]]; then
     read -r -p "  Add minimal hc collaboration rule to ~/.codex/rules/caliper.rules (for Codex coordinator)? [Y/n]: " ANS_CODEX </dev/tty
     [[ -z "$ANS_CODEX" || "$ANS_CODEX" =~ ^[Yy] ]] && WANT_CODEX_ALLOW=1
   fi
@@ -566,6 +676,65 @@ EOF
     echo "  [OK] Codex rule -> $CODEX_RULE_PATH"
   fi
 fi
+
+# Optional Codex >= 0.176.0 auto-trigger block in ~/.codex/AGENTS.md (since Codex omits skill descriptions at startup)
+WANT_CODEX_AGENTS=0
+[[ "$SETUP_CODEX_AGENTS" == "1" || "$SETUP_CODEX_AGENTS" == "true" ]] && WANT_CODEX_AGENTS=1
+if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_AGENTS" -eq 1 ) ]]; then
+  if [[ "$SKIP_PROMPTS" -eq 0 && "$WANT_CODEX_AGENTS" -eq 0 && -r /dev/tty ]]; then
+    read -r -p "  Add 3-line caliper auto-trigger block to ~/.codex/AGENTS.md (needed for Codex >= 0.176.0)? [Y/n]: " ANS_AGENTS </dev/tty
+    [[ -z "$ANS_AGENTS" || "$ANS_AGENTS" =~ ^[Yy] ]] && WANT_CODEX_AGENTS=1
+  fi
+  if [[ "$WANT_CODEX_AGENTS" -eq 1 ]]; then
+    CODEX_DIR="$HOME/.codex"
+    mkdir -p "$CODEX_DIR"
+    CODEX_AGENTS_PATH="$CODEX_DIR/AGENTS.md"
+    TMP_AGENTS="$(mktemp)"
+    AWK_RC=0
+    if [[ -f "$CODEX_AGENTS_PATH" ]]; then
+      set +e
+      awk '
+        /^[[:space:]]*<!-- caliper:start -->[[:space:]]*$/ { if (in_blk) { bad=1; exit 2 } in_blk=1; next }
+        /^[[:space:]]*<!-- caliper:end -->[[:space:]]*$/   { if (!in_blk) { bad=1; exit 2 } in_blk=0; next }
+        !in_blk { lines[++n]=$0 }
+        END {
+          if (bad || in_blk) exit 2
+          while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--
+          for (i=1; i<=n; i++) print lines[i]
+        }
+      ' "$CODEX_AGENTS_PATH" > "$TMP_AGENTS"
+      AWK_RC=$?
+      set -e
+    fi
+    if [[ "$AWK_RC" -eq 2 ]]; then
+      rm -f "$TMP_AGENTS"
+      echo "  [WARN] Unpaired caliper markers in $CODEX_AGENTS_PATH; skipped update to preserve user content."
+    else
+      if [[ -s "$TMP_AGENTS" ]]; then
+        printf '\n' >> "$TMP_AGENTS"
+      fi
+      cat >> "$TMP_AGENTS" <<'EOF'
+<!-- caliper:start -->
+In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
+<!-- caliper:end -->
+EOF
+      mv "$TMP_AGENTS" "$CODEX_AGENTS_PATH"
+      echo "  [OK] Codex auto-trigger -> $CODEX_AGENTS_PATH"
+    fi
+  fi
+fi
+
+# Save .kit-config so future upgrades run with zero interactive prompts (use --reconfigure to change)
+cat > "$CONFIG_FILE" <<EOF
+PROFILE=$SELECTED
+CODEX_MAIN_MODEL=$CODEX_MAIN_MODEL
+CODEX_SEARCH_MODEL=$CODEX_SEARCH_MODEL
+ENABLE_FAST=$( [[ "$FAST_LABEL" == "ON" ]] && echo 1 || echo 0 )
+SETUP_AGY_TITLE=$WANT_TITLE
+SETUP_AGY_ALLOW_HC=$WANT_ALLOW
+SETUP_CODEX_ALLOW_HC=$WANT_CODEX_ALLOW
+SETUP_CODEX_AGENTS=$WANT_CODEX_AGENTS
+EOF
 
 if [[ "$HAS_HC" -eq 1 ]]; then
   echo ""

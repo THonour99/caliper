@@ -10,6 +10,8 @@ param(
     [switch]$SetupAgyTitle,
     [switch]$SetupAgyAllowHc,
     [switch]$SetupCodexAllowHc,
+    [switch]$SetupCodexAgents,
+    [switch]$Reconfigure,
     [switch]$Uninstall,
     [switch]$NonInteractive
 )
@@ -59,6 +61,43 @@ if ($Uninstall) {
         if (Test-Path $codexRuleFile) {
             Remove-Item -Force $codexRuleFile
             Write-Host "  [REMOVED] Codex rule -> $codexRuleFile" -ForegroundColor Green
+        }
+    }
+    $codexAgentsFile = Join-Path $env:USERPROFILE '.codex\AGENTS.md'
+    if (Test-Path $codexAgentsFile) {
+        $lines = @(Get-Content -Path $codexAgentsFile -Encoding UTF8)
+        $inBlock = $false
+        $foundBlock = $false
+        $malformed = $false
+        $kept = New-Object System.Collections.Generic.List[string]
+        foreach ($ln in $lines) {
+            if ($ln -match '^\s*<!-- caliper:start -->\s*$') {
+                if ($inBlock) { $malformed = $true; break }
+                $inBlock = $true
+                $foundBlock = $true
+                continue
+            }
+            if ($ln -match '^\s*<!-- caliper:end -->\s*$') {
+                if (-not $inBlock) { $malformed = $true; break }
+                $inBlock = $false
+                continue
+            }
+            if (-not $inBlock) { $kept.Add($ln) }
+        }
+        if ($inBlock) { $malformed = $true }
+        if ($malformed) {
+            Write-Host "  [WARN] Unpaired caliper markers in $codexAgentsFile; left untouched to preserve user content." -ForegroundColor DarkYellow
+        } elseif ($foundBlock) {
+            while ($kept.Count -gt 0 -and [string]::IsNullOrWhiteSpace($kept[$kept.Count - 1])) {
+                $kept.RemoveAt($kept.Count - 1)
+            }
+            if ($kept.Count -eq 0) {
+                Remove-Item -Force $codexAgentsFile
+                Write-Host "  [REMOVED] Codex trigger file -> $codexAgentsFile" -ForegroundColor Green
+            } else {
+                [System.IO.File]::WriteAllText($codexAgentsFile, (($kept -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+                Write-Host "  [REMOVED] Caliper block from -> $codexAgentsFile (user content preserved)" -ForegroundColor Green
+            }
         }
     }
     Write-Host "`nUninstall complete (your personal config.toml, PATH, and custom templates were untouched)." -ForegroundColor Green
@@ -139,12 +178,48 @@ try {
         $recommended = 'gemini-gpt'
     }
 
-    # 2. Choose Profile & Fast Mode (Interactive or Non-Interactive)
+    # Load saved .kit-config for zero-prompt returning-user upgrades (unless -Reconfigure is passed)
+    $configFile = Join-Path $skillDst '.kit-config'
+    $savedCfg = @{}
+    $fastUpgrade = $false
+    if ((-not $Reconfigure.IsPresent) -and (Test-Path $configFile)) {
+        foreach ($line in (Get-Content -Path $configFile -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+            if ($line -match '^\s*([A-Z0-9_]+)=(.*)$') {
+                $savedCfg[$matches[1]] = $matches[2].Trim()
+            }
+        }
+        if ($savedCfg.ContainsKey('PROFILE') -and $savedCfg['PROFILE'] -in @('grok', 'claude', 'gemini-gpt', 'gpt-only')) {
+            $fastUpgrade = $true
+        }
+    }
+
+    $explicitProfile = $PSBoundParameters.ContainsKey('Profile') -or (-not [string]::IsNullOrWhiteSpace($env:CALIPER_PROFILE)) -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_PROFILE))
+    $explicitMain    = $PSBoundParameters.ContainsKey('CodexMainModel') -or (-not [string]::IsNullOrWhiteSpace($env:CALIPER_MAIN_MODEL)) -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_MAIN_MODEL))
+    $explicitSearch  = $PSBoundParameters.ContainsKey('CodexSearchModel') -or (-not [string]::IsNullOrWhiteSpace($env:CALIPER_SEARCH_MODEL)) -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_SEARCH_MODEL))
     $fastEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_FAST)) { $env:CALIPER_FAST } else { $env:HERDR_KIT_FAST }
+    $explicitFast = $DisableFast.IsPresent -or (-not [string]::IsNullOrWhiteSpace($fastEnv))
+
+    if ($fastUpgrade) {
+        if (-not $explicitProfile) { $Profile = $savedCfg['PROFILE'] }
+        if ((-not $explicitMain) -and $savedCfg.ContainsKey('CODEX_MAIN_MODEL') -and $savedCfg['CODEX_MAIN_MODEL']) {
+            $CodexMainModel = $savedCfg['CODEX_MAIN_MODEL']
+        }
+        if ((-not $explicitSearch) -and $savedCfg.ContainsKey('CODEX_SEARCH_MODEL') -and $savedCfg['CODEX_SEARCH_MODEL']) {
+            $CodexSearchModel = $savedCfg['CODEX_SEARCH_MODEL']
+        }
+        if ((-not $explicitFast) -and $savedCfg.ContainsKey('ENABLE_FAST')) {
+            $fastEnv = $savedCfg['ENABLE_FAST']
+        }
+        Write-Host ("`n[Fast Upgrade] Reusing saved config (profile={0}, main={1}, fast={2}). Pass -Reconfigure to change options." -f $Profile, $CodexMainModel, $(if ($fastEnv -eq '0' -or $fastEnv -eq 'false') { 'OFF' } else { 'ON' })) -ForegroundColor Cyan
+    }
+
+    $skipPrompts = $NonInteractive.IsPresent -or $fastUpgrade
+
+    # 2. Choose Profile & Fast Mode (Interactive or Non-Interactive)
     $enableFast = -not ($DisableFast.IsPresent -or $fastEnv -eq '0' -or $fastEnv -eq 'false')
     $selectedProfile = $Profile
     if ($selectedProfile -eq 'auto') {
-        if ($NonInteractive) {
+        if ($skipPrompts) {
             $selectedProfile = $recommended
         } else {
             Write-Host "`n[Step 2/4] Select Collaboration Profile (press Enter for recommended)" -ForegroundColor Yellow
@@ -318,7 +393,7 @@ try {
         Write-Host "  [OK] $gitUsrBin is already in User PATH (restart Herdr/terminal if 'hc run <template>' still reports sh not found)." -ForegroundColor Green
     } elseif ($gitUsrBin) {
         $doFix = $FixPath.IsPresent
-        if (-not $doFix -and -not $NonInteractive) {
+        if (-not $doFix -and -not $skipPrompts) {
             $ans = Read-Host "  Windows hc templates need sh.exe. Add '$gitUsrBin' to your User PATH now? [Y/n]"
             $doFix = [string]::IsNullOrWhiteSpace($ans) -or ($ans.Trim() -match '^[Yy]')
         }
@@ -345,6 +420,8 @@ try {
     }
 
     # Optional Antigravity CLI integrations (only when Antigravity is detected and profile != gpt-only)
+    $wantTitle = $false
+    $wantAllow = $false
     if ($hasAgy -and $selectedProfile -ne 'gpt-only') {
         $agyDir = Join-Path $env:USERPROFILE '.gemini\antigravity-cli'
         $agyCfgPath = Join-Path $agyDir 'settings.json'
@@ -353,10 +430,12 @@ try {
 
         $titleEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_AGY_TITLE)) { $env:CALIPER_AGY_TITLE } else { $env:HERDR_KIT_AGY_TITLE }
         $allowEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_AGY_ALLOW_HC)) { $env:CALIPER_AGY_ALLOW_HC } else { $env:HERDR_KIT_AGY_ALLOW_HC }
+        if ($fastUpgrade -and [string]::IsNullOrWhiteSpace($titleEnv) -and $savedCfg.ContainsKey('SETUP_AGY_TITLE')) { $titleEnv = $savedCfg['SETUP_AGY_TITLE'] }
+        if ($fastUpgrade -and [string]::IsNullOrWhiteSpace($allowEnv) -and $savedCfg.ContainsKey('SETUP_AGY_ALLOW_HC')) { $allowEnv = $savedCfg['SETUP_AGY_ALLOW_HC'] }
         $wantTitle = $SetupAgyTitle.IsPresent -or ($titleEnv -eq '1') -or ($titleEnv -eq 'true')
         $wantAllow = $SetupAgyAllowHc.IsPresent -or ($allowEnv -eq '1') -or ($allowEnv -eq 'true')
 
-        if (-not $NonInteractive) {
+        if (-not $skipPrompts) {
             if (-not $wantTitle) {
                 $ansTitle = Read-Host "  Configure Antigravity -> Herdr dynamic session titles (replaces '1/2/3' tabs)? [Y/n]"
                 $wantTitle = [string]::IsNullOrWhiteSpace($ansTitle) -or ($ansTitle.Trim() -match '^[Yy]')
@@ -552,11 +631,12 @@ print(", ".join(changed))
 
     # Optional Codex execpolicy rule for gpt-only / Codex coordinators (excludes hc server/exec/file)
     $codexAllowEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_CODEX_ALLOW_HC)) { $env:CALIPER_CODEX_ALLOW_HC } else { $env:HERDR_KIT_CODEX_ALLOW_HC }
+    if ($fastUpgrade -and [string]::IsNullOrWhiteSpace($codexAllowEnv) -and $savedCfg.ContainsKey('SETUP_CODEX_ALLOW_HC')) { $codexAllowEnv = $savedCfg['SETUP_CODEX_ALLOW_HC'] }
     $wantCodexAllow = $SetupCodexAllowHc.IsPresent -or ($codexAllowEnv -eq '1') -or ($codexAllowEnv -eq 'true')
     $codexRulesDir = Join-Path $env:USERPROFILE '.codex\rules'
     $legacyCodexRule = Join-Path $codexRulesDir 'herdr-multi-model-kit.rules'
     if ($hasCodex -and ($selectedProfile -eq 'gpt-only' -or $wantCodexAllow)) {
-        if (-not $NonInteractive -and -not $wantCodexAllow) {
+        if (-not $skipPrompts -and -not $wantCodexAllow) {
             $ansCodex = Read-Host "  Add minimal hc collaboration rule to ~/.codex/rules/caliper.rules (for Codex coordinator)? [Y/n]"
             $wantCodexAllow = [string]::IsNullOrWhiteSpace($ansCodex) -or ($ansCodex.Trim() -match '^[Yy]')
         }
@@ -592,6 +672,69 @@ print(", ".join(changed))
             Write-Host "  [OK] Codex rule -> $codexRulePath" -ForegroundColor Green
         }
     }
+
+    # Optional Codex >= 0.176.0 auto-trigger block in ~/.codex/AGENTS.md (since Codex omits skill descriptions at startup)
+    $codexAgentsEnv = $env:CALIPER_CODEX_AGENTS
+    if ($fastUpgrade -and [string]::IsNullOrWhiteSpace($codexAgentsEnv) -and $savedCfg.ContainsKey('SETUP_CODEX_AGENTS')) { $codexAgentsEnv = $savedCfg['SETUP_CODEX_AGENTS'] }
+    $wantCodexAgents = $SetupCodexAgents.IsPresent -or ($codexAgentsEnv -eq '1') -or ($codexAgentsEnv -eq 'true')
+    if ($hasCodex -and ($selectedProfile -eq 'gpt-only' -or $wantCodexAgents)) {
+        if (-not $skipPrompts -and -not $wantCodexAgents) {
+            $ansAgents = Read-Host "  Add 3-line caliper auto-trigger block to ~/.codex/AGENTS.md (needed for Codex >= 0.176.0)? [Y/n]"
+            $wantCodexAgents = [string]::IsNullOrWhiteSpace($ansAgents) -or ($ansAgents.Trim() -match '^[Yy]')
+        }
+        if ($wantCodexAgents) {
+            $codexDir = Join-Path $env:USERPROFILE '.codex'
+            New-Item -ItemType Directory -Force -Path $codexDir | Out-Null
+            $codexAgentsPath = Join-Path $codexDir 'AGENTS.md'
+            $triggerBlock = @(
+                '<!-- caliper:start -->',
+                'In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).',
+                '<!-- caliper:end -->'
+            ) -join "`n"
+            $existingLines = if (Test-Path $codexAgentsPath) { @(Get-Content -Path $codexAgentsPath -Encoding UTF8) } else { @() }
+            $inBlock = $false
+            $malformed = $false
+            $kept = New-Object System.Collections.Generic.List[string]
+            foreach ($ln in $existingLines) {
+                if ($ln -match '^\s*<!-- caliper:start -->\s*$') {
+                    if ($inBlock) { $malformed = $true; break }
+                    $inBlock = $true
+                    continue
+                }
+                if ($ln -match '^\s*<!-- caliper:end -->\s*$') {
+                    if (-not $inBlock) { $malformed = $true; break }
+                    $inBlock = $false
+                    continue
+                }
+                if (-not $inBlock) { $kept.Add($ln) }
+            }
+            if ($inBlock) { $malformed = $true }
+            if ($malformed) {
+                Write-Host "  [WARN] Unpaired caliper markers in $codexAgentsPath; skipped update to preserve user content." -ForegroundColor DarkYellow
+            } else {
+                while ($kept.Count -gt 0 -and [string]::IsNullOrWhiteSpace($kept[$kept.Count - 1])) {
+                    $kept.RemoveAt($kept.Count - 1)
+                }
+                $updatedAgents = if ($kept.Count -eq 0) { $triggerBlock + "`n" } else { ($kept -join "`n") + "`n`n" + $triggerBlock + "`n" }
+                [System.IO.File]::WriteAllText($codexAgentsPath, $updatedAgents, [System.Text.UTF8Encoding]::new($false))
+                Write-Host "  [OK] Codex auto-trigger -> $codexAgentsPath" -ForegroundColor Green
+            }
+        }
+    }
+
+    # Save .kit-config so future upgrades run with zero interactive prompts (use -Reconfigure to change)
+    $cfgLines = @(
+        "PROFILE=$selectedProfile",
+        "CODEX_MAIN_MODEL=$CodexMainModel",
+        "CODEX_SEARCH_MODEL=$CodexSearchModel",
+        "ENABLE_FAST=$(if ($enableFast) { '1' } else { '0' })",
+        "SETUP_AGY_TITLE=$(if ($wantTitle) { '1' } else { '0' })",
+        "SETUP_AGY_ALLOW_HC=$(if ($wantAllow) { '1' } else { '0' })",
+        "SETUP_CODEX_ALLOW_HC=$(if ($wantCodexAllow) { '1' } else { '0' })",
+        "SETUP_CODEX_AGENTS=$(if ($wantCodexAgents) { '1' } else { '0' })",
+        ""
+    ) -join "`n"
+    [System.IO.File]::WriteAllText($configFile, $cfgLines, [System.Text.UTF8Encoding]::new($false))
 
     if ($hasHc) {
         Write-Host "`n  Verifying 'hc templates'..." -ForegroundColor Cyan

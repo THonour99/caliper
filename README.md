@@ -52,14 +52,14 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | b
 ```
 
 > [!NOTE]
-> **原地升级零残留**：随时重跑同一行命令即可升级到最新版（自动净空旧版 `references/` 与 `scripts/`、自动迁移旧名 `hc-multi-model-dev`），绝不改动你的 `~/.codex/config.toml` 或自定义模板。
+> **老用户一行零交互静默升级**：首次安装后会把你的档位、模型与集成偏好保存在 `~/.agents/skills/caliper/.kit-config`；日后随时重跑同一行命令即可**自动按上次配置无问答原地升级**（自动净空旧版 `references/` 与 `scripts/`、自动迁移旧名 `hc-multi-model-dev`），绝不改动你的 `~/.codex/config.toml` 或自定义模板。如需改配，传 `-Reconfigure` / `--reconfigure` 即可重新走向导。
 
 <details>
 <summary><b>高级安装选项</b>：锁定 Release 版本 / 一行切全 GPT / 关 Fast 省额 / 一键卸载</summary>
 
 ```powershell
 # Windows：锁定指定 Release Tag 安装（支持分支、vX.Y.Z 标签或 Commit SHA）
-$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.ps1 | iex
+$env:CALIPER_REF='v1.3.0'; irm https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.ps1 | iex
 
 # Windows：一行免克隆直接切到全 GPT（gpt-only，自动清理互斥旧模板）
 $env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
@@ -75,8 +75,8 @@ cd caliper
 
 ```bash
 # macOS / Linux：锁定指定 Release Tag 安装
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.sh \
-  | CALIPER_REF=v1.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh \
+  | CALIPER_REF=v1.3.0 bash
 
 # macOS / Linux：一行切全 GPT（加 CALIPER_FAST=0 切回 Standard 省额）
 curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
@@ -306,8 +306,8 @@ python3 scripts/check_release_version.py
   安装向导第 4 步会自动从 `git` 位置探测 `Git\usr\bin\sh.exe` 并提示加入用户 `PATH`（或执行 `.\install.ps1 -FixPath`），更新后重启 Herdr 生效。
 - **Windows 下 Codex 子窗启动或二次续发停在 `idle`（消息卡在输入框）**：  
   首次开窗用 `scripts/hc-spawn.ps1`（或 `.sh`），二次续发用 `scripts/hc-send.ps1`（或 `.sh`）；超 300 字或含换行自动落盘成简报文件，并带 3 次梯度 `hc keys enter` 兜底与退出码 `10`（`[STUCK]`）。
-- **Antigravity / `gpt-only` 调 `hc` 反复弹审批，或侧栏只显示 `1 / 2 / 3`**：  
-  重跑安装器勾选第 4 步（或传 `-SetupAgyTitle -SetupAgyAllowHc` / `-SetupCodexAllowHc`），自动备份 `settings.json.bak` 并写入最小放行规则。
+- **Antigravity / `gpt-only` 调 `hc` 反复弹审批、侧栏只显示 `1 / 2 / 3`，或 Codex `>= 0.176.0` 未自动触发 `caliper`**：  
+  重跑安装器加 `-Reconfigure`（或传 `-SetupAgyTitle -SetupAgyAllowHc` / `-SetupCodexAllowHc -SetupCodexAgents`），自动备份 `settings.json.bak` 并写入最小放行规则与 `~/.codex/AGENTS.md` 3 行受管触发块。
 - **`gpt-only` 手动启动 Codex 主控找不到 `$HC_TERMINAL_ID`**：  
   在 Herdr 内启动 Codex 当主控时请带上 `--no-daemon`（`codex --no-daemon`）。
 

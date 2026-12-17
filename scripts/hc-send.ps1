@@ -37,11 +37,31 @@ function Test-TurnStarted {
 $pre = Get-PaneJson -Address $Target
 $preTurn = if ($pre -and $null -ne $pre.Obj.turn) { [int]$pre.Obj.turn } else { 0 }
 $addr = if ($pre -and $pre.Obj.address) { [string]$pre.Obj.address } else { $Target }
+$paneCwd = if ($pre -and $pre.Obj.cwd) { [string]$pre.Obj.cwd } else { '' }
+$paneTpl = if ($pre -and $pre.Obj.template) { [string]$pre.Obj.template } else { '' }
+$paneApp = if ($pre -and $pre.Obj.status -and $pre.Obj.status.app) { [string]$pre.Obj.status.app } else { '' }
+$isCodexPane = ($paneTpl -match '^codex') -or ($paneApp -eq 'codex')
 
-# Spill long or multi-line follow-up messages to a temp file to avoid ConPTY paste Enter swallow
+function Resolve-BriefDir {
+    param([string]$RepoCwd)
+    if (-not [string]::IsNullOrWhiteSpace($RepoCwd) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        try {
+            $gitDir = (& git -C $RepoCwd rev-parse --git-dir 2>$null | Out-String).Trim()
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitDir)) {
+                if (-not [System.IO.Path]::IsPathRooted($gitDir)) {
+                    $gitDir = [System.IO.Path]::GetFullPath((Join-Path $RepoCwd $gitDir))
+                }
+                return (Join-Path $gitDir 'caliper-briefs')
+            }
+        } catch {}
+    }
+    return (Join-Path ([System.IO.Path]::GetTempPath()) 'hc-spawn-briefs')
+}
+
+# Spill long or multi-line follow-up messages to a brief file to avoid ConPTY paste Enter swallow
 $effectiveMsg = $Message
 if ((-not $NoSpill) -and ($Message -match '[\r\n]' -or $Message.Length -gt $MaxSpillChars)) {
-    $briefDir = Join-Path ([System.IO.Path]::GetTempPath()) 'hc-spawn-briefs'
+    $briefDir = Resolve-BriefDir -RepoCwd $paneCwd
     if (-not (Test-Path $briefDir)) {
         New-Item -ItemType Directory -Path $briefDir -Force | Out-Null
     }
@@ -76,34 +96,40 @@ if ($sendObj -and $sendObj.started -eq $true) {
 
 $stateLine = if ($jsonLine) { $jsonLine } else { $text }
 if (-not $started) {
-    $delays = @([Math]::Max($EnterDelayMs, 600), 1000, 1500)
+    $delays = if ($isCodexPane) { @([Math]::Max($EnterDelayMs, 600), 1000, 1500) } else { @([Math]::Max($EnterDelayMs, 600)) }
     for ($attempt = 0; $attempt -lt $delays.Count; $attempt++) {
         Start-Sleep -Milliseconds $delays[$attempt]
         $before = Get-PaneJson -Address $addr
+        $canNudge = $false
         if ($before) {
             $stateLine = $before.Line
             if (Test-TurnStarted -Obj $before.Obj -PrevTurn $preTurn) {
                 $started = $true
                 break
             }
+            $stBefore = if ($before.Obj.status -and $before.Obj.status.state) { [string]$before.Obj.status.state } elseif ($before.Obj.status -is [string]) { [string]$before.Obj.status } else { '' }
+            $canNudge = $isCodexPane -and ($stBefore -eq 'idle')
         }
 
-        & hc keys $addr enter | Out-Null
-        Start-Sleep -Milliseconds 1200
+        if ($canNudge) {
+            & hc keys $addr enter | Out-Null
+            Start-Sleep -Milliseconds 1200
 
-        $after = Get-PaneJson -Address $addr
-        if ($after) {
-            $stateLine = $after.Line
-            if (Test-TurnStarted -Obj $after.Obj -PrevTurn $preTurn) {
-                $started = $true
-                break
+            $after = Get-PaneJson -Address $addr
+            if ($after) {
+                $stateLine = $after.Line
+                if (Test-TurnStarted -Obj $after.Obj -PrevTurn $preTurn) {
+                    $started = $true
+                    break
+                }
             }
         }
     }
 
     if (-not $started) {
         Write-Output $stateLine
-        [Console]::Error.WriteLine(("[STUCK] Pane '$addr' did not start after {0} Enter retries (turn remained {1}). Run 'hc read {2}' to inspect, or 'hc keys {2} enter' to nudge." -f $delays.Count, $preTurn, $addr))
+        $hint = if ($isCodexPane) { "after $($delays.Count) Enter retries" } else { "without auto-Enter on non-codex pane" }
+        [Console]::Error.WriteLine(("[STUCK] Pane '$addr' did not start {0} (turn remained {1}). Run 'hc read {2}' to inspect, or 'hc keys {2} enter' to nudge." -f $hint, $preTurn, $addr))
         exit 10
     }
 }

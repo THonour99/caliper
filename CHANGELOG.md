@@ -7,6 +7,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
+### 中文说明 (Chinese)
+
+#### 新增与增强 (Added & Changed)
+- **老用户零交互静默升级**（`install.ps1`、`install.sh`）：首次安装自动将档位、模型与集成选项保存至 `~/.agents/skills/caliper/.kit-config`；后续重跑安装器自动复用上次配置跳过全部交互问答直接原地升级（传入 `-Reconfigure` / `--reconfigure` 可随时重新走向导）。
+- **Codex CLI `>= 0.176.0` 自动触发补齐**（`install.ps1`、`install.sh`、`references/*-agents-template.md`）：针对 Codex `>= 0.176.0` 默认隐藏 skill `description` 的特性，在 `gpt-only`（或 `-SetupCodexAgents` / `--setup-codex-agents`）提供可选、幂等、可卸载的 `~/.codex/AGENTS.md` 3 行受管触发块（`<!-- caliper:start/end -->`），并同步强化项目 `AGENTS.md` 起步模板中的显式路径触发语句。
+- **宿主原生 Subagent vs `hc` 子窗边界与 `hc` 原生原语**（`skills/caliper/SKILL.md`、`references/brief-reviewer.md`、`scripts/hc-handoff.{ps1,sh}`）：明确同厂轻量只读优先走宿主原生 Subagent、跨厂商异构/独立写沙箱/分屏盯屏走 `hc` 子窗；引入 `hc wait --children all` 零轮询并行收口与 `hc label` 角色标记（交接快照自动展示 labels）；要求净室审查前显式纳入新建未跟踪文件（`git add -N` 或清单）防止 `git diff` 漏审。
+- **简报与交接文件工作区内聚 + 精准回车补发**（`scripts/hc-spawn.{ps1,sh}`、`hc-send.{ps1,sh}`、`hc-handoff.{ps1,sh}`）：在 Git 仓库内优先落盘到 `<repo>/.git/caliper-briefs/` 与 `caliper-handoffs/`（工作区内且天然不污染 Git，消除只读/工作区沙箱跨目录读取风险）；将自动补发 `hc keys enter` 严格限定为 `codex-*` 模板/会话，避免误触 `agy` / `claude` / `grok` 弹窗。
+
+---
+
+### English
+
+#### Added & Changed
+- **Zero-Prompt Upgrades for Returning Users** (`install.ps1`, `install.sh`): persists selected profile, models, and integration preferences in `~/.agents/skills/caliper/.kit-config` so subsequent upgrades automatically reuse saved settings with zero interactive prompts (pass `-Reconfigure` / `--reconfigure` to re-run the wizard).
+- **Codex CLI `>= 0.176.0` Auto-Trigger Support** (`install.ps1`, `install.sh`, `references/*-agents-template.md`): since Codex `>= 0.176.0` omits skill descriptions from the initial list, added an opt-in, idempotent, cleanly uninstallable 3-line managed block (`<!-- caliper:start/end -->`) for `~/.codex/AGENTS.md` in `gpt-only` (or via `-SetupCodexAgents` / `--setup-codex-agents`), and sharpened project `AGENTS.md` starter templates with explicit path triggers.
+- **Native Subagent vs. `hc` Pane Boundaries & Native `hc` Primitives** (`skills/caliper/SKILL.md`, `references/brief-reviewer.md`, `scripts/hc-handoff.{ps1,sh}`): clarified when to use host-native read-only subagents vs. Herdr `hc` panes; adopted `hc wait --children all` and `hc label` (surfaced in `hc-handoff`); required including newly created untracked files (`git add -N` or explicit list) before clean-room `git diff` reviews.
+- **Workspace-Scoped Brief Spill & Codex-Only Enter Nudge** (`scripts/hc-spawn.{ps1,sh}`, `hc-send.{ps1,sh}`, `hc-handoff.{ps1,sh}`): prefers `<repo>/.git/caliper-briefs/` and `caliper-handoffs/` inside Git repos (avoiding cross-workspace sandbox/permission prompts) and restricts automatic `hc keys enter` retries to `codex-*` panes so other CLIs' trust/permission dialogs are never accidentally confirmed.
+
 ## [1.2.2] - 2026-12-17
 
 ### 中文说明 (Chinese)

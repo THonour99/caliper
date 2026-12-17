@@ -52,14 +52,14 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | b
 ```
 
 > [!NOTE]
-> **Clean-slate upgrades**: Re-run the same command anytime to update (auto-cleans stale `references/` & `scripts/` and auto-migrates legacy `hc-multi-model-dev`) without touching `~/.codex/config.toml` or custom templates.
+> **Zero-prompt upgrades for returning users**: your chosen profile, models, and integration options are saved in `~/.agents/skills/caliper/.kit-config`. Re-run the same command anytime to upgrade automatically with **zero interactive prompts** (auto-cleaning stale `references/` & `scripts/` without touching `~/.codex/config.toml` or custom templates). Pass `-Reconfigure` / `--reconfigure` whenever you want to change options.
 
 <details>
 <summary><b>Advanced Options</b>: Pin Release Tag / Switch to GPT-Only / Disable Fast / Clean Uninstall</summary>
 
 ```powershell
 # Windows: pin a specific release tag (supports branch, vX.Y.Z tag, or commit SHA)
-$env:CALIPER_REF='v1.1.0'; irm https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.ps1 | iex
+$env:CALIPER_REF='v1.3.0'; irm https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.ps1 | iex
 
 # Windows: switch directly to GPT-only (auto-cleans stale templates)
 $env:CALIPER_PROFILE='gpt-only'; irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
@@ -75,8 +75,8 @@ cd caliper
 
 ```bash
 # macOS / Linux: pin a specific release tag
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.1.0/install.sh \
-  | CALIPER_REF=v1.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh \
+  | CALIPER_REF=v1.3.0 bash
 
 # macOS / Linux: switch to GPT-only (add CALIPER_FAST=0 for Standard tier)
 curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
@@ -289,7 +289,7 @@ python3 scripts/check_release_version.py
 
 - **Windows `hc run <template>` fails with `cannot start "sh": sh: not found on PATH`**: Run `.\install.ps1 -FixPath` to add `Git\usr\bin` to your user `PATH`, then restart Herdr.
 - **Windows Codex pane stays `idle` with prompt stuck in the input box**: Use `scripts/hc-spawn.ps1` / `hc-spawn.sh` for launch and `scripts/hc-send.ps1` / `hc-send.sh` for follow-ups (auto-spill >300 chars or multiline + 3-step `hc keys enter` fallback + exit code `10`).
-- **Repeated `hc` approval prompts or numeric `1/2/3` sidebar titles**: Re-run the installer with `-SetupAgyTitle -SetupAgyAllowHc` (Antigravity) or `-SetupCodexAllowHc` (`gpt-only`).
+- **Repeated `hc` approval prompts, numeric `1/2/3` sidebar titles, or Codex `>= 0.176.0` not auto-triggering `caliper`**: Re-run the installer with `-Reconfigure` (or pass `-SetupAgyTitle -SetupAgyAllowHc` for Antigravity, or `-SetupCodexAllowHc -SetupCodexAgents` for `gpt-only` to also install the 3-line `~/.codex/AGENTS.md` trigger block).
 - **`$HC_TERMINAL_ID` missing inside Codex coordinator pane**: Always launch Codex inside Herdr with `--no-daemon`.
 
 </details>

@@ -33,7 +33,7 @@ Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32,
 - Draft proposals (`待确认`) or old blueprints (`Status: Historical / Frozen`) are not maintained as current truth.
 
 ## 5. Collaboration & Git Hygiene
-- Follow global `caliper` (Neon orchestrates/gates -> `codex-impl` implements -> clean-room P0/P1 review -> evidence-based sign-off).
+- In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
 - On-board flashing / HIL verification requires explicit user authorization (`embedded-hw-verify`).
 - Never modify code, flash hardware, or `git commit/push` without explicit user approval.
 - Commit format: `<type>(<scope>): <concise summary>`；stage explicitly (`git add <paths>`), never `git add -A`.
