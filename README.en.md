@@ -71,7 +71,17 @@ before committing? Cite each command and its source file. Flag any missing
 instructions. Leave files untouched and do not run tests.
 ```
 
-A research pane opens. The coordinator returns commands and source locations or reports that it found no explicit rules. To draft or audit a lean `AGENTS.md` for any repository, send `/caliper-init` (or `$caliper-init` in Codex); the coordinator inspects the repo read-only and shows a preview before writing. [Full installation checks](docs/USAGE.md#3-验证安装与首次协作)
+A research pane opens. The coordinator returns commands and source locations or reports that it found no explicit rules. [Full installation checks](docs/USAGE.md#3-验证安装与首次协作)
+
+### 4. Initialize project `AGENTS.md` (optional)
+
+In a new repository—or when auditing an existing `AGENTS.md`—send:
+
+```text
+/caliper-init
+```
+
+In Codex you can also invoke `$caliper-init`. The coordinator inspects build/test entry points and high-risk paths read-only, drafts a lean standards-compliant `AGENTS.md` (or a minimal audit diff), and **shows a preview for your approval before writing**.
 
 ## Why test B?
 
