@@ -8,8 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### 中文说明 (Chinese)
-- 修复新建和续发误报成功。交接摘要只显示前 15 条 Git 状态记录并注明省略数量。
-- 施工默认使用原目录，`--whitelist` 可选。仅显式 `--isolate` 配合文件清单创建副本。启动标签随 `hc run` 传入，`hc-send --guide` 向运行中的窗口补充指令，`--wait` 使用原生等待；`hc-spawn` 仅在 `codex-*` 模板明确处于 `idle` 且未启动时保留自动补按回车自愈（适配 Windows ConPTY 吞回车）。
+- 修复新建和续发误报成功。交接摘要只显示前 15 条 Git 状态记录并注明省略数量。没有主控 ID 时排除工作目录未知的子窗。
+- 主控可直接完成任务，按依赖和风险引入调研、架构、实现、审查或验证。支持按需查阅工程方法、复用项目 Skill、调整进行中的分工及核对不同结论。新增 12 个协作对照场景。
+- 安装时将共享角色说明合入各自的 Herdr 模板，保留原模板名和四种档位。新增 `codex-verify` 用于授权范围内的执行验证。
+- 默认在原目录工作。`--whitelist` 可选，仅配合 `--isolate` 才创建副本。`hc run` 一并传入标签，`hc-send --guide` 补充当前任务，`--wait` 使用原生等待。启动未确认时检查 `hc read`，不再自动补按回车或轮询。
 - 收紧可选 Git 自动放行规则，移除旧版套件的宽泛 Git 授权。安装或升级出错时尝试恢复修改前的文件。
 - 新增可选的 Herdr 只读协作摘要。状态栏和单页侧栏按主控会话展示分工、阻塞与文件范围，保留窗口导航和文本预览。移除试验版的固定流水线、任务控制、Git 写入、验收执行和交接操作。
 - 摘要按任务、协作窗口和最近报告分组。状态栏用圆点和文字区分状态，上报时间显示本地时分，悬停可查完整时间。只读预览优先显示文件名与行号。
@@ -17,8 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **结构化 `hc label` 协议与安装器集成**（`scripts/hc-spawn.{ps1,sh}`、`install.ps1`、`install.sh`、`scripts/check_kit_integrity.py`）：`hc-spawn` 自动打标 `caliper.role` / `caliper.tier` / `caliper.whitelist` / `caliper.brief`；安装器新增 `-InstallHerdrUI` / `--install-herdr-ui` 可选部署与干净卸载。
 
 ### English
-- New and follow-up dispatches reject unconfirmed starts. Handoff snapshots show the first 15 Git status entries and count any omissions.
-- Workers edit in place by default. `--whitelist` is optional. Use `--isolate` with a file list for a separate copy. `hc run` sets labels at launch. `hc-send --guide` steers a working pane and `--wait` delegates to native waiting; `hc-spawn` retains idle-only Enter recovery exclusively for `codex-*` templates on Windows ConPTY.
+- New and follow-up dispatches reject unconfirmed starts. Handoff snapshots show the first 15 Git status entries and count any omissions. Without a lead ID, panes with an unknown working directory are excluded.
+- Leads can work directly and bring in help as dependencies and risk warrant. Added on-demand methods, project skill reuse, live coordination, evidence-based synthesis and 12 comparison scenarios.
+- Installers compose shared role instructions into standalone Herdr templates for all four profiles. Existing names remain available. `codex-verify` runs authorized acceptance checks.
+- Workers edit in place by default. `--whitelist` is optional. Use `--isolate` with a file list for a separate copy. `hc run` sets labels at launch. `hc-send --guide` steers an active turn and `--wait` uses native waiting. Inspect an unconfirmed launch with `hc read`. Removed polling and automatic Enter retries.
 - Restricted optional Git permissions, migrated earlier Caliper rules and added rollback on installation or upgrade errors.
 - Added an optional read-only Herdr summary with a status bar, a single panel scoped to the coordinator, terminal navigation and text previews. Removed the experimental pipeline, terminal controls, Git writes, check runner and handoff actions from the UI.
 - The drawer groups the task, terminals and latest report. Status dots have text labels. Report times use local hours and minutes with the full timestamp on hover. Read-only previews put the file name and line number first.

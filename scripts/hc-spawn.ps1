@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Cwd,
     [Parameter(Mandatory = $true)][string]$Template,
     [Parameter(Mandatory = $true)][string]$Prompt,
-    [int]$EnterDelayMs = 600,
+    [int]$EnterDelayMs = 600, # Accepted for compatibility only.
     [int]$MaxSpillChars = 300,
     [switch]$NoSpill,
     [string]$Role = '',
@@ -22,6 +22,7 @@ if (!$Role) {
         'search' { 'search'; break }
         'arch'   { 'arch'; break }
         'review' { 'review'; break }
+        '^codex-verify$' { 'verify'; break }
         'impl'   { 'impl'; break }
         default  { 'worker' }
     }
@@ -65,86 +66,25 @@ if ($Whitelist) {
 $raw = & hc run --bg --json --name $Name --cwd $Cwd @labels $Template $Prompt
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $text = $raw -join "`n"
+Write-Output $text
 try { $info = ConvertFrom-Json -InputObject $text } catch { $info = $null }
-if ($info -isnot [pscustomobject] -or $info.address -isnot [string] -or [string]::IsNullOrWhiteSpace($info.address)) {
-    Write-Output $text
+if (!$text.TrimStart().StartsWith('{') -or $info -isnot [pscustomobject] -or
+    $info.address -isnot [string] -or [string]::IsNullOrWhiteSpace($info.address)) {
     [Console]::Error.WriteLine('Invalid hc launch receipt. Inspect hc ls before retrying.')
     exit 10
 }
 $first = $info.first_message
 $state = if ($info.status -is [string]) { $info.status } else { $info.status.state }
-if ($info.state -eq 'finished') { Write-Output $text; exit 11 }
+if ($info.state -eq 'finished') { exit 11 }
 if ($state -eq 'blocked' -or ($first.sent -is [bool] -and !$first.sent)) {
-    Write-Output $text
     [Console]::Error.WriteLine("Blocked or undelivered. Inspect with hc read $($info.address)")
     exit 9
 }
 if ($info.state -ne 'live' -or $state -eq 'error' -or $null -ne $info.error -or
-    $null -ne $info.exit_code -or $first.sent -isnot [bool] -or !$first.sent) {
-    Write-Output $text
-    [Console]::Error.WriteLine("Start unconfirmed. Do not resend blindly. Inspect with hc read $($info.address)")
+    $null -ne $info.exit_code -or $first -isnot [pscustomobject] -or
+    $first.sent -isnot [bool] -or !$first.sent -or
+    ($first.PSObject.Properties['started'] -and ($first.started -isnot [bool] -or !$first.started))) {
+    [Console]::Error.WriteLine("Start unconfirmed. Inspect with hc read $($info.address)")
     exit 10
 }
-$started = $true
-if ($first.PSObject.Properties['started']) {
-    if ($first.started -isnot [bool]) {
-        Write-Output $text
-        [Console]::Error.WriteLine("Start unconfirmed. Do not resend blindly. Inspect with hc read $($info.address)")
-        exit 10
-    }
-    $started = $first.started
-}
-if (!$started) {
-    # Windows ConPTY + Codex TUI can swallow trailing Enter on template bracketed paste.
-    # Only nudge Enter for codex-* templates while explicitly confirmed idle (never on blocked/other CLIs).
-    if ($Template -match '^codex' -and ([string]::IsNullOrWhiteSpace($state) -or $state -eq 'idle')) {
-        $addr = $info.address
-        $baseTurn = if ($null -ne $first.turn) { [int]$first.turn } elseif ($null -ne $info.turn) { [int]$info.turn } else { 0 }
-        $delays = @([Math]::Max($EnterDelayMs, 0), 1000, 1500)
-        $latest = $text
-        foreach ($d in $delays) {
-            if ($d -gt 0) { Start-Sleep -Milliseconds $d }
-            $gRaw = & hc get $addr --json 2>$null
-            if ($LASTEXITCODE -ne 0) { continue }
-            $gText = ($gRaw -join "`n").Trim()
-            try { $gObj = ConvertFrom-Json -InputObject $gText } catch { continue }
-            $latest = $gText
-            if ($gObj.state -eq 'finished') { Write-Output $latest; exit 11 }
-            $gSt = if ($gObj.status -is [string]) { $gObj.status } else { $gObj.status.state }
-            if ($gSt -eq 'blocked') { Write-Output $latest; exit 9 }
-            if ($gSt -eq 'error') { Write-Output $latest; exit 10 }
-            $gTurn = if ($null -ne $gObj.turn) { [int]$gObj.turn } else { 0 }
-            if ($gSt -eq 'working' -or $gTurn -gt $baseTurn -or $gSt -eq 'done') {
-                Write-Output $latest
-                exit 0
-            }
-            if ($gSt -eq 'idle') {
-                & hc keys $addr enter 2>$null | Out-Null
-                if ($EnterDelayMs -gt 0) { Start-Sleep -Milliseconds 1200 }
-                $aRaw = & hc get $addr --json 2>$null
-                if ($LASTEXITCODE -eq 0) {
-                    $aText = ($aRaw -join "`n").Trim()
-                    try { $aObj = ConvertFrom-Json -InputObject $aText } catch { continue }
-                    $latest = $aText
-                    if ($aObj.state -eq 'finished') { Write-Output $latest; exit 11 }
-                    $aSt = if ($aObj.status -is [string]) { $aObj.status } else { $aObj.status.state }
-                    if ($aSt -eq 'blocked') { Write-Output $latest; exit 9 }
-                    if ($aSt -eq 'error') { Write-Output $latest; exit 10 }
-                    $aTurn = if ($null -ne $aObj.turn) { [int]$aObj.turn } else { 0 }
-                    if ($aSt -eq 'working' -or $aTurn -gt $baseTurn -or $aSt -eq 'done') {
-                        Write-Output $latest
-                        exit 0
-                    }
-                }
-            }
-        }
-        Write-Output $latest
-        [Console]::Error.WriteLine("Start unconfirmed after Enter retries. Inspect with hc read $addr")
-        exit 10
-    }
-    Write-Output $text
-    [Console]::Error.WriteLine("Start unconfirmed. Do not resend blindly. Inspect with hc read $($info.address)")
-    exit 10
-}
-Write-Output $text
 exit 0

@@ -15,7 +15,9 @@
 4. **禁止硬编码密钥**：任何 API Key、数据库连接串、JWT Secret 仅允许从环境变量读取，严禁写入代码或示例配置。
 5. **范围守卫**：未经明确授权不改数据库历史 migration 文件，不顺手重构白名单外的业务模块。
 
-## 3. 高危路径（命中自动切高危档：`codex-impl-high` + 高危净室审查）
+## 3. 高风险路径与证据
+
+对以下改动安排独立只读复核。按影响范围验证跨租户访问、旧数据迁移或订单重复提交。迁移测试使用隔离数据库。
 - `src/auth/**`、`src/middleware/rbac.ts`（认证、鉴权与会话）
 - `prisma/schema.prisma`、`prisma/migrations/**`（数据模型与迁移）
 - `src/billing/**`、`src/orders/state-machine.ts`（交易状态机、并发锁与幂等）

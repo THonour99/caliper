@@ -35,4 +35,4 @@ On Windows, also verify PowerShell 5.1 AST parsing for `install.ps1` and `script
 ## Commit & Release Convention
 
 - Use single-line Conventional Commit titles: `<type>: <concise summary>` (`feat`, `fix`, `perf`, `refactor`, `docs`, `ci`, `chore`, `test`).
-- For user-facing runtime changes (`install.*`, `scripts/hc-*`, `skills/**`, `herdr-templates/**`), add bilingual (Chinese + English) entries under `CHANGELOG.md` (`[Unreleased]` for PRs; maintainers cut `VERSION` bumps and `vX.Y.Z` tags).
+- For user-facing runtime changes (`install.*`, `scripts/hc-*`, `skills/**`, `roles/**`, `herdr-templates/**`), add bilingual (Chinese + English) entries under `CHANGELOG.md` (`[Unreleased]` for PRs; maintainers cut `VERSION` bumps and `vX.Y.Z` tags).

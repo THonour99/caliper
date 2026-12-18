@@ -1,56 +1,29 @@
-# Diagnostics, Blast-Radius & Session Handoff Templates
+# Investigation and handoff
 
-Lightweight read-only briefs and a compact coordinator handoff snapshot. Use them to avoid blind trial-and-error edits, missed downstream callers, or bloated multi-day coordinator sessions.
-
----
-
-## 1. Read-Only Root-Cause Investigation Brief (Before Writing Code)
-
-Use with `codex-search` (or `codex-review` for deeper tracing) before opening a write pane on non-trivial bugs or runtime anomalies:
+## Read-only diagnosis
 
 ```markdown
-## Symptom & Observed Evidence
-- Exact symptom / error / log snippet: `<paste minimal raw facts>`
-- Environment / target / recent changes: `<branch, target, hardware or commit>`
-
-## Investigation Scope (STRICTLY READ-ONLY)
-1. Form 2-3 concrete hypotheses and verify or falsify each against code/logs (`file:line`).
-2. Identify the single root cause (explicitly separate confirmed facts from `UNVERIFIED` assumptions).
-3. Propose the minimal failing regression test (or reproduction check) + smallest root-cause fix scope (file whitelist).
-- Do NOT edit files or propose speculative refactors.
+Trace <observed symptom> on <target, revision, configuration>. Evidence available is <minimal reproduction or log excerpt>. Identify the first divergence and competing explanations. Return confirmed facts with file and line, uncertainties and the smallest check that would distinguish the causes. No edits or execution with side effects.
 ```
 
----
-
-## 2. Blast-Radius Pre-Check Brief (Before Editing Shared Contracts or Cross-Repo Files)
-
-Run a ~15-second `codex-search` BEFORE finalizing an implementer's file whitelist whenever changing public headers/APIs, shared configs, build files, or cross-repo SDKs:
+## Impact analysis
 
 ```markdown
-## Proposed Change
-- Symbol / interface / file / config to change: `<exact path or symbol>`
-- Target repo(s) to scan: `<primary repo + downstream consumer repo(s)>`
-
-## Return ONLY (with exact `file:line`)
-1. Direct callers / implementations / struct consumers.
-2. Build, link, packaging, or SDK export references (check actual link paths, not assumptions).
-3. Existing tests covering this path & any missing coverage gap.
-4. Recommended implementer file whitelist & whether cross-repo sync is required.
+Changing <shared behavior> affects <known consumer>. Look for other enabled callers, build or packaging selection and downstream data readers within <authorized repositories>. Report the key compatibility assumption, evidence, tests and any uninspected consumers.
 ```
 
----
+## Change of lead
 
-## 3. 15-Line Coordinator Session Handoff Snapshot
-
-Emit before closing a long coordinator session (or when context grows heavy) so a fresh coordinator pane can resume in ~10 seconds:
+Pass this in chat or use the installed `hc-handoff.sh` / `hc-handoff.ps1` when a file is authorized. Supply `--objective`, `--completed`, `--open`, `--decisions` and `--next` (PowerShell `-Objective`, `-Completed`, `-OpenItems`, `-Decisions`, `-NextAction`). Check the chosen coordinator before opening a tab.
 
 ```markdown
-## Session Handoff (<YYYY-MM-DD HH:MM>)
-- Repo / Branch / HEAD: `<repo_path>` · `<branch>` @ `<short_sha>` (dirty files: `<list or clean>`)
-- Objective: `<1 sentence>`
-- Completed (Verified): `<item + exact gate/test result>`
-- Open / UNVERIFIED: `<remaining items or unverified checks>`
-- Active `hc` Panes: `<none | address name status purpose>`
-- Key Decisions / Blockers: `<1-3 bullets>`
-- Next Single Action: `<exact next step for the new coordinator>`
+- Current outcome and latest user change
+- Checkout, revision, dirty files and pre-existing work to preserve
+- Verified result with command, target and outcome
+- Remaining questions, blockers and unverified requirements
+- Active panes, ownership and inputs pending
+- Decisions and constraints still in force
+- Next action and evidence that would complete it
 ```
+
+The helper lists at most 15 Git status entries. Recheck actual files and live owners at resume. Refresh evidence affected by later changes.

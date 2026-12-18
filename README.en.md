@@ -9,9 +9,9 @@ Divide the work, get an independent review, and verify changes with fresh builds
 [![Sanitization Gate](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml)
 [![Latest Release](https://img.shields.io/github/v/release/kovarit/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/kovarit/caliper/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-second-quick-install-no-git-clone)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#quick-install)
 
-[简体中文](README.md) · **English** · [Quick Install](#30-second-quick-install-no-git-clone) · [First 3 Steps](#what-to-do-right-after-install-3-steps) · [Architecture](#orchestration-pipeline) · [Session Preview](#what-a-real-session-looks-like) · [Handbook (CN)](docs/USAGE.md) · [Changelog](CHANGELOG.md)
+[简体中文](README.md) · **English** · [Quick Install](#quick-install) · [First 3 Steps](#what-to-do-right-after-install-3-steps) · [Architecture](#orchestration-pipeline) · [Session Preview](#what-a-real-session-looks-like) · [Handbook (CN)](docs/USAGE.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -29,11 +29,14 @@ The coordinator can fix a typo in an error message directly. When two modules sh
 - **Get a second perspective.** In a fresh read-only pane, the reviewer follows Module B’s path through the diff to check whether a timeout could now trigger a second request.
 - **Verify the result.** The coordinator runs the project’s build and tests, reports exit codes, and identifies gaps. A hardware soak test that hasn’t run stays `UNVERIFIED`.
 
-Herdr manages panes, messages, and task state, so you can steer work in progress. Caliper supports [Codex alone or a mix of providers](#4-auto-detected-device-profiles). Each repository keeps its build commands and review requirements in its own `AGENTS.md`.
+Herdr manages panes, messages, and task state, so you can steer work in progress. Caliper supports [Codex alone or a mix of providers](#4-auto-detected-device-profiles). The coordinator follows existing project build and review requirements. Repositories without `AGENTS.md` work too.
 
 ---
 
-## 30-Second Quick Install (No `git clone`)
+## Quick Install
+
+> [!IMPORTANT]
+> **To try the new features in this checkout**, run `./install.sh` (macOS / Linux) or `.\install.ps1` (Windows) from the root of the local repository containing these changes. The updated installer must build complete Herdr templates for your profile by filling each `caliper-role` marker in the [templates](herdr-templates/) from [roles/](roles/), the single source of role instructions. Do not copy marked files directly. Check that `codex-verify` is present and the installed templates contain the role instructions. If the template is missing or markers remain unexpanded, check the local installer version first. The clone-free commands below fetch `main` and will include these changes only after merge.
 
 The guided installer detects local CLIs (`hc` / `codex` / `agy` / `claude` / `grok`), recommends the matching profile, and optionally sets up **Herdr dynamic sidebar titles** and **minimal `hc` allowlists**:
 
@@ -50,7 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | b
 ```
 
 > [!NOTE]
-> **Zero-prompt upgrades for returning users**: your chosen profile, models, and integration options are saved in `~/.agents/skills/caliper/.kit-config`. Re-run the same command anytime to upgrade automatically with **zero interactive prompts** (auto-cleaning stale `references/` & `scripts/` without touching `~/.codex/config.toml` or custom templates). Pass `-Reconfigure` / `--reconfigure` whenever you want to change options.
+> **Zero-prompt upgrades for returning users**: your chosen profile, models, and integration options are saved in `~/.agents/skills/caliper/.kit-config`. Re-run the same command anytime to upgrade automatically with **zero interactive prompts** (clearing stale `references/` and `scripts/` and migrating the legacy `hc-multi-model-dev` installation while preserving `~/.codex/config.toml` and custom templates). Pass `-Reconfigure` / `--reconfigure` whenever you want to change options.
 
 <details>
 <summary><b>Advanced Options</b>: Pin Release Tag / Switch to GPT-Only / Disable Fast / Clean Uninstall</summary>
@@ -90,9 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 
 ## What to Do Right After Install (3 Steps)
 
-Even if you closed the terminal right after installation, follow these 3 steps to **verify the entire pipeline end-to-end in under 2 minutes**:
-
-### Step 1: Restart Herdr and Verify Installed Templates
+### Step 1: List Available Herdr Templates
 
 If you enabled `PATH` repair, Antigravity sidebar titles, or permission allowlists, **restart Herdr (or open a fresh terminal)** and run:
 
@@ -100,9 +101,9 @@ If you enabled `PATH` repair, Antigravity sidebar titles, or permission allowlis
 hc templates
 ```
 
-If `codex-impl`, `codex-review`, and `codex-search` appear in the output, both the global Skill and Herdr templates are active.
+Seeing `codex-impl`, `codex-review`, or `codex-search` confirms only that Herdr can find the templates. It does not establish that the coordinator loaded the Skill or a worker ran a task.
 
-### Step 2: Open Your Repo in Herdr and Run a 30-Second Smoke Test
+### Step 2: Try a Read-Only Task in Your Repository
 
 Open your target repository in Herdr and start your coordinator session:
 - **Antigravity users**: launch your normal `agy` session in the repository;
@@ -114,9 +115,9 @@ Then copy-paste this smoke-test prompt:
 Use codex-search to inspect this repo's build and test commands and report back
 ```
 
-**What you should see**: a `codex-search` child pane spawns under your active conversation in the Herdr sidebar, inspects the repo read-only, reports back to the coordinator, and closes. (To pin a child pane side-by-side in real time, ask the coordinator to run `herdr-app do terminal.keep --terminal <id> --place right`.)
+Inspect the `codex-search` pane’s output and check the commands and source files reported to the coordinator. This read-only task leaves builds and tests unrun. To pin the pane on the right, ask the coordinator to run `herdr-app do terminal.keep --terminal <id> --place right`.
 
-### Step 3: Generate a Project `AGENTS.md` and Start Shipping
+### Step 3: Draft a Project `AGENTS.md` (Optional)
 
 In the same coordinator session, send one of the prompts below (it drafts `AGENTS.md` for your approval without modifying project code):
 
@@ -131,30 +132,17 @@ In the same coordinator session, send one of the prompts below (it drafts `AGENT
 
 > Want to preview finished examples? See [Embedded Example](examples/AGENTS.embedded.example.md) · [Web/Backend Example](examples/AGENTS.webapp.example.md).
 
-Once `AGENTS.md` is in place, drive daily work with one sentence:
-- **Trivial 1-2 line fixes / Q&A**: ask the coordinator directly (no extra panes);
-- **Multi-file features / refactors**: `Follow caliper multi-model workflow: <your task>`;
-- **0->1 interface design**: add `Run codex-arch 3-question critique before implementing`;
-- **Long session nearing context cap**: run `scripts/hc-handoff.ps1` (or `.sh`) to generate a 15-line handoff snapshot for a fresh tab.
+For daily work, state the goal, constraints and acceptance criteria. Run `scripts/hc-handoff.ps1` or `scripts/hc-handoff.sh` for a handoff snapshot when switching panes. See the [handbook](docs/USAGE.md) for more prompts and pane controls.
 
 ---
 
 ## Orchestration Pipeline
 
-```mermaid
-flowchart TD
-    L["Coordinator checks goals and project rules"] --> R{"Assess scope and risk"}
-    L <-->|"Research or design review as needed"| S["codex-search / codex-arch"]
-    R -->|"Trivial and low risk"| T["Coordinator edits directly"]
-    R -->|"Routine"| I["codex-impl · medium"]
-    R -->|"High risk"| H["codex-impl-high · high"]
-    I --> A["Independent read-only codex-review"]
-    H --> B["Independent review per project rules and model profile"]
-    T --> G["Coordinator runs build and tests"]
-    A --> G
-    B --> G
-    G --> D["Update relevant docs and report results and gaps"]
-```
+When the goal is clear, the coordinator can implement and verify even a multi-file change directly. For missing expertise, parallel work or an independent assessment, the coordinator [chooses roles and tools](skills/caliper/references/delegation.md), shares [only the relevant context](skills/caliper/references/context.md) and [adjusts assignments](skills/caliper/references/collaboration.md) as dependencies and evidence change. Project review and acceptance requirements always apply.
+
+Load diagnosis, impact analysis or design comparisons from the [engineering methods index](skills/caliper/references/playbooks.md) as needed. Work in place by default, agree on ownership for concurrent edits and use an [isolated copy](skills/caliper/references/playbooks.md#4-scoped-writes) when useful. The coordinator [checks the integrated result](skills/caliper/references/verification.md), updates affected documentation and reports gaps.
+
+The [three-way benchmark](benchmarks/README.md) uses the same tasks for a single model, baseline Caliper (`ef52b23`) and the candidate version. It provides tasks, checks and blank records. No results are available yet.
 
 ### Optional read-only collaboration summary
 
@@ -168,7 +156,7 @@ New installs leave the UI off. Upgrades respect your saved choice. Enable it wit
 │   ├─ SKILL.md                           # Core orchestration skeleton (hard cap <= 120 lines)
 │   ├─ .kit-config / .kit-version         # Zero-prompt returning-user upgrade state (-Reconfigure to change)
 │   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff helpers
-│   └─ references/                        # Playbooks & principles + impl/review/Arena/diagnostics briefs + AGENTS starters
+│   └─ references/                        # On-demand methods, task briefs and AGENTS starters
 ├─ Herdr Templates (Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates)
 │   └─ Auto-selected for local CLIs; stale templates cleaned on profile switch
 ├─ Read-only Herdr summary (optional, -InstallHerdrUI / --install-herdr-ui)
@@ -178,20 +166,22 @@ New installs leave the UI off. Upgrades respect your saved choice. Enable it wit
 
         ▲ Merged at runtime (Project rules > Global defaults; project quirks never leak globally)
 
-[Project Layer · One ~30-Line AGENTS.md per Repository]
-└─ (1) Hard Invariants <= 15  (2) Objective Build/Test Gates  (3) High-Risk Paths  (4) Code->Doc Sync Map
+[Project layer · Optional AGENTS.md]
+└─ Project constraints, build and test commands, risk and review requirements, code-to-doc map
 ```
 
 ---
 
 ## 4 Auto-Detected Device Profiles
 
-| Profile ID | Local CLIs | Standard Review | High-Risk Review (Auto-Adapted) | Optional Coordinator Integration |
+Profiles determine available templates. Project rules govern risk classification and required reviews. For a Codex implementation, a fresh Codex pane gives a new context with the same provider. A cross-provider review counts only when a different provider actually reviews the change. The coordinator reports any missing required review.
+
+| Profile ID | Local CLIs | Same-provider review | Other review options | Optional Coordinator Integration |
 |---|---|---|---|---|
-| **`gemini-gpt`** *(default)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high` (`high`) + lead check / optional `agy-hydrogen-review` | Antigravity dynamic sidebar title + minimal `hc` allowlist |
+| **`gemini-gpt`** *(default)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high` (same provider, `high`) / optional cross-provider `agy-hydrogen-review` | Antigravity dynamic sidebar title + minimal `hc` allowlist |
 | **`claude`** *(3-vendor)* | Antigravity + Codex + Claude Code | `codex-review` | Cross-vendor `claude-review` (`plan` read-only) | Same as above |
 | **`gpt-only`** *(GPT only)* | Codex (GPT) only | `codex-review` | Fresh read-only `codex-review-high` (`high`, no `xhigh`) | Codex `execpolicy` minimal `hc` rule + 3-line `~/.codex/AGENTS.md` auto-trigger (for Codex `>= 0.176.0`, zero `.gemini` footprint) |
-| **`grok`** *(opt-in)* | Antigravity + Codex + Grok | `codex-review` | Cross-vendor `grok-review` (`low`, no-memory `plan`, ~2-3m) | Antigravity sidebar title + `hc` allowlist |
+| **`grok`** *(opt-in)* | Antigravity + Codex + Grok | `codex-review` | Cross-vendor `grok-review` (`low`, no-memory `plan`) | Antigravity sidebar title + `hc` allowlist |
 
 > [!IMPORTANT]
 > **Fast Mode & Effort Pins**: All `codex-*` templates explicitly pass `-c service_tier=priority` without touching `~/.codex/config.toml`; pass `-DisableFast` / `--no-fast` (or choose Standard interactively) to save quota. Every template pins explicit sandbox and effort flags and **never inherits `xhigh`**.
@@ -200,23 +190,9 @@ New installs leave the UI off. Upgrades respect your saved choice. Enable it wit
 
 ## What a Real Session Looks Like
 
-In this example, the implementer edits two files and the coordinator updates the documentation separately. Timings and test results are illustrative.
+In the timeout example, the coordinator finds that A and B share a request function, adds retries only at A’s call site and asks a read-only reviewer to trace B’s path. An illustrative delivery note might read as follows.
 
-```text
-> You: Follow caliper to add timeout retries to Module A without impacting Module B.
-
-[Coordinator]
-  1. Pre-check  hc-spawn -> codex-search maps Module A call sites & blast radius (15s, closed)
-  2. Implement  hc-spawn -> codex-impl scoped strictly to module_a.c & test_module_a.c
-  3. Review     Fresh read-only codex-review audits git diff -> flags 1 P1 edge case -> fixed & APPROVE
-  4. Verify     Coordinator runs full build + unit test suite live -> Exit 0, syncs docs/retry.md
-
-[Delivery Summary · 4 Mandatory Items]
-  - Files changed : module_a.c (+28/-6), test_module_a.c (+42/-0), docs/retry.md (+5/-1)
-  - Live checks   : build EXIT 0 (0E/0W) | unit-test 18/18 PASS
-  - Open items    : Hardware soak test marked UNVERIFIED (pending bench run)
-  - Doc sync      : Updated docs/retry.md in the same round; awaiting commit approval
-```
+> Updated `module_a.c`, `test_module_a.c` and `docs/retry.md`. With a simulated timeout on the first attempt, A sent two requests and B still sent one. The build and unit tests both exited with code 0. All 18 tests passed. The hardware soak test remains `UNVERIFIED` pending a bench run.
 
 ---
 
@@ -225,13 +201,17 @@ In this example, the implementer edits two files and the coordinator updates the
 <details>
 <summary><b>Full Herdr Window Role & Effort Matrix</b></summary>
 
-| Role | Lifecycle | Template | Model & Effort | Responsibility |
-|---|---|---|---|---|
-| **Coordinator & Gatekeeper** | Persistent (1) | Antigravity / Codex Lead | `low` dispatch · `medium` normal · `high` arch (no `xhigh`) | Define scope, assign work, verify results, review docs, and commit when authorized |
-| **Parallel Read-Only Search** | Ephemeral | `codex-search` | `gpt-6.3-astra` (`low`, read-only) | Codebase survey, blast-radius pre-checks, root-cause diagnosis |
-| **0->1 Architecture Critic** | Ephemeral | `codex-arch` | `gpt-6.3-astra` (`high`, read-only) | 1-round 3-question critique before freezing irreversible interfaces |
-| **Implementer** | Task-scoped (2-3 parallel) | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra` (80% `medium` · 20% `high`) | Choose files within the task, implement and verify changes, leave commits to the coordinator |
-| **Clean-Room Reviewer** | Ephemeral | `codex-review` / high-risk templates | `medium` / `high` (**never `xhigh`**) | Read-only `git diff` audit reporting concrete `P0/P1` only; killed right after verdict |
+The coordinator owns delivery. One model can cover several of these five [specialist roles](roles/) where independence permits. Codex templates default to `gpt-6.3-astra`.
+
+| Role | Template | Codex effort | Scope |
+|---|---|---|---|
+| Researcher | `codex-search` | `low` | Trace callers, impact and root-cause evidence read-only |
+| Architect | `codex-arch` | `high` | Compare designs, interface constraints and costs read-only |
+| Engineer | `codex-impl` / `codex-impl-high` | `medium` / `high` | Implement changes, add tests and run focused checks |
+| Reviewer | `codex-review` / `codex-review-high` or another profile option | `medium` / `high` | Inspect the actual change in a fresh read-only context and report risks, evidence and gaps |
+| Verifier | `codex-verify` | `medium` | Independently run authorized builds, tests or checks using the [verification brief](skills/caliper/references/brief-verifier.md) |
+
+`codex-verify` uses `workspace-write` for permitted build outputs, caches and disposable test artifacts only. The verifier must leave source, tests, configuration and Git state unchanged and may neither fix failures nor weaken assertions.
 
 </details>
 
@@ -249,8 +229,10 @@ caliper/
 ├── docs/USAGE.md                            # Full usage handbook (Chinese)
 ├── skills/caliper/
 │   ├── SKILL.md                             # Global orchestration skeleton (hard cap <= 120 lines)
-│   └── references/                          # Task playbooks/principles, Deslop/Arena/reviewer/implementer/diagnostics briefs & AGENTS starters
-├── herdr-templates/                         # 9 standardized Herdr templates
+│   └── references/                          # Methods, coordination guides, task briefs and AGENTS.md starters
+├── roles/                                   # Single source for five specialist roles
+├── herdr-templates/                         # Template sources filled by the installer per profile
+├── benchmarks/                              # Three-way benchmark
 ├── herdr-ui/                                # Optional read-only Herdr summary, status bar and preview
 ├── tests/                                   # Summary and isolated installer regression tests
 ├── examples/                                # Sanitized AGENTS.md examples (embedded & web/backend)

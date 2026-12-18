@@ -42,6 +42,7 @@ jobs:
           python3 tests/scope-dispatch.py
           python3 tests/handoff.py
           python3 tests/install-rollback.py
+          python3 tests/roles.py
           python3 tests/git-permissions.py
       - name: Test optional UI installation and upgrades
         run: python3 tests/ui-install.py
@@ -111,7 +112,7 @@ jobs:
           printf '1.0.2\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/.kit-version"
           printf 'orphan\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/references/deprecated-old.md"
           printf 'orphan\n' > "$HOME_A/.agents/skills/hc-multi-model-dev/scripts/old-helper.sh"
-          printf 'opt-in\n' > "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
+          # Request a composed Hydrogen template explicitly. Unrelated same-name files stay untouched.
           cat > "$HOME_A/.gemini/antigravity-cli/settings.json" <<'EOF'
           {
             "permissions": {
@@ -122,7 +123,7 @@ jobs:
             }
           }
           EOF
-          HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
+          HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc --install-hydrogen-review
           test ! -d "$HOME_A/.agents/skills/hc-multi-model-dev"
           test -f "$HOME_A/.agents/skills/caliper/SKILL.md"
           test -f "$HOME_A/.agents/skills/caliper/.kit-version"
@@ -184,7 +185,7 @@ jobs:
           test "$RC_STUCK" -eq 10
 
           HO_OUT="$WORK/handoff.md"
-          ./scripts/hc-handoff.sh --cwd "$PWD" --objective "CI test" --next "Verify" --out "$HO_OUT" >/dev/null
+          HC_TERMINAL_ID=t1 ./scripts/hc-handoff.sh --cwd "$PWD" --objective "CI test" --next "Verify" --out "$HO_OUT" >/dev/null
           grep -q "Session Handoff" "$HO_OUT"
           grep -q "t9(worker:working)" "$HO_OUT"
           echo "ALL UNIX MATRIX TESTS PASSED"
@@ -202,6 +203,7 @@ jobs:
           python tests/scope-dispatch.py
           python tests/handoff.py
           python tests/install-rollback.py
+          python tests/roles.py
           python tests/git-permissions.py
       - name: Test optional UI installation and upgrades
         run: python tests/ui-install.py
@@ -264,11 +266,10 @@ jobs:
             Set-Content -Path (Join-Path $legacySkillA '.kit-version') -Value '1.0.2' -Encoding Ascii
             Set-Content -Path (Join-Path $legacySkillA 'references\deprecated-old.md') -Value 'orphan' -Encoding Ascii
             Set-Content -Path (Join-Path $legacySkillA 'scripts\old-helper.ps1') -Value 'orphan' -Encoding Ascii
-            Set-Content -Path (Join-Path $tplA 'agy-hydrogen-review.md') -Value 'opt-in' -Encoding Ascii
             $dirtyCfg = '{"permissions":{"allow":["command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))","command(my-custom-tool --version)"]}}'
             Set-Content -Path (Join-Path $agyA 'settings.json') -Value $dirtyCfg -Encoding Ascii
             $env:USERPROFILE = $homeA; $env:APPDATA = $appA
-            & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
+            & .\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc -InstallHydrogenReview
             if ($LASTEXITCODE -ne 0) { throw "gemini-gpt legacy migration run 1 failed" }
             if (Test-Path $legacySkillA) { throw "Legacy hc-multi-model-dev dir was not migrated/removed" }
             if (-not (Test-Path (Join-Path $skillA 'SKILL.md'))) { throw "Missing caliper SKILL.md" }
@@ -327,6 +328,7 @@ jobs:
             if ($p2.ExitCode -ne 10) { throw "Expected hc-send stuck exit 10, got $($p2.ExitCode)" }
             Remove-Item Env:MOCK_HC_MODE -ErrorAction SilentlyContinue
 
+            $env:HC_TERMINAL_ID = 't1'
             $hoOut = Join-Path $work 'handoff.md'
             & .\scripts\hc-handoff.ps1 -Cwd $PWD.Path -Objective 'Win CI' -NextAction 'Done' -OutFile $hoOut | Out-Null
             $hoTxt = Get-Content $hoOut -Raw -Encoding UTF8

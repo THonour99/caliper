@@ -2,7 +2,7 @@
 
 ## 1. Compact Universal Project `AGENTS.md` Starter (~20-30 lines)
 
-Place at a new repository's root. Keep generic multi-model orchestration in global `caliper`, and put **only project-specific rules** here (cap core invariants at ≤ 15 items). For MCU/RTOS/BSP embedded projects, use [embedded-agents-template.md](embedded-agents-template.md) instead.
+Use this optional starter at the repository root. Keep only project-specific rules and relevant examples. Firmware teams can start with the [embedded template](embedded-agents-template.md).
 
 ```markdown
 # AGENTS.md — <Project Name>
@@ -16,7 +16,8 @@ Place at a new repository's root. Keep generic multi-model orchestration in glob
 - Tests: `<exact unit/integration test command>`
 - Static/Lint (optional): `<exact lint or gate command>`
 
-## 3. High-Risk Paths (Trigger High-Risk Tier: `high` implementation + heterogeneous clean-room review)
+## 3. High-Risk Paths
+- Required evidence or independent review per affected area and how to run it: `<project policy>`
 - `<e.g., src/auth/, db/migrations/, core/concurrency/>`
 
 ## 4. Doc Sync Map (Code path touched -> Coordinator minimally updates right-hand doc before sign-off)
@@ -25,7 +26,7 @@ Place at a new repository's root. Keep generic multi-model orchestration in glob
 - Historical/design proposals marked `Frozen` are read-only background, never maintained.
 
 ## 5. Collaboration & Local Overrides
-- In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
+- Existing project skills and their entry points: `<capability, path and when it applies>`. Use the installed Caliper guide for coordination in Herdr when available.
 - Local overrides (if any): `<optional project-only deviation from global defaults>`
 - Never modify code or `git commit/push` without explicit user approval.
 

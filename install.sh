@@ -14,6 +14,7 @@ SETUP_AGY_ALLOW_HC="${CALIPER_AGY_ALLOW_HC:-${HERDR_KIT_AGY_ALLOW_HC:-0}}"
 SETUP_CODEX_ALLOW_HC="${CALIPER_CODEX_ALLOW_HC:-${HERDR_KIT_CODEX_ALLOW_HC:-0}}"
 SETUP_CODEX_AGENTS="${CALIPER_CODEX_AGENTS:-0}"
 INSTALL_HERDR_UI="${CALIPER_HERDR_UI:-}"
+INSTALL_HYDROGEN=0
 NO_HERDR_UI=0
 EXPLICIT_PROFILE=0
 [[ -n "${CALIPER_PROFILE:-${HERDR_KIT_PROFILE:-}}" ]] && EXPLICIT_PROFILE=1
@@ -79,6 +80,10 @@ while [[ $# -gt 0 ]]; do
       EXPLICIT_CODEX_AGENTS=1
       shift
       ;;
+    --install-hydrogen-review)
+      INSTALL_HYDROGEN=1
+      shift
+      ;;
     --install-herdr-ui)
       INSTALL_HERDR_UI=1
       shift
@@ -100,7 +105,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--setup-codex-agents] [--install-herdr-ui|--no-herdr-ui] [--reconfigure] [--ref BRANCH|TAG] [--uninstall] [--yes]"
+      echo "Usage: ./install.sh [--profile auto|grok|claude|gemini-gpt|gpt-only] [--codex-main-model MODEL] [--codex-search-model MODEL] [--no-fast] [--setup-agy-title] [--setup-agy-allow-hc] [--setup-codex-allow-hc] [--setup-codex-agents] [--install-hydrogen-review] [--install-herdr-ui|--no-herdr-ui] [--reconfigure] [--ref BRANCH|TAG] [--uninstall] [--yes]"
       exit 0
       ;;
     *)
@@ -220,7 +225,82 @@ sync_herdr_ui() {
     if [[ $UNINSTALL == 1 ]]; then rm -f -- "$UI_RECEIPT"; else tx_save "$UI_RECEIPT" remove; fi
   fi
 }
-MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md agy-hydrogen-review.md)
+MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md codex-verify.md grok-review.md claude-review.md agy-hydrogen-review.md)
+TPL_RECEIPT="$TPL_DST/.caliper-templates.sha256"
+TPL_HEADER='# Caliper templates SHA256 v1'
+
+if [[ -L $TPL_RECEIPT || ( -e $TPL_RECEIPT && ( ! -f $TPL_RECEIPT || $(head -n 1 "$TPL_RECEIPT") != "$TPL_HEADER" ) ) ]]; then
+  echo "[ERROR] Preserved unmanaged template receipt: $TPL_RECEIPT" >&2
+  exit 1
+fi
+
+# Resolve a local package even on uninstall. Never fetch an archive to uninstall.
+KIT_ROOT=''
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  CANDIDATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [[ -f "$CANDIDATE_ROOT/skills/caliper/SKILL.md" ]]; then KIT_ROOT=$CANDIDATE_ROOT; fi
+fi
+
+# Only migrate known stock files from an existing pre-receipt installation.
+# Reverse exactly the model and tier substitutions saved by that installer.
+template_owned() {
+  local file=$1 model=$SAVED_MAIN hash
+  [[ -f $TPL_DST/$file && ! -L $TPL_DST/$file ]] || return 1
+  if [[ -f $TPL_RECEIPT ]]; then
+    hash=$(ui_hash < "$TPL_DST/$file") || return 1
+    grep -Fqx "$hash  $file" "$TPL_RECEIPT"
+    return
+  fi
+  [[ -n $KIT_ROOT && -f $KIT_ROOT/roles/legacy.sha256 && $OLD_INSTALL == 1 ]] || return 1
+  case "$file" in
+    codex-search.md) model=$SAVED_SEARCH ;;
+    codex-review-high.md) [[ $SAVED_PROFILE == gpt-only || $SAVED_PROFILE == gemini-gpt ]] || return 1 ;;
+    grok-review.md|claude-review.md) [[ $file == "$SAVED_PROFILE-review.md" ]] || return 1 ;;
+    agy-hydrogen-review.md) [[ $SAVED_PROFILE != gpt-only ]] || return 1 ;;
+    codex-verify.md) return 1 ;;
+  esac
+  if [[ $file == codex-* ]]; then
+    [[ -n $model && ( $SAVED_FAST == 0 || $SAVED_FAST == 1 ) ]] || return 1
+  else
+    model=''
+  fi
+  # Reverse only substitutions that match the saved install, preserving local overrides.
+  hash=$(awk -v model="$model" -v fast="$SAVED_FAST" '
+    { sub(/\r$/, "") }
+    model != "" && (NR==3 || NR==4) {
+      pos=index($0,NR==3 ? "(" model "," : " -m " model " ")
+      if (!pos) exit 1
+      pos += (NR==3 ? 1 : 4)
+      $0=substr($0,1,pos-1) "gpt-6.3-astra" substr($0,pos+length(model))
+      if (fast=="0" && NR==3 && !sub(/, Standard,/, ", Fast,")) exit 1
+      if (fast=="0" && NR==4) $0=$0 " -c service_tier=priority"
+    }
+    { print }
+  ' "$TPL_DST/$file" | ui_hash) || return 1
+  tr -d '\r' < "$KIT_ROOT/roles/legacy.sha256" | grep -Fx "$hash  $file" >/dev/null
+}
+
+SAVED_PROFILE='' SAVED_MAIN='' SAVED_SEARCH='' SAVED_FAST=''
+SAVED_AGY_TITLE='' SAVED_AGY_ALLOW='' SAVED_CODEX_ALLOW='' SAVED_CODEX_AGENTS=''
+OLD_INSTALL=0
+if [[ -f $CONFIG_FILE ]]; then
+  while IFS='=' read -r k v; do
+    v=${v%$'\r'}
+    case "$k" in
+      PROFILE)              SAVED_PROFILE="$v" ;;
+      CODEX_MAIN_MODEL)     SAVED_MAIN="$v" ;;
+      CODEX_SEARCH_MODEL)   SAVED_SEARCH="$v" ;;
+      ENABLE_FAST)          SAVED_FAST="$v" ;;
+      SETUP_AGY_TITLE)      SAVED_AGY_TITLE="$v" ;;
+      SETUP_AGY_ALLOW_HC)   SAVED_AGY_ALLOW="$v" ;;
+      SETUP_CODEX_ALLOW_HC) SAVED_CODEX_ALLOW="$v" ;;
+      SETUP_CODEX_AGENTS)   SAVED_CODEX_AGENTS="$v" ;;
+    esac
+  done < "$CONFIG_FILE"
+  case "$SAVED_PROFILE" in
+    grok|claude|gemini-gpt|gpt-only) [[ ! -f $SKILL_DST/.kit-version ]] || OLD_INSTALL=1 ;;
+  esac
+fi
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
   echo "=========================================================="
@@ -240,11 +320,12 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   fi
   REMOVED=()
   for f in "${MANAGED_TEMPLATES[@]}"; do
-    if [[ -f "$TPL_DST/$f" ]]; then
+    if template_owned "$f"; then
       rm -f "$TPL_DST/$f"
       REMOVED+=("$f")
     fi
   done
+  rm -f -- "$TPL_RECEIPT"
   if [[ "${#REMOVED[@]}" -gt 0 ]]; then
     echo "  [REMOVED] Templates -> ${REMOVED[*]}"
   else
@@ -404,15 +485,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Support both local clone (`./install.sh`) and remote one-liner (`curl ... | bash`)
-KIT_ROOT=""
-if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
-  CANDIDATE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  if [[ -f "$CANDIDATE_ROOT/skills/caliper/SKILL.md" ]]; then
-    KIT_ROOT="$CANDIDATE_ROOT"
-  fi
-fi
-
+# Remote one-liner (`curl ... | bash`)
 if [[ -z "$KIT_ROOT" ]]; then
   TEMP_DIR="$(mktemp -d)"
   if [[ "$REF" == refs/* ]]; then
@@ -486,28 +559,7 @@ fi
 
 # Load saved .kit-config for zero-prompt returning-user upgrades (unless --reconfigure is passed)
 FAST_UPGRADE=0
-SAVED_PROFILE=""
-SAVED_MAIN=""
-SAVED_SEARCH=""
-SAVED_FAST=""
-SAVED_AGY_TITLE=""
-SAVED_AGY_ALLOW=""
-SAVED_CODEX_ALLOW=""
-SAVED_CODEX_AGENTS=""
 if [[ "$RECONFIGURE" -eq 0 && -f "$CONFIG_FILE" ]]; then
-  while IFS='=' read -r k v; do
-    v="$(printf '%s' "${v:-}" | tr -d '\r')"
-    case "$k" in
-      PROFILE)              SAVED_PROFILE="$v" ;;
-      CODEX_MAIN_MODEL)     SAVED_MAIN="$v" ;;
-      CODEX_SEARCH_MODEL)   SAVED_SEARCH="$v" ;;
-      ENABLE_FAST)          SAVED_FAST="$v" ;;
-      SETUP_AGY_TITLE)      SAVED_AGY_TITLE="$v" ;;
-      SETUP_AGY_ALLOW_HC)   SAVED_AGY_ALLOW="$v" ;;
-      SETUP_CODEX_ALLOW_HC) SAVED_CODEX_ALLOW="$v" ;;
-      SETUP_CODEX_AGENTS)   SAVED_CODEX_AGENTS="$v" ;;
-    esac
-  done < "$CONFIG_FILE"
   case "$SAVED_PROFILE" in
     grok|claude|gemini-gpt|gpt-only)
       FAST_UPGRADE=1
@@ -605,10 +657,24 @@ for sub in references scripts; do
   tx_mkdir "$SKILL_DST/$sub"
 done
 tx_mkdir "$TPL_DST"
-for src in "$SKILL_SRC/references/"*.md; do
-  tx_save "$SKILL_DST/references/${src##*/}"
-  cp -f "$src" "$SKILL_DST/references/"
-done
+copy_references() {
+  local src dst
+  for src in "$1"/*; do
+    dst="$2/${src##*/}"
+    if [[ -L $src ]]; then
+      echo "[ERROR] Linked reference: $src" >&2
+      return 1
+    elif [[ -d $src ]]; then
+      tx_mkdir "$dst"
+      copy_references "$src" "$dst"
+    elif [[ -f $src && $src == *.md ]]; then
+      tx_save "$dst"
+      cp "$src" "$dst"
+    fi
+  done
+}
+[[ -d $SKILL_SRC/references ]] || { echo '[ERROR] Missing references' >&2; exit 1; }
+copy_references "$SKILL_SRC/references" "$SKILL_DST/references"
 for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh hc-report.py hc-scope.py; do
   if [[ -f "$KIT_ROOT/scripts/$helper" ]]; then
     tx_save "$SKILL_DST/scripts/$helper"
@@ -618,71 +684,85 @@ for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-
 done
 
 case "$SELECTED" in
-  grok)
-    PROFILE_NOTE='- **Local profile (`grok` optional 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk review `grok-review` (`low` no-memory `plan`), arch `codex-arch`, search `codex-search` / native read-only research.'
-    EXTRA_TPLS=(grok-review.md)
-    ;;
-  claude)
-    PROFILE_NOTE='- **Local profile (`claude` 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk cross-review `claude-review` (`plan` mode), arch `codex-arch`, search `codex-search` / native read-only research.'
-    EXTRA_TPLS=(claude-review.md)
-    ;;
-  gemini-gpt)
-    PROFILE_NOTE='- **Local profile (`gemini-gpt` 2-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (GPT `high`, no `xhigh`) + coordinator Gemini final check**, arch `codex-arch`, search `codex-search` / native read-only research.'
-    EXTRA_TPLS=(codex-review-high.md)
-    ;;
-  gpt-only)
-    PROFILE_NOTE='- **Local profile (`gpt-only` clean-room Codex)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (`high`, no `xhigh`)**, arch `codex-arch`, search `codex-search`.'
-    EXTRA_TPLS=(codex-review-high.md)
-    ;;
-  *)
-    echo "Unsupported profile: $SELECTED" >&2
-    exit 1
-    ;;
+  grok|claude) EXTRA="$SELECTED-review.md" ;;
+  gemini-gpt|gpt-only) EXTRA=codex-review-high.md ;;
+  *) echo "Unsupported profile: $SELECTED" >&2; exit 1 ;;
 esac
+for model in "$CODEX_MAIN_MODEL" "$CODEX_SEARCH_MODEL"; do
+  [[ $model =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./:+@-]*$ ]] || { echo '[ERROR] Invalid Codex model ID' >&2; exit 1; }
+done
+
+render_template() {
+  local file=$1 role model=$CODEX_MAIN_MODEL
+  case "$file" in
+    codex-search.md) role=researcher; model=$CODEX_SEARCH_MODEL ;;
+    codex-arch.md) role=architect ;;
+    codex-impl*) role=engineer ;;
+    codex-verify.md) role=verifier ;;
+    codex-review*) role=reviewer ;;
+    *) role=reviewer; model='' ;;
+  esac
+  awk -v marker="<!-- caliper-role: $role -->" -v model="$model" -v fast="$FAST_LABEL" '
+    { sub(/\r$/, "") }
+    NR==FNR {
+      if (seen) exit 1
+      if ($0==marker) { seen=1; next }
+      if (model!="") {
+        gsub(/gpt-6\.3-astra/, model)
+        if (model=="gpt-6.2-sol") {
+          sub(/model_reasoning_effort=(medium|high)/, "model_reasoning_effort=low")
+          sub(/, (medium|high)/, ", low")
+        }
+        if (fast!="ON") { sub(/ -c service_tier=priority/, ""); sub(/, Fast,/, ", Standard,") }
+      }
+    }
+    /caliper-role:/ { exit 1 }
+    NR!=FNR && /[^[:space:]]/ { body=1 }
+    { print }
+    END { if (!seen || !body) exit 1 }
+  ' "$TPL_SRC/$file" "$KIT_ROOT/roles/$role.md" || { echo "[ERROR] Invalid role or template: $file" >&2; return 1; }
+}
+
+NAMES='' RECEIPT="$TPL_HEADER" CLEANED=()
+for f in "${MANAGED_TEMPLATES[@]}"; do
+  dst="$TPL_DST/$f"
+  if [[ -e $dst || -L $dst ]]; then
+    if ! template_owned "$f"; then
+      echo "  [WARN] Preserved modified or unmanaged template: $dst" >&2
+      continue
+    fi
+  fi
+  keep=0
+  case "$f" in
+    "$EXTRA"|codex-impl*|codex-search.md|codex-arch.md|codex-review.md|codex-verify.md) keep=1 ;;
+    agy-hydrogen-review.md)
+      if [[ $SELECTED != gpt-only && ( $INSTALL_HYDROGEN == 1 || -f $dst ) ]]; then keep=1; fi ;;
+  esac
+  if [[ $keep == 0 ]]; then
+    if [[ -f $dst ]]; then tx_save "$dst" remove; CLEANED+=("$f"); fi
+    continue
+  fi
+  tx_save "$dst"
+  render_template "$f" > "$dst"
+  hash=$(ui_hash < "$dst")
+  RECEIPT+=$'\n'"$hash  $f"
+  NAMES+="${NAMES:+, }${f%.md}"
+done
+tx_save "$TPL_RECEIPT"
+printf '%s\n' "$RECEIPT" > "$TPL_RECEIPT"
 
 tx_save "$SKILL_DST/SKILL.md"
 tx_save "$SKILL_DST/.kit-version"
 {
   cat "$SKILL_SRC/SKILL.md"
-  printf "\n## 5. Local Machine Profile Binding (Auto-Generated)\n\n%s\n" "$PROFILE_NOTE"
+  printf '\n## Local Machine Profile Binding (Auto-Generated)\n\n'
+  echo "Local profile ($SELECTED). Choose by goal and permissions from the managed templates ($NAMES)."
+  echo 'Use verification only for authorized checks. Review stays read-only. For high-risk work, a fresh same-vendor review remains same-vendor. Only an actual review by a different provider counts as heterogeneous. Report any required check that is unavailable.'
 } > "$SKILL_DST/SKILL.md"
 printf "%s\n" "$KIT_VERSION" > "$SKILL_DST/.kit-version"
 
-TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-arch.md codex-search.md "${EXTRA_TPLS[@]}")
-# Preserve and refresh opt-in agy-hydrogen-review.md if user already enabled it on an Antigravity profile
-if [[ "$SELECTED" != "gpt-only" && -f "$TPL_DST/agy-hydrogen-review.md" && -f "$TPL_SRC/agy-hydrogen-review.md" ]]; then
-  TEMPLATES+=(agy-hydrogen-review.md)
-fi
-CLEANED=()
-for m in "${MANAGED_TEMPLATES[@]}"; do
-  keep=0
-  for t in "${TEMPLATES[@]}"; do
-    [[ "$m" == "$t" ]] && keep=1 && break
-  done
-  if [[ "$keep" -eq 0 && -f "$TPL_DST/$m" ]]; then
-    tx_save "$TPL_DST/$m" remove
-    CLEANED+=("$m")
-  fi
-done
-
-for f in "${TEMPLATES[@]}"; do
-  tx_save "$TPL_DST/$f"
-  TARGET_MODEL="$CODEX_MAIN_MODEL"
-  [[ "$f" == "codex-search.md" ]] && TARGET_MODEL="$CODEX_SEARCH_MODEL"
-  if [[ "$FAST_LABEL" != "ON" && "$f" == codex-* ]]; then
-    sed -e "s/gpt-6\.3-astra/$TARGET_MODEL/g" \
-        -e "s/ -c service_tier=priority//g" -e "s/, Fast,/, Standard,/g" \
-      "$TPL_SRC/$f" > "$TPL_DST/$f"
-  elif [[ "$f" == codex-* ]]; then
-    sed -e "s/gpt-6\.3-astra/$TARGET_MODEL/g" \
-      "$TPL_SRC/$f" > "$TPL_DST/$f"
-  else
-    cp -f "$TPL_SRC/$f" "$TPL_DST/$f"
-  fi
-done
-
 echo "  [OK] Skill     -> $SKILL_DST"
-echo "  [OK] Templates -> $TPL_DST (${TEMPLATES[*]})"
+echo "  [OK] Templates -> $TPL_DST ($NAMES)"
 if [[ "${#CLEANED[@]}" -gt 0 ]]; then
   echo "  [CLEAN] Removed stale profile template(s): ${CLEANED[*]}"
 fi
@@ -703,7 +783,7 @@ WANT_TITLE=0
 WANT_ALLOW=0
 # Do not touch Gemini while its profile is inactive. Keep an existing opt-in
 # so the next active upgrade can replace the legacy Git permissions.
-if [[ $SELECTED == gpt-only && $SAVED_AGY_ALLOW == 1 ]]; then
+if [[ $SELECTED == gpt-only && $FAST_UPGRADE == 1 && $SAVED_AGY_ALLOW == 1 ]]; then
   echo '  [WARN] Antigravity settings unchanged. Legacy Git permissions may remain until the next Antigravity upgrade.' >&2
   if [[ $SETUP_AGY_ALLOW_HC == 1 || $SETUP_AGY_ALLOW_HC == true ]]; then WANT_ALLOW=1; fi
 fi
@@ -981,7 +1061,7 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_AGENTS" 
       fi
       cat >> "$TMP_AGENTS" <<'EOF'
 <!-- caliper:start -->
-In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
+In Herdr (`$HC_TERMINAL_ID` set), consult `~/.agents/skills/caliper/SKILL.md` for engineering changes, diagnosis, design, review or coordination. Choose assistance by goal, risk and project rules. Handle routine builds and simple questions directly.
 <!-- caliper:end -->
 EOF
       tx_save "$CODEX_AGENTS_PATH"

@@ -47,6 +47,7 @@ if [[ -z $ROLE ]]; then
     *search*) ROLE=search ;;
     *arch*) ROLE=arch ;;
     *review*) ROLE=review ;;
+    codex-verify) ROLE=verify ;;
     *impl*) ROLE=impl ;;
     *) ROLE=worker ;;
   esac
@@ -74,6 +75,7 @@ if [[ $NO_SPILL == 0 ]] && { [[ $PROMPT == *$'\n'* || $PROMPT == *$'\r'* ]] || [
 fi
 if [[ $ISOLATE == 1 ]]; then
   CWD="$("$PYTHON" "$(dirname "${BASH_SOURCE[0]}")/hc-scope.py" prepare --cwd "$CWD" --whitelist="$WHITELIST")"
+  CWD=${CWD%$'\r'}
   [[ -n $CWD && -d $CWD ]] || exit 2
   printf 'CALIPER_SCOPE=%s\n' "$CWD" >&2
 fi
@@ -82,125 +84,30 @@ if [[ -n $WHITELIST ]]; then
   PROMPT="File scope: $WHITELIST. Task: $PROMPT"
 fi
 
-# hc handles readiness and first-message delivery; for codex-* templates stuck idle on
-# Windows ConPTY bracketed paste, nudge Enter only while explicitly confirmed idle.
 OUT="$(hc run --bg --json --name "$NAME" --cwd "$CWD" "${LABELS[@]}" "$TEMPLATE" "$PROMPT")"
-
-inspect_spawn_json() {
-  printf '%s' "$1" | "$PYTHON" -c '
+printf '%s\n' "$OUT"
+printf '%s' "$OUT" | "$PYTHON" -c '
 import json, sys
-mode, tpl, base_s = sys.argv[1], sys.argv[2], sys.argv[3]
 try:
-    d = json.load(sys.stdin)
+    d = json.load(sys.stdin.buffer)
 except ValueError:
-    print("INVALID")
-    sys.exit(0)
-if not isinstance(d, dict) or not isinstance(d.get("address"), str) or not d["address"].strip():
-    print("INVALID")
-    sys.exit(0)
-addr = d["address"]
+    d = None
+addr = d.get("address") if isinstance(d, dict) else None
+if not isinstance(addr, str) or not addr.strip():
+    print("Invalid hc launch receipt. Inspect hc ls before retrying.", file=sys.stderr)
+    sys.exit(10)
 st = d.get("status")
 if isinstance(st, dict):
     st = st.get("state")
+first = d.get("first_message")
 if d.get("state") == "finished":
-    print("EXIT 11 " + addr)
-    sys.exit(0)
-if mode == "run":
-    first = d.get("first_message")
-    if st == "blocked" or (isinstance(first, dict) and first.get("sent") is False):
-        print("EXIT 9 " + addr)
-        sys.exit(0)
-    if (d.get("state") != "live" or st == "error" or d.get("error") is not None or
-            d.get("exit_code") is not None or not isinstance(first, dict) or
-            first.get("sent") is not True):
-        print("EXIT 10 " + addr)
-        sys.exit(0)
-    started = first.get("started", True)
-    if not isinstance(started, bool):
-        print("EXIT 10 " + addr)
-        sys.exit(0)
-    if started:
-        print("EXIT 0 " + addr)
-        sys.exit(0)
-    base = first.get("turn") if isinstance(first.get("turn"), int) else (d.get("turn") if isinstance(d.get("turn"), int) else 0)
-    if tpl.startswith("codex") and st in (None, "", "idle"):
-        print("RETRY " + addr + " " + str(base))
-    else:
-        print("EXIT 10 " + addr)
-else:
-    base = int(base_s)
-    if st == "blocked":
-        print("EXIT 9 " + addr)
-        sys.exit(0)
-    if st == "error":
-        print("EXIT 10 " + addr)
-        sys.exit(0)
-    turn = d.get("turn") if isinstance(d.get("turn"), int) else 0
-    if st in ("working", "done") or turn > base:
-        print("EXIT 0 " + addr)
-    elif st == "idle":
-        print("IDLE " + addr)
-    else:
-        print("OTHER " + addr)
-' "$2" "$TEMPLATE" "${3:-0}"
-}
-
-RES="$(inspect_spawn_json "$OUT" run 0)"
-KIND="${RES%% *}"
-REST="${RES#* }"
-case "$KIND" in
-  INVALID)
-    printf '%s\n' "$OUT"
-    echo "Invalid hc launch receipt. Inspect hc ls before retrying." >&2
-    exit 10
-    ;;
-  EXIT)
-    CODE="${REST%% *}"
-    ADDR="${REST#* }"
-    printf '%s\n' "$OUT"
-    if [[ "$CODE" == "9" ]]; then
-      echo "Blocked or undelivered. Inspect with hc read $ADDR" >&2
-    elif [[ "$CODE" == "10" ]]; then
-      echo "Start unconfirmed. Do not resend blindly. Inspect with hc read $ADDR" >&2
-    fi
-    exit "$CODE"
-    ;;
-  RETRY)
-    ADDR="${REST%% *}"
-    BASE_TURN="${REST#* }"
-    LATEST="$OUT"
-    for delay in 0.6 1.0 1.5; do
-      "$PYTHON" -c "import time; time.sleep($delay)"
-      G_OUT="$(hc get "$ADDR" --json 2>/dev/null || true)"
-      if [[ -n "$G_OUT" ]]; then
-        G_RES="$(inspect_spawn_json "$G_OUT" get "$BASE_TURN")"
-        G_KIND="${G_RES%% *}"
-        G_REST="${G_RES#* }"
-        [[ "$G_KIND" != "INVALID" ]] && LATEST="$G_OUT"
-        if [[ "$G_KIND" == "EXIT" ]]; then
-          G_CODE="${G_REST%% *}"
-          printf '%s\n' "$LATEST"
-          exit "$G_CODE"
-        elif [[ "$G_KIND" == "IDLE" ]]; then
-          hc keys "$ADDR" enter >/dev/null 2>&1 || true
-          "$PYTHON" -c "import time; time.sleep(1.2)"
-          A_OUT="$(hc get "$ADDR" --json 2>/dev/null || true)"
-          if [[ -n "$A_OUT" ]]; then
-            A_RES="$(inspect_spawn_json "$A_OUT" get "$BASE_TURN")"
-            A_KIND="${A_RES%% *}"
-            A_REST="${A_RES#* }"
-            [[ "$A_KIND" != "INVALID" ]] && LATEST="$A_OUT"
-            if [[ "$A_KIND" == "EXIT" ]]; then
-              A_CODE="${A_REST%% *}"
-              printf '%s\n' "$LATEST"
-              exit "$A_CODE"
-            fi
-          fi
-        fi
-      fi
-    done
-    printf '%s\n' "$LATEST"
-    echo "Start unconfirmed after Enter retries. Inspect with hc read $ADDR" >&2
-    exit 10
-    ;;
-esac
+    sys.exit(11)
+if st == "blocked" or (isinstance(first, dict) and first.get("sent") is False):
+    print("Blocked or undelivered. Inspect with hc read", addr, file=sys.stderr)
+    sys.exit(9)
+if (d.get("state") != "live" or st == "error" or d.get("error") is not None or
+        d.get("exit_code") is not None or not isinstance(first, dict) or
+        first.get("sent") is not True or first.get("started", True) is not True):
+    print("Start unconfirmed. Inspect with hc read", addr, file=sys.stderr)
+    sys.exit(10)
+'

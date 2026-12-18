@@ -1,6 +1,6 @@
 # Embedded Project `AGENTS.md` Starter Template (MCU / RTOS / BSP / Safety-Critical Firmware)
 
-Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32, RISC-V, etc.). Keep generic Herdr orchestration, Fast/thinking tiers, and bounded self-correction in global `caliper`; keep **only this project's hardware invariants, gates, high-risk paths, and doc sync map** here.
+Use this optional starter at the repository root. Identify the actual target, build configuration, toolchain and operating environment first. Replace examples with project-specific requirements and remove irrelevant sections.
 
 ```markdown
 # AGENTS.md — <Embedded Project Name>
@@ -20,7 +20,8 @@ Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32,
 5. **Manual & Errata First**: `<verify RM/DS/Errata before changing clocks, pin AF, DMA, flags, or recovery state machines>`
 6. **Toolchain Compatibility**: `<e.g., ARMCC V5 C99 / GCC / Clang compatibility & golden sample path>`
 
-## 3. High-Risk Paths (Auto-Trigger High-Risk Tier: `codex-impl-high` + high-risk clean-room review)
+## 3. High-Risk Paths
+- List applicable areas and required independent checks. Specify when host, target or hardware evidence is required.
 - Safety-critical state machines, actuator/release triggers, and external command/maintenance gates
 - Bootloader handoff, linker scripts (`.sct`/`.ld`), OTA/XMODEM/packaging scripts
 - DMA/IRQ/WWDG/clock/pin-mux/startup code, MPU/Cache config, and IDE/build project files (`.uvprojx`/`CMakeLists.txt`)
@@ -33,7 +34,7 @@ Place at a new embedded repository's root (works across Cortex-M0+/M4/M7, ESP32,
 - Draft proposals (`待确认`) or old blueprints (`Status: Historical / Frozen`) are not maintained as current truth.
 
 ## 5. Collaboration & Git Hygiene
-- In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
+- Relevant project skills: `<path and target applicability>`. Check the current build configuration before applying board or protocol guidance.
 - On-board flashing / HIL verification requires explicit user authorization (`embedded-hw-verify`).
 - Never modify code, flash hardware, or `git commit/push` without explicit user approval.
 - Commit format: `<type>(<scope>): <concise summary>`；stage explicitly (`git add <paths>`), never `git add -A`.

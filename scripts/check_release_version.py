@@ -6,7 +6,7 @@ Inspects commits since the latest `vX.Y.Z` Git tag using Conventional Commits:
   - BREAKING CHANGE or `<type>!:` -> MAJOR
   - `feat` / `feat(...)`          -> MINOR
   - `fix` / `perf` / `refactor` touching runtime deliverables
-    (install.*, scripts/hc-*.{ps1,sh}, skills/**, herdr-templates/**) -> PATCH
+    (install.*, scripts/hc-*, skills/**, roles/**, herdr-templates/**) -> PATCH
   - Only `docs` / `chore` / `ci` / `test` (or non-deliverable files)  -> NONE
 
 Also validates `VERSION` and `CHANGELOG.md` consistency.
@@ -31,6 +31,7 @@ DELIVERABLE_PREFIXES = (
     "install.sh",
     "scripts/hc-",
     "skills/",
+    "roles/",
     "herdr-templates/",
 )
 

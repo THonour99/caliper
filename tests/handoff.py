@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory(dir=ROOT, prefix='.handoff-') as temp:
     entry = dict(name='worker', state='live', status='working', parent='t1')
     panes = [dict(entry, address=addr, cwd=(folder / '.git/caliper-scopes' / ('a' * 32)).as_posix())
              for addr, folder in [('t9', repo), ('t8', work)]]
+    panes.append(dict(entry, address='t7', parent='other-project'))  # No cwd to establish ownership.
     (work / 'panes.json').write_text(json.dumps({'terminals': panes}), encoding='utf-8')
     (work / 'hc').write_bytes(b'#!/bin/sh\ncat "$(dirname "$0")/panes.json"\n')
     (work / 'hc').chmod(0o755)
@@ -55,4 +56,9 @@ with tempfile.TemporaryDirectory(dir=ROOT, prefix='.handoff-') as temp:
             actual = lines[2]
             assert actual == '- Working Tree: ' + expected, (cmd[0], count, actual)
             out.unlink()
-    print('PASS handoff', len(commands), 'shells, 0/15/16/38 changes')
+    env['HC_TERMINAL_ID'] = 'other-project'
+    for cmd in commands:
+        subprocess.run(cmd, cwd=ROOT, env=env, check=True, stdout=subprocess.PIPE, timeout=30)
+        assert out.read_text(encoding='utf-8-sig').splitlines()[6] == '- Active hc Child Panes: t7(worker:working)'
+        out.unlink()
+    print('PASS handoff', len(commands), 'shells, 0/15/16/38 changes and pane ownership')

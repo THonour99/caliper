@@ -98,12 +98,15 @@ if ($Wait) {
     if ($w -isnot [pscustomobject]) { Stop-Dispatch 'Missing wait response' }
     $w | ConvertTo-Json -Compress -Depth 100
     $final = Get-Status $w
-    if (!$sent.started -or $w.reason -cne 'status' -or $w.ended -isnot [bool] -or !$w.ended -or
+    if (!$sent.started -or $w.reason -ceq 'not_started') {
+        Stop-Dispatch "Start unconfirmed. Inspect with hc read $addr"
+    }
+    if ($w.reason -cne 'status' -or $w.ended -isnot [bool] -or !$w.ended -or
         $final -cnotin @('done', 'idle')) { exit 10 }
 } else {
     Write-Output $text
     if (!$Guide -and !$sent.started) {
-        Stop-Dispatch 'Message sent, start unconfirmed. Do not resend. Inspect with hc read.'
+        Stop-Dispatch "Start unconfirmed. Inspect with hc read $addr"
     }
 }
 exit 0

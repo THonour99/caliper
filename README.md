@@ -9,9 +9,9 @@
 [![Sanitization Gate](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml)
 [![Latest Release](https://img.shields.io/github/v/release/kovarit/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/kovarit/caliper/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0969da.svg?style=flat)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#30-秒极速安装免-git-clone)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555555.svg?style=flat)](#快速安装)
 
-**简体中文** · [English](README.en.md) · [快速安装](#30-秒极速安装免-git-clone) · [安装后 3 步上手](#安装完立刻做这-3-步) · [协作架构](#协作流水线全景) · [真实示范](#真实协作长什么样) · [实战手册](docs/USAGE.md) · [变更记录](CHANGELOG.md)
+**简体中文** · [English](README.en.md) · [快速安装](#快速安装) · [安装后 3 步上手](#安装完立刻做这-3-步) · [协作架构](#协作流水线全景) · [真实示范](#真实协作长什么样) · [实战手册](docs/USAGE.md) · [变更记录](CHANGELOG.md)
 
 </div>
 
@@ -29,11 +29,14 @@
 - **换个视角。** 在新的只读窗口里，审查模型沿着模块 B 的调用路径检查改动，确认一次超时会不会意外触发第二次请求。
 - **验证结果。** 主控按项目要求重新构建、运行测试，报告退出码和未验证的部分。硬件长稳测试若还没跑，就明确标为 `UNVERIFIED`。
 
-Herdr 负责窗口、消息和任务状态，任务进行中也能随时补充要求。Caliper 支持[单独使用 Codex 或组合多家模型](#4-套设备档位自动检测随时切换)。各项目的构建命令和审查要求留在各自的 `AGENTS.md` 中。
+Herdr 负责窗口、消息和任务状态，任务进行中也能随时补充要求。Caliper 支持[单独使用 Codex 或组合多家模型](#4-套设备档位自动检测随时切换)。主控遵循项目已有的构建和审查要求，也可以在没有 `AGENTS.md` 的仓库中工作。
 
 ---
 
-## 30 秒极速安装（免 `git clone`）
+## 快速安装
+
+> [!IMPORTANT]
+> **试用本工作区的新能力**，请在包含这些改动的本地仓库根目录运行 `./install.sh`（macOS / Linux）或 `.\install.ps1`（Windows）。[角色定义](roles/)是职责说明的唯一来源，新版安装器需按档位将其填入[模板](herdr-templates/)的 `caliper-role` 标记处，生成完整的 Herdr 模板。请勿直接复制带标记的文件。安装后请核对 `codex-verify` 是否存在、模板正文是否已填入角色说明。若缺少该模板或仍有未展开的标记，请先核对本地安装器版本。下方免克隆命令从 `main` 安装，合入后才包含这些改动。
 
 安装向导会自动探测本机已装 CLI（`hc` / `codex` / `agy` / `claude` / `grok`），推荐最匹配的协作档位，并可一键配置 **Herdr 侧栏动态标题** 与 **`hc` 最小放行规则**：
 
@@ -90,9 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 
 ## 安装完立刻做这 3 步
 
-装完脚本直接关掉终端也没关系，按下面 3 步操作，**2 分钟内即可确认整套多模型链路真正跑通**：
-
-### 第 1 步：重启 Herdr，并 3 秒自检模板是否生效
+### 第 1 步：查看 Herdr 可用模板
 
 如果安装时开启了 `PATH` 修复、Antigravity 标题同步或白名单，请**先重启 Herdr（或新开终端）**，再执行：
 
@@ -100,7 +101,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 hc templates
 ```
 
-只要输出里能看到 `codex-impl`、`codex-review`、`codex-search` 等模板，就说明全局 Skill 和 Herdr 模板已正确就位。
+列出 `codex-impl`、`codex-review`、`codex-search` 等名称只说明 Herdr 能发现模板，无法证明主控已加载 Skill 或子窗已执行任务。
 
 ### 第 2 步：在 Herdr 中打开你的代码仓库，发第一句“验活口令”
 
@@ -114,9 +115,9 @@ hc templates
 用 codex-search 扫一下本仓库的构建与测试命令并回报
 ```
 
-**预期效果**：Herdr 左侧栏会在当前主对话下方自动挂出一个 `codex-search` 子会话，跑完后自动把结果回传给主控并关闭子窗。（如果你想在右侧分屏实时盯子窗输出，可让主控执行 `herdr-app do terminal.keep --terminal <id> --place right`。）
+查看 `codex-search` 子窗的实际输出，核对主控收到的命令及其来源文件。只读调研不会执行构建或测试。想在右侧查看子窗，可让主控执行 `herdr-app do terminal.keep --terminal <id> --place right`。
 
-### 第 3 步：为当前仓库生成项目 `AGENTS.md`，正式开工
+### 第 3 步：按需起草项目 `AGENTS.md`（可选）
 
 在同一个主控会话里，按仓库类型复制发送一句（主控会先扫仓库并输出草案给你审核，不会擅自改代码）：
 
@@ -131,32 +132,17 @@ hc templates
 
 > 想先看成品长什么样？可参考脱敏示例：[嵌入式示例](examples/AGENTS.embedded.example.md) · [Web/后端示例](examples/AGENTS.webapp.example.md)。
 
-`AGENTS.md` 确认落盘后，日常开发按任务体量直接一句话驱动即可：
-- **1~2 行小改 / 纯问答**：直接问主控窗，零多余开窗；
-- **多文件功能开发 / 重构**：`按 caliper 多模型流程推进：<你的需求>`；
-- **0->1 重大接口冻结前**：加一句 `先用 codex-arch 3 问挑刺再施工`；
-- **长会话上下文快满**：运行 `scripts/hc-handoff.ps1`（或 `.sh`）一键生成 15 行交接快照，无缝切新窗。
-
-> 更多分屏技巧、思考档位省额口诀与 10 条高频口令，见 **[完整实战手册 docs/USAGE.md](docs/USAGE.md)**。
+日常直接说明目标、约束和验收条件。需要换窗时，可运行 `scripts/hc-handoff.ps1` 或 `scripts/hc-handoff.sh` 生成交接快照。更多口令与分屏技巧见[实战手册](docs/USAGE.md)。
 
 ---
 
 ## 协作流水线全景
 
-```mermaid
-flowchart TD
-    L["主控明确目标，读取项目规则"] --> R{"评估改动范围和风险"}
-    L <-->|"按需调研或评估架构"| S["codex-search / codex-arch"]
-    R -->|"极小且低风险"| T["主控直接修改"]
-    R -->|"常规"| I["codex-impl · medium"]
-    R -->|"高风险"| H["codex-impl-high · high"]
-    I --> A["codex-review 独立只读审查"]
-    H --> B["按项目要求和模型配置独立复核"]
-    T --> G["主控运行构建和测试"]
-    A --> G
-    B --> G
-    G --> D["同步相关文档，汇报结果和未验证项"]
-```
+目标明确时，主控可以直接完成多文件改动并验证。遇到知识缺口、可并行的工作或需要独立判断的风险时，主控再[选择职责和工具](skills/caliper/references/delegation.md)，只传递[必要上下文](skills/caliper/references/context.md)，随依赖和证据变化[调整分工](skills/caliper/references/collaboration.md)。项目规定的审查和验收条件始终有效。
+
+从[工程方法索引](skills/caliper/references/playbooks.md)按需加载诊断、影响分析、方案比较等方法。默认在原目录开发，并行写入时明确文件归属，需要独立副本时再用[隔离与回写](skills/caliper/references/playbooks.md#4-scoped-writes)。主控负责[核验最终集成结果](skills/caliper/references/verification.md)，同步相关文档并说明未验项。
+
+[三组对照实验](benchmarks/README.md)用相同题面对比单模型、基线 Caliper（`ef52b23`）和新版候选。目前提供题目、核验步骤和空记录，尚无实测结论。
 
 ### 可选的只读协作摘要
 
@@ -170,7 +156,7 @@ flowchart TD
 │   ├─ SKILL.md                           # 核心协作骨架（严格 <= 120 行）
 │   ├─ .kit-config / .kit-version         # 老用户零交互静默升级状态（-Reconfigure 重配）
 │   ├─ scripts/                           # hc-spawn / hc-send / hc-handoff 辅助脚本
-│   └─ references/                        # playbooks 路由与原则 + 施工/审查/Arena/诊断简报 + AGENTS 模板
+│   └─ references/                        # 按需加载的工程方法、任务简报与 AGENTS 模板
 ├─ Herdr 模板（Windows: %APPDATA%\herdr-core\templates | Unix: ~/.config/herdr-core/templates）
 │   └─ 按本机已装 CLI 自动选装，切换档位自动清理旧模板
 ├─ Herdr 只读协作摘要（可选，-InstallHerdrUI / --install-herdr-ui）
@@ -180,22 +166,22 @@ flowchart TD
 
         ▲ 运行时组合生效（项目规则 > 全局默认；项目坑永不反写污染全局）
 
-[项目层 · 每个仓库根目录仅需 1 份约 30 行 AGENTS.md]
-└─ (1) 硬红线 <= 15 条  (2) 客观构建/测试门禁  (3) 高危路径清单  (4) 代码->活文档同步映射
+[项目层 · 可选 AGENTS.md]
+└─ 项目约束、构建与测试命令、风险与审查要求、文档同步映射
 ```
 
 ---
 
 ## 4 套设备档位（自动检测，随时切换）
 
-无论本机只有 GPT，还是 Gemini + GPT，或是三厂全齐，向导都会只安装有效模板：
+档位决定可用模板。是否审查及风险分级遵循项目要求。下表以 Codex 实现为例，另开 Codex 窗口可获得新上下文，仍属同源。只有另一家厂商的模型实际审过本次改动，才算跨厂商复核。缺少项目要求的复核时，主控应明确报告缺口。
 
-| 档位 ID | 本机已装 CLI | 常规净室审查 | 高危净室审查（自动适配） | 主控免审集成（可选） |
+| 档位 ID | 本机已装 CLI | 同源审查 | 其他审查选项 | 主控集成（可选） |
 |---|---|---|---|---|
-| **`gemini-gpt`** *(默认推荐)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high`（`high`）+ 主控复核 / 可选 `agy-hydrogen-review` | Antigravity 侧栏动态标题 + `hc` 最小白名单 |
+| **`gemini-gpt`** *(默认推荐)* | Antigravity (Gemini) + Codex (GPT) | `codex-review` | `codex-review-high`（同源 `high`）/ 可选跨厂商 `agy-hydrogen-review` | Antigravity 侧栏动态标题 + `hc` 最小白名单 |
 | **`claude`** *(三厂异构)* | Antigravity + Codex + Claude Code | `codex-review` | 跨厂商 `claude-review`（`plan` 只读） | 同上 |
 | **`gpt-only`** *(纯 GPT)* | 仅 Codex (GPT) | `codex-review` | 独立新窗 `codex-review-high`（`high`，禁 `xhigh`） | Codex `execpolicy` 最小 `hc` 规则 + `~/.codex/AGENTS.md` 3 行自动触发块（适配 Codex `>= 0.176.0`，零 `.gemini` 残留） |
-| **`grok`** *(可选兼容)* | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`low` 无记忆 `plan`，约 2~3min） | Antigravity 侧栏标题 + `hc` 白名单 |
+| **`grok`** *(可选兼容)* | Antigravity + Codex + Grok | `codex-review` | 跨厂商 `grok-review`（`low` 无记忆 `plan`） | Antigravity 侧栏标题 + `hc` 白名单 |
 
 > [!IMPORTANT]
 > **关于 Fast 模式与思考档位**：全部 `codex-*` 模板默认显式启用 Fast 模式（`-c service_tier=priority`），不改动 `~/.codex/config.toml`；需要省额时安装选择关闭（或加 `-DisableFast` / `--no-fast`）即可切回 Standard 档。所有模板均显式锁定沙箱与推理档位，**全线禁止隐式继承 `xhigh`**。
@@ -204,23 +190,9 @@ flowchart TD
 
 ## 真实协作长什么样
 
-这个例子里，施工窗口修改两个文件，主控另行更新文档。耗时和测试结果均为示例。
+沿用模块 A 的超时重试示例。主控发现 A 和 B 共用请求函数，决定只在 A 的调用处重试，并请只读审查者检查 B 的路径。交付说明可以这样写（结果为示例）：
 
-```text
-> 你：按 caliper 多模型流程，给模块 A 补齐超时重试，别影响模块 B。
-
-[主控窗]
-  1. 预检  hc-spawn 启动 codex-search 核对模块 A 调用链与爆炸半径（15s，用完即关）
-  2. 施工  hc-spawn 启动 codex-impl（白名单仅限 module_a.c / test_module_a.c）
-  3. 审查  新开只读 codex-review 扫 git diff -> 报 1 处 P1 重入边界隐患 -> 回修复验 APPROVE
-  4. 终验  主控现场重跑全量构建 + 单元测试 -> Exit 0，并同轮更新 docs/retry.md
-
-[交付摘要 · 强制 4 项]
-  - 修改文件：module_a.c (+28/-6), test_module_a.c (+42/-0), docs/retry.md (+5/-1)
-  - 实跑结果：build EXIT 0 (0E/0W) | unit-test 18/18 PASS
-  - 遗留风险：硬件长稳压测标注 UNVERIFIED（待上板复测）
-  - 文档同步：已同轮同步 docs/retry.md，等待确认提交
-```
+> 已更新 `module_a.c`、`test_module_a.c` 和 `docs/retry.md`。模拟首次超时时，A 发出两次请求，B 仍只发一次。构建和单测退出码均为 0，18 项测试全部通过。硬件长稳测试尚未执行（`UNVERIFIED`）。
 
 ---
 
@@ -229,13 +201,17 @@ flowchart TD
 <details>
 <summary><b>Herdr 窗口角色与思考档位表</b></summary>
 
-| 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
-|---|---|---|---|---|
-| **主控与门禁** | 常驻（1 个） | Antigravity / Codex 主窗 | 调度 `low` · 常规 `medium` · 架构 `high`（禁 `xhigh`） | 明确范围、分配任务、验证结果、审阅文档，获授权后提交 |
-| **并行只读调研** | 一次性 | `codex-search` | `gpt-6.3-astra`（`low` · 只读） | 扫库、爆炸半径预查、根因诊断，只回传精炼摘要 |
-| **0->1 架构挑刺** | 一次性 | `codex-arch` | `gpt-6.3-astra`（`high` · 只读） | 仅不可逆接口冻结前启用，1 轮只问 3 点（硬伤 / 可砍设计 / 扩展锁死） |
-| **主力施工** | 按任务（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`（80% `medium` · 20% `high`） | 按任务范围改代码、补测试并自行验证，并行时由主控协调共享文件 |
-| **净室只读审查** | 一次性 | `codex-review` / 高危模板 | 常规 `medium` · 高危 `high`（**禁 `xhigh`**） | 干净上下文扫 `git diff`，仅报有实证 `P0/P1`，收完即 `hc kill && hc rm` |
+主控对交付负责。以下五种[专业职责](roles/)可按需组合，允许兼任时无需一职一窗。Codex 模板默认使用 `gpt-6.3-astra`。
+
+| 职责 | 模板 | Codex 档位 | 工作范围 |
+|---|---|---|---|
+| 调研 | `codex-search` | `low` | 只读追踪调用方、影响范围和根因证据 |
+| 架构 | `codex-arch` | `high` | 只读比较方案、接口约束与代价 |
+| 实现 | `codex-impl` / `codex-impl-high` | `medium` / `high` | 实现改动、补测试并做针对性验证 |
+| 审查 | `codex-review` / `codex-review-high` 或档位提供的其他模板 | `medium` / `high` | 在新上下文中只读检查实际改动，报告风险、证据和覆盖缺口 |
+| 验证 | `codex-verify` | `medium` | 根据[验证简报](skills/caliper/references/brief-verifier.md)独立执行授权的构建、测试或检查 |
+
+`codex-verify` 使用 `workspace-write`，仅允许写入获准的构建产物、缓存和临时测试文件。不得修改源码、测试、配置或 Git 状态，也不得修复失败或放宽断言。
 
 </details>
 
@@ -253,14 +229,10 @@ caliper/
 ├── docs/USAGE.md                            # 完整实战使用教程、分屏技巧、档位选型与高频口令速查
 ├── skills/caliper/
 │   ├── SKILL.md                             # 全局多模型协作骨架（严格 <= 120 行）
-│   └── references/
-│       ├── playbooks.md                     # 任务类型 Playbook 路由 + 核心原则（先审前提/先减后加/端到端实证/单变量爬山）
-│       ├── brief-implementer.md             # 施工简报（含 Bug 复现、先减后加、单变量爬山与端到端实证）
-│       ├── brief-reviewer.md                # 净室 P0/P1 + Deslop 去噪审查 + 0->1 挑刺 + 双窗 Arena 盲测 PK 简报
-│       ├── brief-diagnostics-and-handoff.md # 只读根因诊断、爆炸半径预查与 15 行换窗交接快照
-│       ├── embedded-agents-template.md      # 嵌入式项目 AGENTS.md 起步模板
-│       └── ledger-and-agents-template.md    # 通用项目 AGENTS.md 与台账模板
-├── herdr-templates/                         # 9 套标准 Herdr 模板（向导按设备自动选装）
+│   └── references/                          # 工程方法、协作指南、任务简报与 AGENTS.md 模板
+├── roles/                                   # 五种专业职责的唯一来源
+├── herdr-templates/                         # 安装器按档位填入角色说明的模板源文件
+├── benchmarks/                              # 三组对照实验
 ├── herdr-ui/                                # 可选 Herdr 只读协作摘要（侧栏、状态栏、预览）
 ├── tests/                                   # 协作摘要与隔离安装回归
 ├── examples/                                # 脱敏 AGENTS.md 实战示例（嵌入式 / Web 后端）

@@ -84,7 +84,9 @@ d = json.loads(lines[-1])
 cur_parent = os.environ.get("HC_TERMINAL_ID", "")
 cur_cwd, admin = sys.argv[1:]
 def local(cwd):
-    if not cwd or Path(cwd) == Path(cur_cwd):
+    if not cwd:
+        return False
+    if Path(cwd) == Path(cur_cwd):
         return True
     return admin and Path(cwd).parent == Path(admin) / "caliper-scopes" and re.fullmatch("[a-f0-9]{32}", Path(cwd).name)
 live = [

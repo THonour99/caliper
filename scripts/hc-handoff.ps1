@@ -58,8 +58,8 @@ if (Get-Command hc -ErrorAction SilentlyContinue) {
             $live = @($lsObj.terminals | Where-Object {
                 $_.state -eq 'live' -and (
                     (-not [string]::IsNullOrWhiteSpace($curParent) -and $_.parent -eq $curParent) -or
-                    ([string]::IsNullOrWhiteSpace($curParent) -and $_.parent -and (
-                        [string]::IsNullOrWhiteSpace($_.cwd) -or $_.cwd -eq $resolvedCwd -or
+                    ([string]::IsNullOrWhiteSpace($curParent) -and $_.parent -and $_.cwd -and (
+                        $_.cwd.Replace('\','/') -eq $resolvedCwd.Replace('\','/') -or
                         ($scopePattern -and $_.cwd.Replace('\','/') -match $scopePattern)))
                 )
             })

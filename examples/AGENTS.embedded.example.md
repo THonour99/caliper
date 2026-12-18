@@ -15,7 +15,9 @@
 4. **头文件即唯一真相**：公共 `.h` 须含 `@brief/@param/@retval` Doxygen 注释，禁止在 Markdown 中重复抄写全量函数原型。
 5. **手册与勘误先行**：改时钟、引脚 AF、DMA、标志清除或状态机恢复前，须先查官方 RM/DS/Errata 并在注释注明章节号。
 
-## 3. 高危路径（命中自动切高危档：`codex-impl-high` + 高危净室审查）
+## 3. 高风险路径与证据
+
+对以下改动安排独立只读复核。复用本项目的构建和板级验证指引，分别记录主机测试、目标编译链接、板上结果。未经授权不操作设备。
 - `firmware/bsp/dma/`、`firmware/bsp/clock/`、`firmware/startup/`、`linker/*.ld`
 - `firmware/app/safety_fsm.c`（安全关键状态机与看门狗联锁）
 - `CMakeLists.txt`、`bootloader/`（构建配置与固件升级交接）

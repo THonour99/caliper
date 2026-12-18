@@ -20,7 +20,7 @@ if (( GUIDE && WAIT_AFTER )); then
   echo '--guide and --wait are mutually exclusive.' >&2
   exit 2
 fi
-if (( $# < 2 )); then
+if (( $# != 2 )); then
   echo 'Usage: hc-send.sh [--no-spill] [--max-spill-chars N] [--wait|--guide] <target> <message>' >&2
   exit 2
 fi
@@ -30,7 +30,7 @@ MESSAGE="$2"
 # WindowsApps may expose a python3 placeholder.
 PYTHON=""
 for candidate in python3 python; do
-  if [[ "$("$candidate" -c 'import sys; print(sys.version_info[0])' 2>/dev/null)" == 3 ]]; then
+  if [[ "$("$candidate" -c 'import sys; print(sys.version_info[0], end="")' 2>/dev/null)" == 3 ]]; then
     PYTHON="$candidate"
     break
   fi
@@ -41,7 +41,7 @@ inspect_response() {
   printf '%s' "$OUT" | "$PYTHON" -c '
 import json, sys
 sys.stdout.reconfigure(newline="\n")
-command, guide, wait = sys.argv[1:]
+command, guide, wait, addr = sys.argv[1:]
 
 def fail(message, code=10):
     print("[hc-send] " + message, file=sys.stderr)
@@ -61,9 +61,8 @@ def status(obj):
         fail("Failed hc response")
     return st
 
-raw = sys.stdin.read()
 try:
-    d = json.loads(raw)
+    d = json.load(sys.stdin.buffer)
 except ValueError:
     fail("Invalid hc JSON")
 st = status(d)
@@ -87,13 +86,15 @@ if wait == "1":
         fail("Missing wait response")
     print(json.dumps(w, separators=(",", ":")))
     final = status(w)
-    if not (started and w.get("reason") == "status" and w.get("ended") is True and final in ("done", "idle")):
+    if not started or w.get("reason") == "not_started":
+        fail("Start unconfirmed. Inspect with hc read " + addr)
+    if not (w.get("reason") == "status" and w.get("ended") is True and final in ("done", "idle")):
         sys.exit(10)
 else:
-    print(raw)
+    print(json.dumps(d, separators=(",", ":")))
     if guide == "0" and not started:
-        fail("Message sent, start unconfirmed. Do not resend. Inspect with hc read.")
-' "$1" "$GUIDE" "$WAIT_AFTER"
+        fail("Start unconfirmed. Inspect with hc read " + addr)
+' "$1" "$GUIDE" "$WAIT_AFTER" "$ADDR"
 }
 
 SPILL=0

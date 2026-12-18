@@ -1,64 +1,21 @@
-# Read-Only Reviewer & Architecture Challenge Brief Templates
+# Review and design briefs
 
-Always run these in a **brand-new, clean, read-only Herdr pane**, and close the pane after collecting results.
-*(Universal read-only, severity rubric, independent-judgment, anti-noise, and no-moving-goalposts rules live in the `*-review*` / `codex-arch` Herdr templates; keep the per-task brief minimal.)*
+Use a fresh, tool-restricted read-only context for independent review. Share the relevant candidate and constraints without the author's verdict.
 
----
-
-## 1. Clean-Room Diff Review Brief (`P0/P1` + Deslop Only)
+## Diff review
 
 ```markdown
-## Scope to Review
-- Target diff: `<git diff command, inline diff, or .diff file path>`
-- Newly created / untracked files (MANDATORY if any—`git diff` omits untracked files unless `git add -N` was run): `<list or none>`
-- Frozen contracts: `<path/to/contract>`
-- Key invariants (`AGENTS.md`, 3-5 bullets max):
-  - <Invariant 1>
-  - <Invariant 2>
-- Review round: `<Round 1 | Re-review of P0/P1 fixes: ...>`
-- Deslop check (flag concrete hits as `P1` with `file:line` + cut/align fix):
-  1. Unsolicited defensive `try/catch` or silent fallback swallowing errors.
-  2. Noise comments restating obvious code or narrating the fix ("fixed X", "added Y").
-  3. Single-use wrapper helpers, unused exports, or unrelated formatting churn.
-  4. Tests that mock away the unit under test just to inflate coverage.
-
-## Output Format
-- Findings only (`P0` blocker / `P1` should fix): `[Severity] path:line — trigger path -> minimal fix`
-- If clean, return `APPROVE` with a 1-line list of verified areas.
+Inspect <baseline and candidate including local changes>. New files to include are <paths>.
+Check <user behavior, public contracts, callers and project invariants>.
+Return the inspected scope and evidence for each material finding, including path, line, trigger, consequence and smallest correction. Separate optional improvements and any gaps. If rechecking, focus on <previous issues and affected behavior>.
 ```
 
----
+See [review](methods/review.md) for severity and stopping criteria. A missing file needed for a decision leaves a gap.
 
-## 2. Critical Architecture Challenge Brief (0->1 / Irreversible Contracts Only)
-
-Use only before freezing a major 0->1 architecture or hard-to-change public contract (`codex-arch`):
+## Architecture or alternatives
 
 ```markdown
-## Draft & Constraints
-- Architecture / contract draft: `<concise summary or file path>`
-- Key project constraints (`AGENTS.md`):
-  - <Constraint 1>
-  - <Constraint 2>
-
-## Scope
-Answer ONLY the 3 template questions (Fatal Flaws / Over-Engineering / Future Lock-In) concisely; do NOT rewrite the proposal.
+Decide <specific expensive choice> under <constraints>. Compare against <current approach or example> using <agreed criteria>. Identify the assumption most likely to change the decision, the impact on callers, and how to verify it. Return a recommendation and residual uncertainty.
 ```
 
----
-
-## 3. Dual-Option Arena Brief (High-Uncertainty Design / Tough Tradeoffs, Read-Only)
-
-Launch **2 independent clean read-only panes** (e.g., `codex-arch` + `claude-review` or 2 `codex-arch` panes with distinct approach biases) on the same problem. Coordinator picks the winner using objective criteria and kills both panes before implementation:
-
-```markdown
-## Problem & Objective Criteria
-- Problem statement: `<1-2 sentences>`
-- Hard constraints (`AGENTS.md` / frozen contracts): `<2-4 bullets>`
-- Assigned angle (optional): `<e.g., Option A: minimal-diff / Option B: zero-dependency>`
-- Evaluation rubric: `<diff surface, failure modes, runtime/memory cost, migration risk>`
-
-## Return ONLY (STRICTLY READ-ONLY, <= 20 lines)
-1. Proposed design & exact file touch list (apply Attack the Premise & Subtract Before You Add first).
-2. Top 2 risks / failure modes and how each is mitigated.
-3. Exact verification plan (Prove It Works: real entry-point / measurable check).
-```
+For [alternatives](methods/alternatives.md) give each independent participant the same inputs. The lead compares evidence and checks the combined proposal.

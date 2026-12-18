@@ -11,6 +11,7 @@ param(
     [switch]$SetupAgyAllowHc,
     [switch]$SetupCodexAllowHc,
     [switch]$SetupCodexAgents,
+    [switch]$InstallHydrogenReview,
     [switch]$InstallHerdrUI,
     [switch]$NoHerdrUI,
     [switch]$Reconfigure,
@@ -155,9 +156,66 @@ function Sync-CaliperUI([bool]$Enabled) {
 $managedTemplates = @(
     'codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-review-high.md',
     'codex-arch.md', 'codex-search.md', 'grok-review.md', 'claude-review.md',
-    'agy-hydrogen-review.md'
+    'agy-hydrogen-review.md', 'codex-verify.md'
 )
+$tplReceipt = Join-Path $tplDst '.caliper-templates.sha256'
+$tplHeader = '# Caliper templates SHA256 v1'
+$previousTemplates = @()
+if (Test-Path -LiteralPath $tplReceipt) {
+    if ([IO.File]::Exists($tplReceipt) -and -not (Test-CaliperLink $tplReceipt)) {
+        $previousTemplates = [IO.File]::ReadAllLines($tplReceipt)
+    }
+    if ($previousTemplates[0] -cne $tplHeader) { throw "Preserved unmanaged template receipt: $tplReceipt" }
+}
+$savedCfg = @{}
+if ([IO.File]::Exists($configFile)) {
+    foreach ($line in [IO.File]::ReadAllLines($configFile)) {
+        if ($line -match '^\s*([A-Z0-9_]+)=(.*)$') { $savedCfg[$matches[1]] = $matches[2].Trim() }
+    }
+}
+$oldProfile = $savedCfg['PROFILE']
+$oldInstall = [IO.File]::Exists((Join-Path $skillDst '.kit-version')) -and
+    $oldProfile -in @('grok', 'claude', 'gemini-gpt', 'gpt-only')
 
+function Test-OwnedTemplate($File) {
+    $path = Join-Path $tplDst $File
+    if (-not [IO.File]::Exists($path) -or (Test-CaliperLink $path)) { return $false }
+    if ($previousTemplates.Count) {
+        $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+        return $previousTemplates -ccontains "$hash  $File"
+    }
+    # Migrate only stock templates for the saved profile, reversing its model/tier substitutions.
+    if (-not ($oldInstall -and $kitRoot) -or $File -eq 'codex-verify.md') { return $false }
+    if ($File -in @('grok-review.md', 'claude-review.md') -and $File -ne "$oldProfile-review.md") { return $false }
+    if ($File -eq 'codex-review-high.md' -and $oldProfile -notin @('gpt-only', 'gemini-gpt')) { return $false }
+    if ($File -eq 'agy-hydrogen-review.md' -and $oldProfile -eq 'gpt-only') { return $false }
+    $manifest = Join-Path $kitRoot 'roles/legacy.sha256'
+    if (-not [IO.File]::Exists($manifest)) { return $false }
+    $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($path)).Replace("`r`n", "`n")
+    if ($File.StartsWith('codex-')) {
+        $model = if ($File -eq 'codex-search.md') { $savedCfg['CODEX_SEARCH_MODEL'] } else { $savedCfg['CODEX_MAIN_MODEL'] }
+        $lines = $text.Split("`n")
+        if (-not $model -or $savedCfg['ENABLE_FAST'] -notin @('0','1') -or $lines.Length -lt 4 -or
+            -not $lines[2].Contains("($model,") -or -not $lines[3].Contains(" -m $model ")) { return $false }
+        $lines[2] = $lines[2].Replace("($model,", '(gpt-6.3-astra,')
+        $lines[3] = $lines[3].Replace(" -m $model ", ' -m gpt-6.3-astra ')
+        if ($savedCfg['ENABLE_FAST'] -eq '0') {
+            if (-not $lines[2].Contains(', Standard,')) { return $false }
+            $lines[2] = $lines[2].Replace(', Standard,', ', Fast,')
+            $lines[3] += ' -c service_tier=priority'
+        }
+        $text = $lines -join "`n"
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
+        $hash = [BitConverter]::ToString($digest).Replace('-', '').ToLowerInvariant()
+        return [IO.File]::ReadAllLines($manifest) -ccontains "$hash  $File"
+    } finally { $sha.Dispose() }
+}
+
+$scriptPath = $MyInvocation.MyCommand.Path
+$kitRoot = if ($scriptPath) { Split-Path -Parent $scriptPath }
 if ($Uninstall) {
     Write-Host "==========================================================" -ForegroundColor Yellow
     Write-Host "  Caliper - Uninstall (Windows)" -ForegroundColor Yellow
@@ -175,12 +233,12 @@ if ($Uninstall) {
     }
     $removed = @()
     foreach ($file in $managedTemplates) {
-        $p = Join-Path $tplDst $file
-        if (Test-Path $p) {
-            Remove-Item -Force $p
+        if (Test-OwnedTemplate $file) {
+            Remove-Item -Force -LiteralPath (Join-Path $tplDst $file)
             $removed += $file
         }
     }
+    if ($previousTemplates.Count) { [IO.File]::Delete($tplReceipt) }
     if ($removed.Count -gt 0) {
         Write-Host ("  [REMOVED] Templates -> {0}" -f ($removed -join ', ')) -ForegroundColor Green
     } else {
@@ -327,9 +385,6 @@ function Complete-Install {
 try {
     Assert-InstallPath $configFile
     # Support both local clone (`.\install.ps1`) and remote one-liner (`irm ... | iex`)
-    $scriptPath = $MyInvocation.MyCommand.Path
-    $kitRoot = if (-not [string]::IsNullOrWhiteSpace($scriptPath)) { Split-Path -Parent $scriptPath } else { $null }
-
     if ([string]::IsNullOrWhiteSpace($kitRoot) -or -not (Test-Path (Join-Path $kitRoot 'skills\caliper\SKILL.md'))) {
         $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("caliper-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
@@ -400,18 +455,7 @@ try {
     }
 
     # Load saved .kit-config for zero-prompt returning-user upgrades (unless -Reconfigure is passed)
-    $savedCfg = @{}
-    $fastUpgrade = $false
-    if ((-not $Reconfigure.IsPresent) -and (Test-Path $configFile)) {
-        foreach ($line in (Get-Content -Path $configFile -Encoding UTF8 -ErrorAction SilentlyContinue)) {
-            if ($line -match '^\s*([A-Z0-9_]+)=(.*)$') {
-                $savedCfg[$matches[1]] = $matches[2].Trim()
-            }
-        }
-        if ($savedCfg.ContainsKey('PROFILE') -and $savedCfg['PROFILE'] -in @('grok', 'claude', 'gemini-gpt', 'gpt-only')) {
-            $fastUpgrade = $true
-        }
-    }
+    $fastUpgrade = -not $Reconfigure -and $oldProfile -in @('grok', 'claude', 'gemini-gpt', 'gpt-only')
 
     $explicitProfile = $PSBoundParameters.ContainsKey('Profile') -or (-not [string]::IsNullOrWhiteSpace($env:CALIPER_PROFILE)) -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_PROFILE))
     $explicitMain    = $PSBoundParameters.ContainsKey('CodexMainModel') -or (-not [string]::IsNullOrWhiteSpace($env:CALIPER_MAIN_MODEL)) -or (-not [string]::IsNullOrWhiteSpace($env:HERDR_KIT_MAIN_MODEL))
@@ -508,8 +552,11 @@ try {
     }
     New-InstallDirectory $tplDst
 
-    foreach ($refFile in (Get-ChildItem -LiteralPath (Join-Path $skillSrc 'references') -Filter '*.md' -File)) {
-        $target = Join-Path $skillDst ('references\' + $refFile.Name)
+    $refs = Join-Path $skillSrc 'references'
+    Assert-InstallTree $refs
+    foreach ($refFile in (Get-ChildItem -LiteralPath $refs -Filter '*.md' -File -Recurse)) {
+        $target = Join-Path $skillDst $refFile.FullName.Substring($skillSrc.Length + 1)
+        New-InstallDirectory ([IO.Path]::GetDirectoryName($target))
         Save-InstallItem $target
         [IO.File]::Copy($refFile.FullName, $target)
     }
@@ -523,19 +570,7 @@ try {
     }
 
     $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
-    $profileBinding = switch ($selectedProfile) {
-        'grok'       { '- **Local profile (`grok` optional 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk review `grok-review` (`low` no-memory `plan`), arch `codex-arch`, search `codex-search` / native read-only research.' }
-        'claude'     { '- **Local profile (`claude` 3-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, high-risk cross-review `claude-review` (`plan` mode), arch `codex-arch`, search `codex-search` / native read-only research.' }
-        'gemini-gpt' { '- **Local profile (`gemini-gpt` 2-vendor)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (GPT `high`, no `xhigh`) + coordinator Gemini final check**, arch `codex-arch`, search `codex-search` / native read-only research.' }
-        'gpt-only'   { '- **Local profile (`gpt-only` clean-room Codex)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (`high`, no `xhigh`)**, arch `codex-arch`, search `codex-search`.' }
-    }
-    $skillText = $skillText.TrimEnd() + "`n`n## 5. Local Machine Profile Binding (Auto-Generated)`n`n$profileBinding`n"
-    Save-InstallItem (Join-Path $skillDst 'SKILL.md')
-    Save-InstallItem $prevVersionFile
-    [System.IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), $skillText, [System.Text.UTF8Encoding]::new($false))
-    [System.IO.File]::WriteAllText($prevVersionFile, ($kitVersion + "`n"), [System.Text.UTF8Encoding]::new($false))
-
-    $baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md')
+    $baseTemplates = @('codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-arch.md', 'codex-search.md', 'codex-verify.md')
     $extraTemplates = switch ($selectedProfile) {
         'grok'       { @('grok-review.md') }
         'claude'     { @('claude-review.md') }
@@ -544,42 +579,73 @@ try {
     }
 
     $selectedTemplates = @($baseTemplates + $extraTemplates)
-    # Preserve and refresh opt-in agy-hydrogen-review.md if user already enabled it on an Antigravity profile
-    if ($selectedProfile -ne 'gpt-only' -and (Test-Path (Join-Path $tplDst 'agy-hydrogen-review.md')) -and (Test-Path (Join-Path $tplSrc 'agy-hydrogen-review.md'))) {
+    if ($selectedProfile -ne 'gpt-only' -and ($InstallHydrogenReview -or (Test-Path -LiteralPath (Join-Path $tplDst 'agy-hydrogen-review.md')))) {
         $selectedTemplates += 'agy-hydrogen-review.md'
     }
-    # Clean up mutually exclusive kit-managed templates from a previous profile switch
+    foreach ($model in @($CodexMainModel, $CodexSearchModel)) {
+        if ($model -cnotmatch '\A[A-Za-z0-9_][A-Za-z0-9_./:+@-]*\z') { throw 'Invalid Codex model ID' }
+    }
     $cleaned = @()
+    $installedTpls = @()
+    $receipt = @($tplHeader)
     foreach ($file in $managedTemplates) {
-        if ($selectedTemplates -notcontains $file) {
-            $stale = Join-Path $tplDst $file
-            if (Test-Path $stale) {
-                Save-InstallItem $stale -Remove
+        $dstPath = Join-Path $tplDst $file
+        if (Test-Path -LiteralPath $dstPath) {
+            if (-not (Test-OwnedTemplate $file)) {
+                Write-Warning "Preserved modified or unmanaged template: $dstPath"
+                continue
+            }
+            if ($file -notin $selectedTemplates) {
+                Save-InstallItem $dstPath -Remove
                 $cleaned += $file
             }
         }
-    }
-
-    $installedTpls = @()
-    foreach ($file in $selectedTemplates) {
-        $srcPath = Join-Path $tplSrc $file
-        $dstPath = Join-Path $tplDst $file
-        $content = Get-Content -Path $srcPath -Raw -Encoding UTF8
-        if ($file -eq 'codex-search.md') {
-            if ($CodexSearchModel -ne 'gpt-6.3-astra') {
-                $content = $content.Replace('gpt-6.3-astra', $CodexSearchModel)
+        if ($file -notin $selectedTemplates) { continue }
+        $content = [IO.File]::ReadAllText((Join-Path $tplSrc $file)).Replace("`r`n", "`n")
+        $role = switch -Wildcard ($file) {
+            'codex-search.md' { 'researcher' }
+            'codex-arch.md'   { 'architect' }
+            'codex-impl*'     { 'engineer' }
+            'codex-verify.md' { 'verifier' }
+            default           { 'reviewer' }
+        }
+        $marker = "<!-- caliper-role: $role -->"
+        $body = [IO.File]::ReadAllText((Join-Path $kitRoot "roles/$role.md")).Replace("`r`n", "`n")
+        if ([string]::IsNullOrWhiteSpace($body) -or $body.Contains('caliper-role:') -or
+            -not $content.EndsWith("`n$marker`n") -or $content.IndexOf('caliper-role:') -ne $content.LastIndexOf('caliper-role:')) {
+            throw "Invalid role or template: $file"
+        }
+        if ($file.StartsWith('codex-')) {
+            $model = if ($file -eq 'codex-search.md') { $CodexSearchModel } else { $CodexMainModel }
+            $content = $content.Replace('gpt-6.3-astra', $model)
+            if ($model -eq 'gpt-6.2-sol') {
+                $content = $content -creplace '(model_reasoning_effort=|, )(medium|high)\b', '${1}low'
             }
-        } elseif ($file.StartsWith('codex-') -and $CodexMainModel -ne 'gpt-6.3-astra') {
-            $content = $content.Replace('gpt-6.3-astra', $CodexMainModel)
+            if (-not $enableFast) {
+                $content = $content.Replace(' -c service_tier=priority', '').Replace(', Fast,', ', Standard,')
+            }
         }
-        if (-not $enableFast -and $file.StartsWith('codex-')) {
-            $content = $content.Replace(' -c service_tier=priority', '')
-            $content = $content.Replace(', Fast,', ', Standard,')
-        }
+        $content = $content.Replace("$marker`n", $body)
         Save-InstallItem $dstPath
-        [System.IO.File]::WriteAllText($dstPath, $content, [System.Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText($dstPath, $content, [Text.UTF8Encoding]::new($false))
+        $hash = (Get-FileHash -LiteralPath $dstPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $receipt += "$hash  $file"
         $installedTpls += $file
     }
+    Save-InstallItem $tplReceipt
+    [IO.File]::WriteAllText($tplReceipt, (($receipt -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+
+    $names = ($installedTpls -replace '\.md$', '') -join ', '
+    $binding = @(
+        '## Local Machine Profile Binding (Auto-Generated)'
+        ''
+        "Local profile ($selectedProfile). Choose by goal and permissions from the managed templates ($names)."
+        'Use verification only for authorized checks. Review stays read-only. For high-risk work, a fresh same-vendor review remains same-vendor. Only an actual review by a different provider counts as heterogeneous. Report any required check that is unavailable.'
+    ) -join "`n"
+    Save-InstallItem (Join-Path $skillDst 'SKILL.md')
+    Save-InstallItem $prevVersionFile
+    [IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), ($skillText.TrimEnd() + "`n`n$binding`n"), [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($prevVersionFile, ($kitVersion + "`n"), [Text.UTF8Encoding]::new($false))
 
     Write-Host "  [OK] Skill     -> $skillDst" -ForegroundColor Green
     Write-Host ("  [OK] Templates -> {0} ({1})" -f $tplDst, ($installedTpls -join ', ')) -ForegroundColor Green
@@ -945,7 +1011,7 @@ print(", ".join(changed))
             Assert-InstallPath $codexAgentsPath
             $triggerBlock = @(
                 '<!-- caliper:start -->',
-                'In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).',
+                'In Herdr (`$HC_TERMINAL_ID` set), consult `~/.agents/skills/caliper/SKILL.md` for engineering changes, diagnosis, design, review or coordination. Choose assistance by goal, risk and project rules. Handle routine builds and simple questions directly.',
                 '<!-- caliper:end -->'
             ) -join "`n"
             $existingLines = if (Test-Path -LiteralPath $codexAgentsPath) { @(Get-Content -LiteralPath $codexAgentsPath -Encoding UTF8) } else { @() }

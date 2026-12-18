@@ -12,7 +12,9 @@ WINDOWS = os.name == 'nt'
 
 
 def fake(args):
-    assert args[0] == 'run' and '--bg' in args
+    with open(Path.cwd().parent / 'calls', 'a', encoding='utf-8') as log:
+        print(args[0], file=log)
+    assert args[:4] == ['run', '--bg', '--json', '--name'] and '--timeout' not in args
     cwd = Path(args[args.index('--cwd') + 1])
     labels = [args[i + 1] for i, arg in enumerate(args) if arg == '--label']
     assert 'caliper.role=impl' in labels and 'edit' in args[-1]
@@ -27,11 +29,17 @@ def exercise(base, ps):
     repo, tools = base / 'sample repo', base / 'tools'
     repo.mkdir()
     tools.mkdir()
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('GIT_', 'HC_'))}
+    env = {k: v for k, v in os.environ.items() if k.upper() in
+           ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'SYSTEMDRIVE', 'OS')}
+    env.update(APPDATA=str(base), LOCALAPPDATA=str(base), GIT_CONFIG_NOSYSTEM='1', PYTHONDONTWRITEBYTECODE='1')
     env.update(HOME=str(base), USERPROFILE=str(base), TMPDIR=str(base), TEMP=str(base), TMP=str(base),
                TEST_PYTHON=sys.executable, TEST_DRIVER=str(Path(__file__).resolve()),
                GIT_CONFIG_GLOBAL=os.devnull, GIT_CEILING_DIRECTORIES=str(base), HC_SESSION='scope-test')
-    env['PATH'] = str(tools) + os.pathsep + env['PATH']
+    paths = [tools, Path(shutil.which('git')).parent, Path(sys.executable).parent]
+    if WINDOWS:
+        paths.append(Path(env['SYSTEMROOT']) / 'System32')
+    else:
+        paths.extend(['/usr/bin', '/bin'])
     if ps:
         (tools / 'hc.cmd').write_bytes(b'@"%TEST_PYTHON%" -B "%TEST_DRIVER%" fake %*\r\n')
         prefix = ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
@@ -43,17 +51,22 @@ def exercise(base, ps):
         if WINDOWS:
             cygpath = Path(shutil.which('cygpath') or Path(shutil.which('git')).parents[1] / 'usr/bin/cygpath.exe')
             bash = str(cygpath.with_name('bash.exe'))
+            paths.insert(1, cygpath.parent)
         (tools / 'hc').write_bytes(b'#!/bin/sh\nexec "$TEST_PYTHON" -B "$TEST_DRIVER" fake "$@"\n')
         (tools / 'hc').chmod(0o755)
         prefix = [bash, str(ROOT / 'scripts/hc-spawn.sh')]
         task = ['fix', str(repo), 'codex-impl', 'edit']
         isolate, whitelist = ['--isolate'], ['--whitelist', 'source file']
+    env['PATH'] = os.pathsep.join(map(str, paths))
     source = repo / 'source file'
+    calls = base / 'calls'
 
     def launch(options, expected=0):
+        calls.write_text('')
         source.write_bytes(b'local change')
         result = subprocess.run(prefix + options + task, cwd=repo, env=env, capture_output=True, timeout=30)
         assert result.returncode == expected, (result.returncode, result.stdout, result.stderr)
+        assert calls.read_text().splitlines() == ([] if expected else ['run'])
         if expected:
             assert source.read_bytes() == b'local change' and not result.stdout
             return
@@ -84,5 +97,5 @@ if __name__ == '__main__':
         fake(sys.argv[2:])
     else:
         for ps in ([False, True] if WINDOWS else [False]):
-            with tempfile.TemporaryDirectory(dir=ROOT, prefix='.scope-dispatch-') as folder:
+            with tempfile.TemporaryDirectory(prefix='scope-dispatch-') as folder:
                 exercise(Path(folder), ps)

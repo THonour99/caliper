@@ -13,7 +13,7 @@ def exercise(base, ps):
     home, app, temp, tools, kit = (base / n for n in ('home', 'custom app', 'tmp', 'bin', 'kit'))
     for folder in (home, temp, tools, kit, home / 'appdata', home / 'local'):
         folder.mkdir()
-    for name in ('skills', 'scripts', 'herdr-templates', 'herdr-ui'):
+    for name in ('skills', 'scripts', 'roles', 'herdr-templates', 'herdr-ui'):
         shutil.copytree(ROOT / name, kit / name)
     for name in ('VERSION', 'install.sh', 'install.ps1'):
         shutil.copyfile(ROOT / name, kit / name)
@@ -70,10 +70,20 @@ def exercise(base, ps):
         for rel in files:
             assert (app / rel).read_bytes() == (ui / rel).read_bytes(), rel
 
+    refs = kit / 'skills/caliper/references'
+    nested = refs / 'methods/deeper/test case.md'
+    nested.parent.mkdir(parents=True)
+    nested.write_bytes(b'nested\n')
     run(0, yes)
+    installed = skill / 'references'
+    assert (installed / 'methods').is_dir()
+    assert {p.relative_to(installed): p.read_bytes() for p in installed.rglob('*.md')} == {
+        p.relative_to(refs): p.read_bytes() for p in refs.rglob('*.md')}
+    nested.unlink()
     assert not app.exists()
     config.write_bytes(b'PROFILE=gpt-only\r\n')
     run(0)
+    assert not (installed / nested.relative_to(refs)).exists()
     assert not app.exists()
     run(1, on, value='0')
     check_files()

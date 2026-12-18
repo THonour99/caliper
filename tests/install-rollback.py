@@ -32,7 +32,7 @@ class Rollback(unittest.TestCase):
         self.kit, self.home, tools, self.temp = (base / n for n in ('kit', 'test home', 'bin', 'tmp'))
         for folder in (self.kit, self.home, tools, self.temp):
             folder.mkdir()
-        for name in ('skills', 'scripts', 'herdr-templates', 'herdr-ui'):
+        for name in ('skills', 'scripts', 'roles', 'herdr-templates', 'herdr-ui'):
             shutil.copytree(ROOT / name, self.kit / name)
         for name in ('VERSION', 'install.sh', 'install.ps1'):
             shutil.copyfile(ROOT / name, self.kit / name)
@@ -71,7 +71,7 @@ class Rollback(unittest.TestCase):
                 env['PATH'] = str(tools) + ':/usr/bin:/bin'
             # Keep the Python branch deterministic even when /usr/bin/node exists.
             if not WINDOWS and Path('/usr/bin/node').exists():
-                for name in ('awk', 'cat', 'chmod', 'cmp', 'cp', 'dirname', 'grep', 'head', 'mkdir',
+                for name in ('awk', 'cat', 'chmod', 'cmp', 'cp', 'dirname', 'find', 'grep', 'gzip', 'head', 'mkdir', 'tar',
                              'mktemp', 'mv', 'rm', 'rmdir', 'sed', 'sha256sum', 'shasum', 'stat', 'tr'):
                     if shutil.which(name):
                         (tools / name).symlink_to(shutil.which(name))
@@ -140,7 +140,7 @@ class Rollback(unittest.TestCase):
 
     def upgrade(self):
         self.install(False)
-        for path in (self.legacy / 'scripts/old.sh', self.skill / 'references/obsolete.md',
+        for path in (self.legacy / 'scripts/old.sh', self.skill / 'references/methods/deeper/obsolete.md',
                      self.skill / 'mine', self.tpl / 'grok-review.md', self.tpl / 'custom.md',
                      self.agy / 'settings.json.bak', self.codex / 'rules/herdr-multi-model-kit.rules',
                      self.codex / 'rules/caliper.rules', self.codex / 'AGENTS.md',
@@ -165,6 +165,12 @@ class Rollback(unittest.TestCase):
         fail = 'throw "late failure"' if self.ps else 'echo "late failure" >&2; exit 17'
         entry.write_bytes(text.replace(marker, fail + '\n' + marker).encode('ascii'))
         self.assertIn('late failure', self.install(True))
+
+    def missing_role(self):
+        self.install(False)
+        (self.kit / 'roles/verifier.md').unlink()
+        self.env['CALIPER_MAIN_MODEL'] = 'new-model'
+        self.assertIn('verifier.md', self.install(True))
 
     def bad_settings(self):
         self.agy.mkdir(parents=True)
@@ -227,7 +233,7 @@ class Rollback(unittest.TestCase):
 
     def test_rollback(self):
         for ps in ([True, False] if WINDOWS else [False]):
-            for case in (self.fresh, self.upgrade, self.bad_settings, self.redirected, self.hard_link,
+            for case in (self.fresh, self.upgrade, self.missing_role, self.bad_settings, self.redirected, self.hard_link,
                          self.read_only if ps else self.interrupted, self.blocked_restore):
                 with self.subTest(ps=ps, case=case.__name__):
                     self.exercise(ps, case)

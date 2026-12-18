@@ -18,6 +18,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAX_SKILL_LINES = 120
+TEMPLATE_ROLES = {
+    "codex-search": "researcher", "codex-arch": "architect",
+    "codex-impl": "engineer", "codex-impl-high": "engineer", "codex-verify": "verifier",
+    "codex-review": "reviewer", "codex-review-high": "reviewer", "grok-review": "reviewer",
+    "claude-review": "reviewer", "agy-hydrogen-review": "reviewer",
+}
 
 
 def check_no_bom(errors):
@@ -31,6 +37,8 @@ def check_no_bom(errors):
         *sorted((REPO_ROOT / "scripts").glob("*.ps1")),
         *sorted((REPO_ROOT / "scripts").glob("*.sh")),
         *sorted((REPO_ROOT / "herdr-templates").glob("*.md")),
+        *sorted((REPO_ROOT / "roles").glob("*.md")),
+        *sorted((REPO_ROOT / "skills/caliper/references").rglob("*.md")),
         *sorted((REPO_ROOT / "herdr-ui").rglob("*.json")),
         *sorted((REPO_ROOT / "herdr-ui").rglob("*.js")),
     ]
@@ -64,9 +72,13 @@ def check_ps1_ascii(errors):
 def check_templates(errors):
     tpl_dir = REPO_ROOT / "herdr-templates"
     files = sorted(tpl_dir.glob("*.md"))
-    if not files:
-        errors.append("[TEMPLATES] No templates found in herdr-templates/.")
-        return
+    for name in sorted(TEMPLATE_ROLES.keys() - {p.stem for p in files}):
+        errors.append(f"[TEMPLATE] Missing herdr-templates/{name}.md")
+    for role in sorted(set(TEMPLATE_ROLES.values())):
+        path = REPO_ROOT / "roles" / f"{role}.md"
+        body = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if "caliper-role:" in body or not all(word in body for word in ("completed", "partial", "blocked")):
+            errors.append(f"[ROLE] Missing or invalid role body or result states in roles/{role}.md")
 
     for path in files:
         rel = path.relative_to(REPO_ROOT).as_posix()
@@ -100,32 +112,35 @@ def check_templates(errors):
                 f"[TEMPLATE] {rel}: frontmatter name '{fields.get('name')}' != filename '{path.stem}'."
             )
 
+        role = TEMPLATE_ROLES.get(path.stem)
+        marker = f"<!-- caliper-role: {role} -->\n"
+        if not role or text.count("caliper-role:") != 1 or not text[m.end():].endswith("\n" + marker):
+            errors.append(f"[TEMPLATE] {rel}: expected one final role marker for {role}.")
+        # Check role permissions without duplicating the templates' model choices.
         cmd = fields.get("command", "")
-        if cmd.startswith("codex "):
-            if "--no-daemon" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: codex command must include '--no-daemon'.")
-            if "model_reasoning_effort=" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: codex command must explicitly pass model_reasoning_effort.")
-            if "-c service_tier=priority" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: default codex template must include '-c service_tier=priority'.")
-            if any(tag in path.stem for tag in ("review", "arch", "search")):
-                if "--sandbox read-only" not in cmd:
-                    errors.append(f"[TEMPLATE] {rel}: read-only codex template must include '--sandbox read-only'.")
-            elif "--sandbox workspace-write" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: codex impl template must include '--sandbox workspace-write'.")
-        elif cmd.startswith("grok "):
-            for req in ("--no-subagents", "--no-memory", "--permission-mode plan", "--reasoning-effort"):
-                if req not in cmd:
-                    errors.append(f"[TEMPLATE] {rel}: grok review template missing '{req}'.")
-        elif cmd.startswith("claude "):
-            for req in ("--permission-mode plan", "--effort ", "--disallowedTools "):
-                if req not in cmd:
-                    errors.append(f"[TEMPLATE] {rel}: claude review template missing '{req}'.")
-        elif cmd.startswith("agy "):
-            if "--model " not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: agy template missing '--model '.")
-            if any(tag in path.stem for tag in ("review", "arch", "search")) and "--mode plan" not in cmd:
-                errors.append(f"[TEMPLATE] {rel}: read-only agy template missing '--mode plan'.")
+        provider = path.stem.split("-", 1)[0]
+        if provider == "codex":
+            sandbox = "workspace-write" if role in ("engineer", "verifier") else "read-only"
+            modes = re.findall(r"(?:^|\s)(?:--sandbox|-s)(?:=|\s+)(\S+)", cmd)
+            if modes != [sandbox]:
+                errors.append(f"[TEMPLATE] {rel}: expected one {sandbox} sandbox.")
+        effort_option = {"codex": "model_reasoning_effort", "grok": "--reasoning-effort", "claude": "--effort"}
+        if provider in effort_option:
+            levels = re.findall(rf"(?:^|\s){effort_option[provider]}(?:=|\s+)(\S+)", cmd)
+            if len(levels) != 1 or levels[0] not in ("low", "medium", "high"):
+                errors.append(f"[TEMPLATE] {rel}: expected one explicit effort level (low, medium or high).")
+        required = {
+            "codex": ("--no-daemon", "-m", "-c service_tier=priority"),
+            "grok": ("--no-subagents", "--no-memory", "--permission-mode plan"),
+            "claude": ("--permission-mode plan", "--disallowedTools Agent,Edit,Write,NotebookEdit"),
+            "agy": ("--mode plan", "--model"),
+        }
+        if not cmd.startswith(provider + " ") or any(
+            f" {flag} " not in f" {cmd} " for flag in required.get(provider, ())
+        ):
+            errors.append(f"[TEMPLATE] {rel}: missing required {provider} launch options.")
+        if path.stem == "agy-hydrogen-review" and "NO SHELL COMMANDS" not in text[m.end():]:
+            errors.append(f"[TEMPLATE] {rel}: missing no-shell restriction.")
 
 
 def check_skill_cap(errors):
