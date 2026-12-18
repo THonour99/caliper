@@ -36,6 +36,8 @@
 4. Windows 下自动检查 `sh.exe` 并在需要时提示加入用户 `PATH`；
 5. 若检测到本机安装了 Antigravity 且未选择 `gpt-only`，可选一键配置 **Herdr 动态会话标题同步**（替代 `1/2/3` 数字标签）与 **`hc` + 只读 `git` 最小白名单**（自动备份 `settings.json.bak`）；若选择 `gpt-only`（或显式传 `-SetupCodexAllowHc` / `-SetupCodexAgents`），可选一键写入 `~/.codex/rules/caliper.rules` 放行 Codex 主控调用 `hc` 协作子命令（自动排除 `server/exec/file`，且不碰 `.gemini`）及 `~/.codex/AGENTS.md` 3 行受管自动触发块（适配 Codex `>= 0.176.0`）。
 
+启用 Antigravity 白名单时，安装器移除已知的旧版 Git 宽泛规则，保留自定义规则。Git 仅为固定查询添加普通 `command` 权限，例如 `git status --short`、`git diff --stat`、`git branch --show-current` 和 `git tag --list`。其他参数和沙箱外执行仍由宿主审批。未启用该选项时不会主动清理既有设置。常规升级切换到 `gpt-only` 时保留原授权选择，暂不修改 `.gemini`，旧规则可能继续有效。切回 Antigravity 后会按保存的选择迁移。若旧版已丢失该偏好，需重跑安装器并指定 `-SetupAgyAllowHc` 或 `--setup-agy-allow-hc`。安装或升级失败时留意回滚输出，若恢复失败，保留提示中的备份以便手动恢复。
+
 ### 2.2 一键切换档位（如切到全 GPT `gpt-only`）
 
 重跑安装命令并指定目标档位即可；脚本会**自动删除旧档位遗留的互斥模板**，不会留下垃圾文件：
@@ -110,8 +112,8 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 
 ### 场景 A：常规功能开发 / Bug 修复（80% 日常）
 1. **重调研外包**：需要摸排多个文件或调用链时，主控派 `codex-search`（`low`）扫完回传精炼摘要，避免撑爆主控上下文。
-2. **主控定范围**：主控确认目标、文件白名单与参考样板文件。
-3. **施工闭环**：派 `codex-impl`（`medium`）在白名单内改代码、补核心单测，并在子窗内自闭环编译/单测试错。
+2. 主控说明目标、约束与验收方法。需要精确分工时再列出文件。
+3. `codex-impl`（`medium`）在原工程中选择相关文件、修改代码、补测试，直接使用工程已有的编译和测试环境。
 4. **净室审查**：新开一次性只读 `codex-review`（`medium`）扫 `git diff`，仅报有实证的 `P0/P1`（含明显过度设计与凑数测试拦截），确认无问题返回 `APPROVE` 后立即关窗。
 5. **实证交付**：主控亲自跑一遍构建/单测核对原始退出码、对照 `AGENTS.md` 同步活文档（大文档可列要点交 `codex-impl` 落盘再审 diff），经你授权后显式 `git add <paths> && git commit`。
 
@@ -120,11 +122,26 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh \
 2. **高危施工**：命中项目 `AGENTS.md` 高危目录（如 DMA/IRQ/锁/鉴权/迁移/核心支付）时，派 `codex-impl-high`（`high`）施工。
 3. **高危净室审查**：按本机档位自动走 `codex-review-high`（+ 主控 Gemini 异构终审一眼）或跨厂商 `claude-review`；两轮未收敛时由主控列出代码证据与分歧交你拍板。
 
+### 派工和续发回执
+
+`hc-spawn` 将标签和首条任务一起交给 `hc run --bg`。默认直接使用传入的工程目录，无需 Git、文件清单或回写。Bash 辅助脚本用 Python 3 解析回执。示例假设当前目录为 Caliper 仓库，`fix` 是本次创建的窗口名。
+
+```powershell
+.\scripts\hc-spawn.ps1 -Name fix -Cwd $PWD.Path -Template codex-impl -Prompt '修复交接摘要计数并验证'
+# 仅在 fix 仍在工作时补充要求
+.\scripts\hc-send.ps1 -Guide -Target fix -Message '同时覆盖空列表'
+# 上一轮结束后另派任务，等待新的轮次
+.\scripts\hc-send.ps1 -Wait -Target fix -Message '复查并列出验证结果'
+```
+
+- 同一窗口由一个主控派新任务。`hc-send` 预检发现 `working` 就拒发，`idle` 用 `--if idle` 原子检查。`hc 0.1.23` 不支持 `--if done`，对 `done` 窗口预检后直接发送，若多人同时派发可能串入另一轮。`--wait` / `-Wait` 使用 `hc send --wait`，输出原生 `wait` 对象。收到 `message`、`timeout` 或 `not_started` 时查看返回原因，按需用 `hc wait` 继续等待。
+- 补充当前任务用 `hc send --if working fix '同时覆盖空列表'` 或 `hc-send.sh --guide fix '同时覆盖空列表'`。`--guide` 与 `--wait` 互斥。窗口已空闲时原生条件发送会拒绝，成功发送也不代表已采纳。具体引导行为取决于终端内的程序。
+- 辅助脚本的 9 表示阻塞或未送达，10 表示条件不符、未确认或等待提前返回，11 表示窗口退出。原生非零退出码直接透传。未确认时先用 `hc read` 查看现场。远端长消息或多行续发可用 `--no-spill` / `-NoSpill` 内联发送。
+
 ### 场景 C：多模块并行提速（结合 `hc` 原生原语）
-当 2~3 个子任务的文件白名单**严格不重叠**时，主控可同时派 2~3 个 `codex-impl` 并行施工：
-- 同厂、短平快的只读调研/单点读库优先用宿主原生只读 Subagent（零终端开销），跨厂商异构审查、独立写沙箱施工或需要右侧分屏盯屏时才开 Herdr `hc` 子窗；
-- 并行子窗严禁触碰共享工程配置文件、全局注册表及共用构建目录；主控可用 `hc label <t> role=impl` 标记角色，并用 `hc wait --children all` 零轮询统一等待收口；
-- 所有子窗完工汇报后，由主控窗核对 `git status --short`（新建未跟踪文件用 `git add -N` 纳入 `git diff` 避免漏审），再串行跑全量构建与测试。
+- 文件互不重叠时可并行施工。`--whitelist` / `-Whitelist` 可选，用逗号分隔相对路径，作为任务约定传入提示和标签。在原目录施工时不会强制限制文件写入。
+- 主控协调共享配置和构建目录，用 `hc wait --children all` 等待，检查各窗结论与实际差异。交接摘要最多显示 15 条 Git 状态记录，`(+N more)` 表示还有 N 条未列出。
+- 只有 `--isolate --whitelist` / `-Isolate -Whitelist` 才准备独立副本，需要 Git 和 Python 3.8+。副本不包含被忽略的依赖和 Git 历史。记录标准错误中的 `CALIPER_SCOPE`，子窗退出后按[副本检查与回写流程](../skills/caliper/references/playbooks.md#4-scoped-writes) 检查并回写。准备失败会停止派工，原目录保持不变。
 
 ### 场景 D：疑难 Bug 排错 / 性能优化 / 高不确定性方案 PK
 - **疑难 Bug 排错（先查根因再动笔）**：先派只读 `codex-search` / `codex-review` 按 `brief-diagnostics-and-handoff.md` 列假设并拿代码/日志证据定位根因，确认后再派 `codex-impl` 补失败回归用例并做最小修复，杜绝“猜一版改改看”。

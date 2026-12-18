@@ -59,6 +59,7 @@ function Test-CaliperLink($Path) {
 function Sync-CaliperUI([bool]$Enabled) {
     $hasReceipt = Test-Path -LiteralPath $uiReceipt -PathType Leaf
     if (-not ($Enabled -or $previousUI -or $hasReceipt)) { return }
+    if (-not $Uninstall) { Assert-InstallPath $herdrAppHome -Directory }
     foreach ($path in @($uiReceipt, $herdrAppHome, (Join-Path $herdrAppHome 'mods'), (Join-Path $herdrAppHome 'layouts'))) {
         if (Test-CaliperLink $path) {
             Write-Warning "Skipping linked Herdr UI path: $path"
@@ -117,7 +118,7 @@ function Sync-CaliperUI([bool]$Enabled) {
                 continue
             }
             if (-not $install) {
-                [IO.File]::Delete($dst)
+                if ($Uninstall) { [IO.File]::Delete($dst) } else { Save-InstallItem $dst -Remove }
                 Write-Host "  [REMOVED] Herdr UI -> $dst"
                 continue
             }
@@ -125,10 +126,11 @@ function Sync-CaliperUI([bool]$Enabled) {
         if ($install) {
             $newHash = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($newHash -ne $hash) {
-                [IO.Directory]::CreateDirectory($parent) | Out-Null
+                New-InstallDirectory $parent
+                Save-InstallItem $dst
                 $tmp = Join-Path $parent ([IO.Path]::GetRandomFileName())
-                [IO.File]::Copy($src, $tmp)
                 try {
+                    [IO.File]::Copy($src, $tmp)
                     if ($hash) { [IO.File]::Replace($tmp, $dst, [NullString]::Value) }
                     else { [IO.File]::Move($tmp, $dst) }
                 } finally { [IO.File]::Delete($tmp) }
@@ -137,6 +139,7 @@ function Sync-CaliperUI([bool]$Enabled) {
         }
     }
     if ($Enabled) {
+        Save-InstallItem $uiReceipt
         $tmp = Join-Path $herdrAppHome ([IO.Path]::GetRandomFileName())
         try {
             [IO.File]::WriteAllText($tmp, (($receipt -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
@@ -146,7 +149,7 @@ function Sync-CaliperUI([bool]$Enabled) {
         Write-Host "  [UI] Synced read-only Herdr UI -> $herdrAppHome"
         Write-Host '       Switch layout anytime: herdr-app do layout.switch --name caliper'
     } elseif ($hasReceipt) {
-        [IO.File]::Delete($uiReceipt)
+        if ($Uninstall) { [IO.File]::Delete($uiReceipt) } else { Save-InstallItem $uiReceipt -Remove }
     }
 }
 $managedTemplates = @(
@@ -231,7 +234,98 @@ if ($Uninstall) {
     return
 }
 
+# Keep the originals beside the destinations. Renames preserve security
+# descriptors, metadata and legacy trees even if the temp drive is full.
+$undo = New-Object System.Collections.Stack
+$committed = $false
+$pendingPath = $null
+
+function Assert-InstallPath([string]$Path, [switch]$Directory) {
+    $part = $Path
+    while ($part) {
+        if (Test-CaliperLink $part) { throw "Refusing linked path: $part" }
+        $part = [IO.Path]::GetDirectoryName($part)
+    }
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item -and ($item.PSIsContainer -ne $Directory.IsPresent -or $item.LinkType)) {
+        throw "Refusing unexpected type or hard link: $Path"
+    }
+}
+
+# PS 5.1 recursive deletion must never descend through a junction.
+function Assert-InstallTree([string]$Path) {
+    foreach ($child in (Get-ChildItem -LiteralPath $Path -Force)) {
+        if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Refusing linked path: $($child.FullName)" }
+        if ($child.PSIsContainer) { Assert-InstallTree $child.FullName }
+    }
+}
+
+function New-InstallDirectory([string]$Path) {
+    Assert-InstallPath $Path -Directory
+    if ([IO.Directory]::Exists($Path)) { return }
+    New-InstallDirectory ([IO.Path]::GetDirectoryName($Path))
+    [IO.Directory]::CreateDirectory($Path) | Out-Null
+    $undo.Push(@{ Path = $Path; Kind = 'Directory' })
+}
+
+function Save-InstallItem([string]$Path, [switch]$Tree, [switch]$Remove) {
+    Assert-InstallPath $Path -Directory:$Tree
+    if (-not $Tree -and [IO.File]::Exists($Path) -and
+        ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReadOnly)) {
+        throw "Refusing read-only file: $Path"
+    }
+    $entry = @{ Path = $Path; Kind = 'File' }
+    if ($Tree) {
+        $entry.Kind = 'Tree'
+        if ([IO.Directory]::Exists($Path)) { Assert-InstallTree $Path }
+    }
+    if ([IO.File]::Exists($Path) -or [IO.Directory]::Exists($Path)) {
+        $entry.Backup = Join-Path ([IO.Path]::GetDirectoryName($Path)) ('.caliper-rollback-' + [guid]::NewGuid().ToString('N'))
+        if ($Tree) {
+            [IO.Directory]::Move($Path, $entry.Backup)
+        } else {
+            [IO.File]::Move($Path, $entry.Backup)
+        }
+    }
+    $undo.Push($entry)
+    if ($entry.Backup -and -not ($Tree -or $Remove)) {
+        [IO.File]::Copy($entry.Backup, $Path)
+        Set-Acl -LiteralPath $Path -AclObject (Get-Acl -LiteralPath $entry.Backup)
+    }
+}
+
+function Complete-Install {
+    if (-not $committed -and $undo.Count) { Write-Warning '[ROLLBACK] Restoring installer changes...' }
+    foreach ($entry in $undo) {
+        $path = $entry.Path
+        $backup = $entry.Backup
+        try {
+            if ($backup) { Assert-InstallPath $backup -Directory:($entry.Kind -eq 'Tree') }
+            if ($committed) {
+                if ($backup -and $entry.Kind -eq 'Tree') { Assert-InstallTree $backup }
+                if ($backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+                continue
+            }
+            Assert-InstallPath $path -Directory:($entry.Kind -ne 'File')
+            if ($entry.Kind -eq 'Directory') {
+                [IO.Directory]::Delete($path)
+            } elseif ($entry.Kind -eq 'Tree') {
+                if ($backup) { [IO.Directory]::Move($backup, $path) }
+            } elseif (-not $backup) {
+                [IO.File]::Delete($path)
+            } else {
+                if (-not [IO.File]::Exists($backup)) { throw 'Missing backup' }
+                [IO.File]::Delete($path)
+                [IO.File]::Move($backup, $path)
+            }
+        } catch {
+            Write-Warning "Install cleanup incomplete: $path (backup: $backup) $_"
+        }
+    }
+}
+
 try {
+    Assert-InstallPath $configFile
     # Support both local clone (`.\install.ps1`) and remote one-liner (`irm ... | iex`)
     $scriptPath = $MyInvocation.MyCommand.Path
     $kitRoot = if (-not [string]::IsNullOrWhiteSpace($scriptPath)) { Split-Path -Parent $scriptPath } else { $null }
@@ -400,7 +494,7 @@ try {
     $legacyVersionFile = Join-Path $legacySkillDst '.kit-version'
     $prevVersion = if (Test-Path $prevVersionFile) { (Get-Content -Path $prevVersionFile -Raw -Encoding UTF8).Trim() } elseif (Test-Path $legacyVersionFile) { (Get-Content -Path $legacyVersionFile -Raw -Encoding UTF8).Trim() } elseif ($isUpgrade) { 'pre-1.0.2' } else { '' }
     if ($hasLegacySkill) {
-        Remove-Item -Recurse -Force $legacySkillDst
+        Save-InstallItem $legacySkillDst -Tree
         Write-Host "  [MIGRATE] Removed legacy skill 'hc-multi-model-dev' ($prevVersion) -> installing 'caliper' ($kitVersion)." -ForegroundColor Cyan
     } elseif ($isUpgrade) {
         Write-Host "  [UPGRADE] Updating caliper ($prevVersion -> $kitVersion) with clean references/scripts sync." -ForegroundColor Cyan
@@ -409,18 +503,22 @@ try {
     # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
     foreach ($sub in @('references', 'scripts')) {
         $subPath = Join-Path $skillDst $sub
-        if (Test-Path $subPath) {
-            Remove-Item -Recurse -Force $subPath
-        }
+        Save-InstallItem $subPath -Tree
+        New-InstallDirectory $subPath
     }
-    New-Item -ItemType Directory -Force -Path (Join-Path $skillDst 'references'), (Join-Path $skillDst 'scripts') | Out-Null
-    New-Item -ItemType Directory -Force -Path $tplDst | Out-Null
+    New-InstallDirectory $tplDst
 
-    Copy-Item -Path (Join-Path $skillSrc 'references\*.md') -Destination (Join-Path $skillDst 'references\') -Force
-    foreach ($helperName in @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh', 'hc-report.py')) {
+    foreach ($refFile in (Get-ChildItem -LiteralPath (Join-Path $skillSrc 'references') -Filter '*.md' -File)) {
+        $target = Join-Path $skillDst ('references\' + $refFile.Name)
+        Save-InstallItem $target
+        [IO.File]::Copy($refFile.FullName, $target)
+    }
+    foreach ($helperName in @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh', 'hc-report.py', 'hc-scope.py')) {
         $srcHelper = Join-Path $kitRoot ("scripts\$helperName")
         if (Test-Path $srcHelper) {
-            Copy-Item -Path $srcHelper -Destination (Join-Path $skillDst ("scripts\$helperName")) -Force
+            $target = Join-Path $skillDst ("scripts\$helperName")
+            Save-InstallItem $target
+            [IO.File]::Copy($srcHelper, $target)
         }
     }
 
@@ -432,6 +530,8 @@ try {
         'gpt-only'   { '- **Local profile (`gpt-only` clean-room Codex)**: impl `codex-impl` / `codex-impl-high`, regular review `codex-review`, **high-risk review `codex-review-high` (`high`, no `xhigh`)**, arch `codex-arch`, search `codex-search`.' }
     }
     $skillText = $skillText.TrimEnd() + "`n`n## 5. Local Machine Profile Binding (Auto-Generated)`n`n$profileBinding`n"
+    Save-InstallItem (Join-Path $skillDst 'SKILL.md')
+    Save-InstallItem $prevVersionFile
     [System.IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), $skillText, [System.Text.UTF8Encoding]::new($false))
     [System.IO.File]::WriteAllText($prevVersionFile, ($kitVersion + "`n"), [System.Text.UTF8Encoding]::new($false))
 
@@ -454,7 +554,7 @@ try {
         if ($selectedTemplates -notcontains $file) {
             $stale = Join-Path $tplDst $file
             if (Test-Path $stale) {
-                Remove-Item -Force $stale
+                Save-InstallItem $stale -Remove
                 $cleaned += $file
             }
         }
@@ -476,6 +576,7 @@ try {
             $content = $content.Replace(' -c service_tier=priority', '')
             $content = $content.Replace(', Fast,', ', Standard,')
         }
+        Save-InstallItem $dstPath
         [System.IO.File]::WriteAllText($dstPath, $content, [System.Text.UTF8Encoding]::new($false))
         $installedTpls += $file
     }
@@ -525,9 +626,7 @@ try {
         }
         if ($doFix) {
             $newPath = ($userPathParts + $gitUsrBin) -join ';'
-            [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-            $env:PATH = "$env:PATH;$gitUsrBin"
-            Write-Host "  [OK] Added $gitUsrBin to User PATH. Restart Herdr/terminal for new PATH to take effect." -ForegroundColor Green
+            $pendingPath = $newPath
         } else {
             Write-Host "  [WARN] Skipped PATH update. Re-run with -FixPath if 'hc run <template>' reports sh not found." -ForegroundColor DarkYellow
         }
@@ -548,6 +647,12 @@ try {
     # Optional Antigravity CLI integrations (only when Antigravity is detected and profile != gpt-only)
     $wantTitle = $false
     $wantAllow = $false
+    # Keep an existing opt-in without touching Gemini in the inactive profile.
+    if ($selectedProfile -eq 'gpt-only' -and $fastUpgrade -and $savedCfg['SETUP_AGY_ALLOW_HC'] -eq '1') {
+        Write-Warning 'Antigravity settings unchanged. Legacy Git permissions may remain until the next Antigravity upgrade.'
+        $choice = if ($env:CALIPER_AGY_ALLOW_HC) { $env:CALIPER_AGY_ALLOW_HC } else { $env:HERDR_KIT_AGY_ALLOW_HC }
+        $wantAllow = $SetupAgyAllowHc.IsPresent -or !$choice -or $choice -in @('1', 'true')
+    }
     if ($hasAgy -and $selectedProfile -ne 'gpt-only') {
         $agyDir = Join-Path $env:USERPROFILE '.gemini\antigravity-cli'
         $agyCfgPath = Join-Path $agyDir 'settings.json'
@@ -577,7 +682,9 @@ try {
 
         if ($wantTitle -or $wantAllow) {
             if ($nodeCmd) {
-                New-Item -ItemType Directory -Force -Path $agyDir | Out-Null
+                New-InstallDirectory $agyDir
+                Save-InstallItem $agyCfgPath
+                if ([IO.File]::Exists($agyCfgPath)) { Save-InstallItem "$agyCfgPath.bak" }
                 $titleScript = Join-Path $agyDir 'agy-title.js'
                 if ($wantTitle) {
                     $titleBody = @(
@@ -594,6 +701,7 @@ try {
                         '});',
                         ''
                     ) -join "`n"
+                    Save-InstallItem $titleScript
                     [System.IO.File]::WriteAllText($titleScript, $titleBody, [System.Text.UTF8Encoding]::new($false))
                 }
                 $mergeJs = @'
@@ -639,16 +747,25 @@ if (wantAllow) {
   const patterns = [
     "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
     "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?(hc-spawn|hc-send|hc-handoff)\\.ps1[\"']?(\\s+[^;&|]+)?$",
-    "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'[^']+'))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$"
   ];
+  // Migrate both exact variants emitted by the Node and Python installers.
+  const oldGit = "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'[^']+'))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$";
+  for (const p of [oldGit, oldGit.replace(/"/g, "\\\"")]) {
+    legacyRules.add(`command(regex:${p})`);
+    legacyRules.add(`unsandboxed(regex:${p})`);
+  }
+  legacyRules.add("command(regex:^git (status( --short)?|diff( --stat| --name-only)?|log -1|rev-parse (HEAD|--short HEAD)|branch --show-current|tag --list|worktree list)$)");
+  const gitQuery = "^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? (status( (--short|-s|-sb|--porcelain|--branch))*|diff( (--stat|--name-only|--name-status|--cached|--staged|--no-color|-U[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|log( (--oneline|--decorate|--stat|--graph|--no-merges|-n [0-9]+|-[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|show( (--stat|--name-only|--name-status|--oneline|--no-patch|-s|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|blame( (-L [0-9,+-]+|--line-porcelain|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|rev-parse( (--short|--abbrev-ref|--show-toplevel|--git-dir|--absolute-git-dir|--is-inside-work-tree|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|branch( (--show-current|--list|-a|--all|-v|-vv))*|tag( (--list|-l))*|ls-files( (-s|--stage|-m|-o|--exclude-standard|--|[A-Za-z0-9_./*?][A-Za-z0-9_./*?@-]*))*|worktree list( --porcelain)?)$";
   cfg.permissions = cfg.permissions || {};
   cfg.permissions.allow = Array.isArray(cfg.permissions.allow) ? cfg.permissions.allow : [];
   const beforeLen = cfg.permissions.allow.length;
   cfg.permissions.allow = cfg.permissions.allow.filter((r) => !legacyRules.has(r));
   const pruned = beforeLen - cfg.permissions.allow.length;
   let added = 0;
-  for (const p of patterns) {
-    for (const r of [`command(regex:${p})`, `unsandboxed(regex:${p})`]) {
+  for (const p of [...patterns, gitQuery]) {
+    const rules = [`command(regex:${p})`];
+    if (p !== gitQuery) rules.push(`unsandboxed(regex:${p})`);
+    for (const r of rules) {
       if (!cfg.permissions.allow.includes(r)) {
         cfg.permissions.allow.push(r);
         added++;
@@ -665,13 +782,16 @@ console.log(changed.join(", "));
                 try {
                     [System.IO.File]::WriteAllText($tmpMerge, $mergeJs, [System.Text.UTF8Encoding]::new($false))
                     $res = & $nodeCmd.Source $tmpMerge $agyCfgPath $titleScript $(if ($wantTitle) { '1' } else { '0' }) $(if ($wantAllow) { '1' } else { '0' })
+                    if ($LASTEXITCODE -ne 0) { throw "Antigravity settings merge failed (exit $LASTEXITCODE)" }
                 } finally {
                     Remove-Item -Force -ErrorAction SilentlyContinue $tmpMerge
                 }
                 Write-Host "  [OK] Antigravity settings updated ($res) -> $agyCfgPath (backup: settings.json.bak)" -ForegroundColor Green
                 Write-Host "  [NOTE] Restart any already-running 'agy' sessions for settings.json changes to take effect." -ForegroundColor Cyan
             } elseif ($pyCmd) {
-                New-Item -ItemType Directory -Force -Path $agyDir | Out-Null
+                New-InstallDirectory $agyDir
+                Save-InstallItem $agyCfgPath
+                if ([IO.File]::Exists($agyCfgPath)) { Save-InstallItem "$agyCfgPath.bak" }
                 $titleScript = Join-Path $agyDir 'agy-title.py'
                 if ($wantTitle) {
                     $titleBody = @(
@@ -684,6 +804,7 @@ console.log(changed.join(", "));
                         '    sys.stdout.write("Antigravity")',
                         ''
                     ) -join "`n"
+                    Save-InstallItem $titleScript
                     [System.IO.File]::WriteAllText($titleScript, $titleBody, [System.Text.UTF8Encoding]::new($false))
                 }
                 $mergePy = @'
@@ -717,8 +838,12 @@ if want_allow:
     patterns = [
         r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
         r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?(hc-spawn|hc-send|hc-handoff)\.ps1[\"']?(\s+[^;&|]+)?$",
-        r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'[^']+'))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$",
     ]
+    old_git = r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'[^']+'))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$"
+    for p in (old_git, old_git.replace(r"\"", "\"")):
+        legacy_rules.update((f"command(regex:{p})", f"unsandboxed(regex:{p})"))
+    legacy_rules.add("command(regex:^git (status( --short)?|diff( --stat| --name-only)?|log -1|rev-parse (HEAD|--short HEAD)|branch --show-current|tag --list|worktree list)$)")
+    git_query = "^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? (status( (--short|-s|-sb|--porcelain|--branch))*|diff( (--stat|--name-only|--name-status|--cached|--staged|--no-color|-U[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|log( (--oneline|--decorate|--stat|--graph|--no-merges|-n [0-9]+|-[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|show( (--stat|--name-only|--name-status|--oneline|--no-patch|-s|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|blame( (-L [0-9,+-]+|--line-porcelain|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|rev-parse( (--short|--abbrev-ref|--show-toplevel|--git-dir|--absolute-git-dir|--is-inside-work-tree|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|branch( (--show-current|--list|-a|--all|-v|-vv))*|tag( (--list|-l))*|ls-files( (-s|--stage|-m|-o|--exclude-standard|--|[A-Za-z0-9_./*?][A-Za-z0-9_./*?@-]*))*|worktree list( --porcelain)?)$"
     perms = cfg.setdefault("permissions", {})
     allow = perms.setdefault("allow", [])
     if not isinstance(allow, list):
@@ -728,8 +853,11 @@ if want_allow:
     perms["allow"] = allow
     pruned = before_len - len(allow)
     added = 0
-    for p in patterns:
-        for r in (f"command(regex:{p})", f"unsandboxed(regex:{p})"):
+    for p in patterns + [git_query]:
+        rules = [f"command(regex:{p})"]
+        if p != git_query:
+            rules.append(f"unsandboxed(regex:{p})")
+        for r in rules:
             if r not in allow:
                 allow.append(r)
                 added += 1
@@ -744,6 +872,7 @@ print(", ".join(changed))
                 try {
                     [System.IO.File]::WriteAllText($tmpMerge, $mergePy, [System.Text.UTF8Encoding]::new($false))
                     $res = & $pyCmd.Source -X utf8 $tmpMerge $agyCfgPath $titleScript $(if ($wantTitle) { '1' } else { '0' }) $(if ($wantAllow) { '1' } else { '0' })
+                    if ($LASTEXITCODE -ne 0) { throw "Antigravity settings merge failed (exit $LASTEXITCODE)" }
                 } finally {
                     Remove-Item -Force -ErrorAction SilentlyContinue $tmpMerge
                 }
@@ -767,9 +896,10 @@ print(", ".join(changed))
             $wantCodexAllow = [string]::IsNullOrWhiteSpace($ansCodex) -or ($ansCodex.Trim() -match '^[Yy]')
         }
         if ($wantCodexAllow) {
-            New-Item -ItemType Directory -Force -Path $codexRulesDir | Out-Null
-            if (Test-Path $legacyCodexRule) {
-                Remove-Item -Force $legacyCodexRule
+            New-InstallDirectory $codexRulesDir
+            Save-InstallItem (Join-Path $codexRulesDir 'caliper.rules')
+            if (Test-Path -LiteralPath $legacyCodexRule) {
+                Save-InstallItem $legacyCodexRule -Remove
                 Write-Host "  [MIGRATE] Removed legacy Codex rule -> $legacyCodexRule" -ForegroundColor Cyan
             }
             $codexRulePath = Join-Path $codexRulesDir 'caliper.rules'
@@ -810,14 +940,15 @@ print(", ".join(changed))
         }
         if ($wantCodexAgents) {
             $codexDir = Join-Path $env:USERPROFILE '.codex'
-            New-Item -ItemType Directory -Force -Path $codexDir | Out-Null
+            New-InstallDirectory $codexDir
             $codexAgentsPath = Join-Path $codexDir 'AGENTS.md'
+            Assert-InstallPath $codexAgentsPath
             $triggerBlock = @(
                 '<!-- caliper:start -->',
                 'In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).',
                 '<!-- caliper:end -->'
             ) -join "`n"
-            $existingLines = if (Test-Path $codexAgentsPath) { @(Get-Content -Path $codexAgentsPath -Encoding UTF8) } else { @() }
+            $existingLines = if (Test-Path -LiteralPath $codexAgentsPath) { @(Get-Content -LiteralPath $codexAgentsPath -Encoding UTF8) } else { @() }
             $inBlock = $false
             $malformed = $false
             $kept = New-Object System.Collections.Generic.List[string]
@@ -842,6 +973,7 @@ print(", ".join(changed))
                     $kept.RemoveAt($kept.Count - 1)
                 }
                 $updatedAgents = if ($kept.Count -eq 0) { $triggerBlock + "`n" } else { ($kept -join "`n") + "`n`n" + $triggerBlock + "`n" }
+                Save-InstallItem $codexAgentsPath
                 [System.IO.File]::WriteAllText($codexAgentsPath, $updatedAgents, [System.Text.UTF8Encoding]::new($false))
                 Write-Host "  [OK] Codex auto-trigger -> $codexAgentsPath" -ForegroundColor Green
             }
@@ -870,6 +1002,7 @@ print(", ".join(changed))
         "INSTALL_HERDR_UI=$(if ($wantHerdrUI) { '1' } else { '0' })",
         ""
     ) -join "`n"
+    Save-InstallItem $configFile
     [System.IO.File]::WriteAllText($configFile, $cfgLines, [System.Text.UTF8Encoding]::new($false))
 
     if ($hasHc) {
@@ -887,11 +1020,21 @@ print(", ".join(changed))
     }
 
     Write-Host "`n==========================================================" -ForegroundColor Green
+    if ($pendingPath) {
+        # The persistent PATH change is the final fallible operation before commit.
+        [Environment]::SetEnvironmentVariable('Path', $pendingPath, 'User')
+    }
+    $committed = $true
+    if ($pendingPath) {
+        $env:PATH = "$env:PATH;$gitUsrBin"
+        Write-Host "  [OK] Added $gitUsrBin to User PATH." -ForegroundColor Green
+    }
     Write-Host "  Installation Complete! Next Step:" -ForegroundColor Green
     Write-Host "  Open any project in Herdr and tell your coordinator:" -ForegroundColor Green
     Write-Host '  "Generate AGENTS.md for this repo using caliper"' -ForegroundColor White
     Write-Host "==========================================================" -ForegroundColor Green
 } finally {
+    Complete-Install
     if ($tempDir -and (Test-Path $tempDir)) {
         Remove-Item -Recurse -Force $tempDir -ErrorAction SilentlyContinue
     }

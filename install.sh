@@ -114,6 +114,7 @@ SKILL_DST="$HOME/.agents/skills/caliper"
 LEGACY_SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
 HERDR_APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+AGY_DIR="$HOME/.gemini/antigravity-cli"
 CONFIG_FILE="$SKILL_DST/.kit-config"
 UI_RECEIPT="$HERDR_APP_HOME/.caliper-ui.sha256"
 UI_HEADER='# Caliper UI SHA256 v1'
@@ -148,8 +149,9 @@ ui_hash() {
 }
 
 sync_herdr_ui() {
-  local enabled=$1 rel dst src parent hash tmp receipt='' legacy=0
+  local enabled=$1 rel dst src parent hash receipt='' legacy=0
   [[ $enabled == 1 || $SAVED_INSTALL_HERDR_UI == 1 || -f "$UI_RECEIPT" ]] || return 0
+  if [[ $UNINSTALL == 0 ]]; then tx_check "$HERDR_APP_HOME" dir; fi
   if [[ -L "$UI_RECEIPT" || -L "${HERDR_APP_HOME%/}" || -L "$HERDR_APP_HOME/mods" || -L "$HERDR_APP_HOME/layouts" ]]; then
     echo '  [WARN] Skipping linked Herdr UI path.' >&2
     return 0
@@ -194,29 +196,28 @@ sync_herdr_ui() {
         continue
       fi
       if [[ $enabled == 0 || ! -f "$src" ]]; then
-        rm -f -- "$dst"
+        if [[ $UNINSTALL == 1 ]]; then rm -f -- "$dst"; else tx_save "$dst" remove; fi
         echo "  [REMOVED] Herdr UI -> $dst"
         continue
       fi
     fi
     if [[ $enabled == 1 && -f "$src" ]]; then
-      mkdir -p -- "$parent"
+      tx_mkdir "$parent"
       if ! cmp -s "$src" "$dst"; then
-        tmp=$(mktemp "$parent/.caliper.XXXXXXXX")
-        if ! cp "$src" "$tmp" || ! mv -f -- "$tmp" "$dst"; then rm -f -- "$tmp"; return 1; fi
+        tx_save "$dst"
+        cp "$src" "$dst"
       fi
       hash=$(ui_hash < "$src")
       receipt+="$hash  $rel"$'\n'
     fi
   done
   if [[ $enabled == 1 ]]; then
-    tmp=$(mktemp "$HERDR_APP_HOME/.caliper-ui.XXXXXXXX")
-    printf '%s\n%s' "$UI_HEADER" "$receipt" > "$tmp"
-    mv -f -- "$tmp" "$UI_RECEIPT"
+    tx_save "$UI_RECEIPT"
+    printf '%s\n%s' "$UI_HEADER" "$receipt" > "$UI_RECEIPT"
     echo "  [UI] Synced read-only Herdr UI -> $HERDR_APP_HOME"
     echo '       Switch layout anytime: herdr-app do layout.switch --name caliper'
   elif [[ -f "$UI_RECEIPT" ]]; then
-    rm -f -- "$UI_RECEIPT"
+    if [[ $UNINSTALL == 1 ]]; then rm -f -- "$UI_RECEIPT"; else tx_save "$UI_RECEIPT" remove; fi
   fi
 }
 MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md grok-review.md claude-review.md agy-hydrogen-review.md)
@@ -295,12 +296,113 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
 fi
 
 TEMP_DIR=""
-cleanup() {
-  if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then
-    rm -rf "$TEMP_DIR"
+# One compound assignment per record, so traps never see a partial entry.
+# The sentinel also keeps the array nonempty under Bash 3.2 nounset.
+TX_LOG=('start')
+TX_PENDING=''
+TX_TMP=''
+TX_DONE=0
+
+# Journal only actual writes. Keep originals on the same filesystem so that
+# rollback restores the original inode, including permissions and metadata.
+tx_check() {
+  local path=$1 part=$1 kind=${2:-file} links
+  while [[ -n $part && $part != / ]]; do
+    if [[ -L $part ]]; then
+      echo "[ERROR] Refusing linked path: $part" >&2
+      return 1
+    fi
+    [[ $part == */* ]] || break
+    part=${part%/*}
+  done
+  [[ -e $path ]] || return 0
+  if [[ $kind != dir && $kind != tree && -f $path ]]; then
+    if [[ $OSTYPE == darwin* || $OSTYPE == *bsd* ]]; then
+      links=$(stat -f %l "$path") || return 1
+    else
+      links=$(stat -c %h -- "$path") || return 1
+    fi
+    [[ $links == 1 ]] && return 0
+  elif [[ ( $kind == dir || $kind == tree ) && -d $path ]]; then
+    return 0
+  fi
+  echo "[ERROR] Refusing unexpected type or hard link: $path" >&2
+  return 1
+}
+
+tx_mkdir() {
+  local path=$1
+  tx_check "$path" dir
+  [[ ! -d $path ]] || return 0
+  [[ $path == */* && -n $path ]] || return 1
+  if [[ -n ${path%/*} ]]; then tx_mkdir "${path%/*}"; fi
+  mkdir -- "$path"
+  TX_LOG+=(dir "$path" '')
+}
+
+tx_save() {
+  local path=$1 kind=${2:-file}
+  tx_check "$path" "$kind"
+  if [[ -e $path ]]; then
+    TX_PENDING=$(mktemp -d "${path%/*}/.caliper-rollback.XXXXXXXX")
+  fi
+  TX_LOG+=("$kind" "$path" "$TX_PENDING")
+  if [[ -n $TX_PENDING ]]; then
+    mv -- "$path" "$TX_PENDING/original"
+    if [[ $kind == file ]]; then cp -p "$TX_PENDING/original" "$path"; fi
+    TX_PENDING=''
   fi
 }
+
+tx_restore() {
+  local path=$1 kind=$2 backup=$3
+  tx_check "$path" "$kind" || return 1
+  if [[ $kind == dir ]]; then
+    [[ ! -d $path ]] || rmdir -- "$path"
+  elif [[ -n $backup ]]; then
+    tx_check "$backup" dir || return 1
+    # A failed initial rename leaves the original in place.
+    if [[ -e $backup/original ]]; then
+      tx_check "$backup/original" "$kind" || return 1
+      [[ $kind != tree || ! -e $path ]] || return 1
+      mv -f -- "$backup/original" "$path" || return 1
+    fi
+    rmdir -- "$backup"
+  elif [[ -f $path ]]; then
+    rm -f -- "$path"
+  fi
+}
+
+cleanup() {
+  local status=$? i path backup
+  trap '' HUP INT TERM
+  set +e
+  if [[ -n $TX_TMP ]]; then rm -f -- "$TX_TMP"; fi
+  if [[ $TX_DONE == 0 && ${#TX_LOG[@]} -gt 1 ]]; then
+    echo '[ROLLBACK] Restoring installer changes...' >&2
+    [[ $status != 0 ]] || status=1
+  fi
+  for ((i=${#TX_LOG[@]}-1; i>0; i-=3)); do
+    path=${TX_LOG[i-1]}
+    backup=${TX_LOG[i]}
+    if [[ $TX_DONE == 0 ]]; then
+      tx_restore "$path" "${TX_LOG[i-2]}" "$backup" ||
+        echo "[ERROR] Rollback incomplete: $path (backup: $backup)" >&2
+    elif [[ -n $backup ]]; then
+      tx_check "$backup" dir && rm -rf -- "$backup" || echo "[WARN] Backup retained: $backup" >&2
+    fi
+  done
+  # A signal can arrive between mktemp and the journal append. Never remove a populated backup here.
+  if [[ -n $TX_PENDING && -d $TX_PENDING ]]; then
+    tx_check "$TX_PENDING" dir && rmdir -- "$TX_PENDING" 2>/dev/null
+  fi
+  if [[ -n $TEMP_DIR ]]; then rm -rf -- "$TEMP_DIR"; fi
+  exit "$status"
+}
 trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Support both local clone (`./install.sh`) and remote one-liner (`curl ... | bash`)
 KIT_ROOT=""
@@ -332,6 +434,12 @@ fi
 
 SKILL_SRC="$KIT_ROOT/skills/caliper"
 TPL_SRC="$KIT_ROOT/herdr-templates"
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+  HERDR_APP_HOME=$(cygpath -u "$HERDR_APP_HOME")
+fi
+[[ $HERDR_APP_HOME == /* ]] || HERDR_APP_HOME="$PWD/$HERDR_APP_HOME"
+UI_RECEIPT="$HERDR_APP_HOME/.caliper-ui.sha256"
+tx_check "$CONFIG_FILE"
 
 echo "=========================================================="
 echo "  Caliper - Guided Installer (Unix)"
@@ -484,7 +592,7 @@ if [[ -f "$SKILL_DST/SKILL.md" || -d "$LEGACY_SKILL_DST" ]]; then
     PREV_VERSION="pre-1.0.2"
   fi
   if [[ -d "$LEGACY_SKILL_DST" ]]; then
-    rm -rf "$LEGACY_SKILL_DST"
+    tx_save "$LEGACY_SKILL_DST" tree
     echo "  [MIGRATE] Removed legacy skill 'hc-multi-model-dev' ($PREV_VERSION) -> installing 'caliper' ($KIT_VERSION)."
   else
     echo "  [UPGRADE] Updating caliper ($PREV_VERSION -> $KIT_VERSION) with clean references/scripts sync."
@@ -492,11 +600,18 @@ if [[ -f "$SKILL_DST/SKILL.md" || -d "$LEGACY_SKILL_DST" ]]; then
 fi
 
 # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
-rm -rf "$SKILL_DST/references" "$SKILL_DST/scripts"
-mkdir -p "$SKILL_DST/references" "$SKILL_DST/scripts" "$TPL_DST"
-cp -f "$SKILL_SRC/references/"*.md "$SKILL_DST/references/"
-for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh hc-report.py; do
+for sub in references scripts; do
+  tx_save "$SKILL_DST/$sub" tree
+  tx_mkdir "$SKILL_DST/$sub"
+done
+tx_mkdir "$TPL_DST"
+for src in "$SKILL_SRC/references/"*.md; do
+  tx_save "$SKILL_DST/references/${src##*/}"
+  cp -f "$src" "$SKILL_DST/references/"
+done
+for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh hc-report.py hc-scope.py; do
   if [[ -f "$KIT_ROOT/scripts/$helper" ]]; then
+    tx_save "$SKILL_DST/scripts/$helper"
     cp -f "$KIT_ROOT/scripts/$helper" "$SKILL_DST/scripts/$helper"
     [[ "$helper" == *.sh ]] && chmod +x "$SKILL_DST/scripts/$helper"
   fi
@@ -525,6 +640,8 @@ case "$SELECTED" in
     ;;
 esac
 
+tx_save "$SKILL_DST/SKILL.md"
+tx_save "$SKILL_DST/.kit-version"
 {
   cat "$SKILL_SRC/SKILL.md"
   printf "\n## 5. Local Machine Profile Binding (Auto-Generated)\n\n%s\n" "$PROFILE_NOTE"
@@ -543,12 +660,13 @@ for m in "${MANAGED_TEMPLATES[@]}"; do
     [[ "$m" == "$t" ]] && keep=1 && break
   done
   if [[ "$keep" -eq 0 && -f "$TPL_DST/$m" ]]; then
-    rm -f "$TPL_DST/$m"
+    tx_save "$TPL_DST/$m" remove
     CLEANED+=("$m")
   fi
 done
 
 for f in "${TEMPLATES[@]}"; do
+  tx_save "$TPL_DST/$f"
   TARGET_MODEL="$CODEX_MAIN_MODEL"
   [[ "$f" == "codex-search.md" ]] && TARGET_MODEL="$CODEX_SEARCH_MODEL"
   if [[ "$FAST_LABEL" != "ON" && "$f" == codex-* ]]; then
@@ -583,8 +701,13 @@ fi
 # Optional Antigravity CLI integrations (only when Antigravity is detected and profile != gpt-only)
 WANT_TITLE=0
 WANT_ALLOW=0
+# Do not touch Gemini while its profile is inactive. Keep an existing opt-in
+# so the next active upgrade can replace the legacy Git permissions.
+if [[ $SELECTED == gpt-only && $SAVED_AGY_ALLOW == 1 ]]; then
+  echo '  [WARN] Antigravity settings unchanged. Legacy Git permissions may remain until the next Antigravity upgrade.' >&2
+  if [[ $SETUP_AGY_ALLOW_HC == 1 || $SETUP_AGY_ALLOW_HC == true ]]; then WANT_ALLOW=1; fi
+fi
 if [[ "$HAS_AGY" -eq 1 && "$SELECTED" != "gpt-only" ]]; then
-  AGY_DIR="$HOME/.gemini/antigravity-cli"
   AGY_CFG="$AGY_DIR/settings.json"
   [[ "$SETUP_AGY_TITLE" == "1" || "$SETUP_AGY_TITLE" == "true" ]] && WANT_TITLE=1
   [[ "$SETUP_AGY_ALLOW_HC" == "1" || "$SETUP_AGY_ALLOW_HC" == "true" ]] && WANT_ALLOW=1
@@ -605,9 +728,12 @@ if [[ "$HAS_AGY" -eq 1 && "$SELECTED" != "gpt-only" ]]; then
 
   if [[ "$WANT_TITLE" -eq 1 || "$WANT_ALLOW" -eq 1 ]]; then
     if has_cmd node; then
-      mkdir -p "$AGY_DIR"
+      tx_mkdir "$AGY_DIR"
+      tx_save "$AGY_CFG"
+      if [[ -f $AGY_CFG ]]; then tx_save "$AGY_CFG.bak"; fi
       TITLE_SCRIPT="$AGY_DIR/agy-title.js"
       if [[ "$WANT_TITLE" -eq 1 ]]; then
+        tx_save "$TITLE_SCRIPT"
         cat > "$TITLE_SCRIPT" <<'EOF'
 let raw = "";
 process.stdin.setEncoding("utf8");
@@ -655,16 +781,25 @@ if (wantAllow === "1") {
   const patterns = [
     "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
     "^(bash\\s+)?[\"'\'']?([^\"'\''\\s]*/)?(hc-spawn|hc-send|hc-handoff)\\.sh[\"'\'']?(\\s+[^;&|]+)?$",
-    "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$"
   ];
+  // Migrate both exact variants emitted by the Node and Python installers.
+  const oldGit = "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$";
+  for (const p of [oldGit, oldGit.replace(/"/g, "\\\"")]) {
+    legacyRules.add(`command(regex:${p})`);
+    legacyRules.add(`unsandboxed(regex:${p})`);
+  }
+  legacyRules.add("command(regex:^git (status( --short)?|diff( --stat| --name-only)?|log -1|rev-parse (HEAD|--short HEAD)|branch --show-current|tag --list|worktree list)$)");
+  const gitQuery = "^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? (status( (--short|-s|-sb|--porcelain|--branch))*|diff( (--stat|--name-only|--name-status|--cached|--staged|--no-color|-U[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|log( (--oneline|--decorate|--stat|--graph|--no-merges|-n [0-9]+|-[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|show( (--stat|--name-only|--name-status|--oneline|--no-patch|-s|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|blame( (-L [0-9,+-]+|--line-porcelain|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|rev-parse( (--short|--abbrev-ref|--show-toplevel|--git-dir|--absolute-git-dir|--is-inside-work-tree|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|branch( (--show-current|--list|-a|--all|-v|-vv))*|tag( (--list|-l))*|ls-files( (-s|--stage|-m|-o|--exclude-standard|--|[A-Za-z0-9_./*?][A-Za-z0-9_./*?@-]*))*|worktree list( --porcelain)?)$";
   cfg.permissions = cfg.permissions || {};
   cfg.permissions.allow = Array.isArray(cfg.permissions.allow) ? cfg.permissions.allow : [];
   const beforeLen = cfg.permissions.allow.length;
   cfg.permissions.allow = cfg.permissions.allow.filter((r) => !legacyRules.has(r));
   const pruned = beforeLen - cfg.permissions.allow.length;
   let added = 0;
-  for (const p of patterns) {
-    for (const r of [`command(regex:${p})`, `unsandboxed(regex:${p})`]) {
+  for (const p of [...patterns, gitQuery]) {
+    const rules = [`command(regex:${p})`];
+    if (p !== gitQuery) rules.push(`unsandboxed(regex:${p})`);
+    for (const r of rules) {
       if (!cfg.permissions.allow.includes(r)) {
         cfg.permissions.allow.push(r);
         added++;
@@ -679,9 +814,12 @@ console.log(changed.join(", "));
       echo "  [OK] Antigravity settings updated ($RES) -> $AGY_CFG (backup: settings.json.bak)"
       echo "  [NOTE] Restart any already-running 'agy' sessions for settings.json changes to take effect."
     elif has_cmd python3; then
-      mkdir -p "$AGY_DIR"
+      tx_mkdir "$AGY_DIR"
+      tx_save "$AGY_CFG"
+      if [[ -f $AGY_CFG ]]; then tx_save "$AGY_CFG.bak"; fi
       TITLE_SCRIPT="$AGY_DIR/agy-title.py"
       if [[ "$WANT_TITLE" -eq 1 ]]; then
+        tx_save "$TITLE_SCRIPT"
         cat > "$TITLE_SCRIPT" <<'EOF'
 import json, sys
 try:
@@ -723,8 +861,12 @@ if want_allow:
     patterns = [
         r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
         r"^(bash\s+)?[\"'\'']?([^\"'\''\s]*/)?(hc-spawn|hc-send|hc-handoff)\.sh[\"'\'']?(\s+[^;&|]+)?$",
-        r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$",
     ]
+    old_git = r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$"
+    for p in (old_git, old_git.replace(r"\"", "\"")):
+        legacy_rules.update((f"command(regex:{p})", f"unsandboxed(regex:{p})"))
+    legacy_rules.add("command(regex:^git (status( --short)?|diff( --stat| --name-only)?|log -1|rev-parse (HEAD|--short HEAD)|branch --show-current|tag --list|worktree list)$)")
+    git_query = "^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? (status( (--short|-s|-sb|--porcelain|--branch))*|diff( (--stat|--name-only|--name-status|--cached|--staged|--no-color|-U[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|log( (--oneline|--decorate|--stat|--graph|--no-merges|-n [0-9]+|-[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|show( (--stat|--name-only|--name-status|--oneline|--no-patch|-s|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|blame( (-L [0-9,+-]+|--line-porcelain|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|rev-parse( (--short|--abbrev-ref|--show-toplevel|--git-dir|--absolute-git-dir|--is-inside-work-tree|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|branch( (--show-current|--list|-a|--all|-v|-vv))*|tag( (--list|-l))*|ls-files( (-s|--stage|-m|-o|--exclude-standard|--|[A-Za-z0-9_./*?][A-Za-z0-9_./*?@-]*))*|worktree list( --porcelain)?)$"
     perms = cfg.setdefault("permissions", {})
     allow = perms.setdefault("allow", [])
     if not isinstance(allow, list):
@@ -734,8 +876,11 @@ if want_allow:
     perms["allow"] = allow
     pruned = before_len - len(allow)
     added = 0
-    for p in patterns:
-        for r in (f"command(regex:{p})", f"unsandboxed(regex:{p})"):
+    for p in patterns + [git_query]:
+        rules = [f"command(regex:{p})"]
+        if p != git_query:
+            rules.append(f"unsandboxed(regex:{p})")
+        for r in rules:
             if r not in allow:
                 allow.append(r)
                 added += 1
@@ -764,9 +909,10 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_ALLOW" -
   fi
   if [[ "$WANT_CODEX_ALLOW" -eq 1 ]]; then
     CODEX_RULES_DIR="$HOME/.codex/rules"
-    mkdir -p "$CODEX_RULES_DIR"
+    tx_mkdir "$CODEX_RULES_DIR"
+    tx_save "$CODEX_RULES_DIR/caliper.rules"
     if [[ -f "$CODEX_RULES_DIR/herdr-multi-model-kit.rules" ]]; then
-      rm -f "$CODEX_RULES_DIR/herdr-multi-model-kit.rules"
+      tx_save "$CODEX_RULES_DIR/herdr-multi-model-kit.rules" remove
       echo "  [MIGRATE] Removed legacy Codex rule -> $CODEX_RULES_DIR/herdr-multi-model-kit.rules"
     fi
     CODEX_RULE_PATH="$CODEX_RULES_DIR/caliper.rules"
@@ -803,9 +949,11 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_AGENTS" 
   fi
   if [[ "$WANT_CODEX_AGENTS" -eq 1 ]]; then
     CODEX_DIR="$HOME/.codex"
-    mkdir -p "$CODEX_DIR"
+    tx_mkdir "$CODEX_DIR"
     CODEX_AGENTS_PATH="$CODEX_DIR/AGENTS.md"
+    tx_check "$CODEX_AGENTS_PATH"
     TMP_AGENTS="$(mktemp)"
+    TX_TMP=$TMP_AGENTS
     AWK_RC=0
     if [[ -f "$CODEX_AGENTS_PATH" ]]; then
       set +e
@@ -825,6 +973,8 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_AGENTS" 
     if [[ "$AWK_RC" -eq 2 ]]; then
       rm -f "$TMP_AGENTS"
       echo "  [WARN] Unpaired caliper markers in $CODEX_AGENTS_PATH; skipped update to preserve user content."
+    elif [[ $AWK_RC != 0 ]]; then
+      exit "$AWK_RC"
     else
       if [[ -s "$TMP_AGENTS" ]]; then
         printf '\n' >> "$TMP_AGENTS"
@@ -834,7 +984,8 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_AGENTS" 
 In Herdr (`$HC_TERMINAL_ID` set), for multi-file features, refactors, tricky bug debugging, perf optimizations, architecture design, or code reviews, read and follow `~/.agents/skills/caliper/SKILL.md` first (skip for trivial 1-2 line edits, routine builds, and read-only Q&A).
 <!-- caliper:end -->
 EOF
-      mv "$TMP_AGENTS" "$CODEX_AGENTS_PATH"
+      tx_save "$CODEX_AGENTS_PATH"
+      cat "$TMP_AGENTS" > "$CODEX_AGENTS_PATH"
       echo "  [OK] Codex auto-trigger -> $CODEX_AGENTS_PATH"
     fi
   fi
@@ -851,6 +1002,7 @@ if [[ $NO_HERDR_UI == 1 ]]; then WANT_HERDR_UI=0; fi
 sync_herdr_ui "$WANT_HERDR_UI"
 
 # Save .kit-config so future upgrades run with zero interactive prompts (use --reconfigure to change)
+tx_save "$CONFIG_FILE"
 cat > "$CONFIG_FILE" <<EOF
 PROFILE=$SELECTED
 CODEX_MAIN_MODEL=$CODEX_MAIN_MODEL
@@ -877,6 +1029,7 @@ fi
 
 echo ""
 echo "=========================================================="
+TX_DONE=1
 echo "  Installation Complete! Next Step:"
 echo "  Open any project in Herdr and tell your coordinator:"
 echo '  "Generate AGENTS.md for this repo using caliper"'

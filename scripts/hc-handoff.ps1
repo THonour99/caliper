@@ -25,14 +25,16 @@ $nowIso = Get-Date -Format 'yyyy-MM-dd HH:mm'
 # Collect live objective Git state
 $branch = 'n/a'
 $headSha = 'n/a'
-$dirtySummary = 'clean'
+$dirtySummary = 'unknown'
 if (Get-Command git -ErrorAction SilentlyContinue) {
     $bOut = (& git -C $resolvedCwd branch --show-current 2>$null | Out-String).Trim()
     $hOut = (& git -C $resolvedCwd rev-parse --short HEAD 2>$null | Out-String).Trim()
     if ($bOut) { $branch = $bOut }
     if ($hOut) { $headSha = $hOut }
     $stLines = @(& git -C $resolvedCwd status --short 2>$null | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    if ($stLines.Count -gt 0) {
+    if ($LASTEXITCODE -eq 0 -and $stLines.Count -eq 0) {
+        $dirtySummary = 'clean'
+    } elseif ($LASTEXITCODE -eq 0) {
         $shown = ($stLines | Select-Object -First 15) -join '; '
         $suffix = if ($stLines.Count -gt 15) { " (+$($stLines.Count - 15) more)" } else { '' }
         $dirtySummary = "$shown$suffix"
@@ -43,7 +45,12 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 $panesSummary = 'none'
 if (Get-Command hc -ErrorAction SilentlyContinue) {
     try {
-        $lsRaw = (& hc ls 2>$null | Out-String)
+        $scopePattern = $null
+        if ($dirtySummary -ne 'unknown') {
+            $admin = (& git -C $resolvedCwd rev-parse --absolute-git-dir 2>$null | Out-String).Trim()
+            if ($admin) { $scopePattern = '^' + [regex]::Escape($admin.Replace('\','/')) + '/caliper-scopes/[a-f0-9]{32}$' }
+        }
+        $lsRaw = (& hc ls --json 2>$null | Out-String)
         $lsJsonLine = ($lsRaw -split "`r?`n" | Where-Object { $_.TrimStart().StartsWith('{') } | Select-Object -Last 1)
         if ($lsJsonLine) {
             $lsObj = $lsJsonLine | ConvertFrom-Json
@@ -51,7 +58,9 @@ if (Get-Command hc -ErrorAction SilentlyContinue) {
             $live = @($lsObj.terminals | Where-Object {
                 $_.state -eq 'live' -and (
                     (-not [string]::IsNullOrWhiteSpace($curParent) -and $_.parent -eq $curParent) -or
-                    ([string]::IsNullOrWhiteSpace($curParent) -and $_.parent -and ([string]::IsNullOrWhiteSpace($_.cwd) -or $_.cwd -eq $resolvedCwd))
+                    ([string]::IsNullOrWhiteSpace($curParent) -and $_.parent -and (
+                        [string]::IsNullOrWhiteSpace($_.cwd) -or $_.cwd -eq $resolvedCwd -or
+                        ($scopePattern -and $_.cwd.Replace('\','/') -match $scopePattern)))
                 )
             })
             if ($live.Count -gt 0) {

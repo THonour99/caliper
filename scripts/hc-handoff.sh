@@ -46,35 +46,52 @@ NOW_ISO="$(date '+%Y-%m-%d %H:%M')"
 
 BRANCH="n/a"
 HEAD_SHA="n/a"
-DIRTY_SUMMARY="clean"
+DIRTY_SUMMARY="unknown"
 if command -v git >/dev/null 2>&1; then
   B_OUT="$(git -C "$RESOLVED_CWD" branch --show-current 2>/dev/null || true)"
   H_OUT="$(git -C "$RESOLVED_CWD" rev-parse --short HEAD 2>/dev/null || true)"
   [[ -n "$B_OUT" ]] && BRANCH="$B_OUT"
   [[ -n "$H_OUT" ]] && HEAD_SHA="$H_OUT"
-  ST_OUT="$(git -C "$RESOLVED_CWD" status --short 2>/dev/null | head -n 15 | tr '\n' ';' | sed 's/;$//; s/;/; /g' || true)"
-  [[ -n "$ST_OUT" ]] && DIRTY_SUMMARY="$ST_OUT"
+  if ST_OUT="$(git -C "$RESOLVED_CWD" status --short 2>/dev/null | awk '
+    NR <= 15 { printf "%s%s", (NR == 1 ? "" : "; "), $0 }
+    END { if (NR > 15) printf " (+%d more)", NR - 15 }
+  ')"; then
+    DIRTY_SUMMARY="${ST_OUT:-clean}"
+  fi
 fi
 
 PANES_SUMMARY="none"
 if command -v hc >/dev/null 2>&1; then
-  LS_RAW="$(hc ls 2>/dev/null || true)"
-  if [[ -n "$LS_RAW" ]] && command -v python3 >/dev/null 2>&1; then
-    PANES_SUMMARY="$(printf '%s' "$LS_RAW" | HC_CUR_PARENT="${HC_TERMINAL_ID:-}" HC_CUR_CWD="$RESOLVED_CWD" python3 -c '
-import json, os, sys
+  LS_RAW="$(hc ls --json 2>/dev/null || true)"
+  PYTHON=""
+  for candidate in python3 python; do
+    if [[ "$("$candidate" -c 'import sys; sys.stdout.write(str(sys.version_info[0]))' 2>/dev/null)" == 3 ]]; then
+      PYTHON=$candidate
+      break
+    fi
+  done
+  if [[ -n "$LS_RAW" && -n "$PYTHON" ]]; then
+    ADMIN="$(git -C "$RESOLVED_CWD" rev-parse --absolute-git-dir 2>/dev/null || true)"
+    PANES_SUMMARY="$(printf '%s' "$LS_RAW" | "$PYTHON" -c '
+import json, os, re, sys
+from pathlib import Path
 txt = sys.stdin.read()
 lines = [l for l in txt.splitlines() if l.lstrip().startswith("{")]
 if not lines:
     print("none")
     raise SystemExit
 d = json.loads(lines[-1])
-cur_parent = os.environ.get("HC_CUR_PARENT", "")
-cur_cwd = os.environ.get("HC_CUR_CWD", "")
+cur_parent = os.environ.get("HC_TERMINAL_ID", "")
+cur_cwd, admin = sys.argv[1:]
+def local(cwd):
+    if not cwd or Path(cwd) == Path(cur_cwd):
+        return True
+    return admin and Path(cwd).parent == Path(admin) / "caliper-scopes" and re.fullmatch("[a-f0-9]{32}", Path(cwd).name)
 live = [
     t for t in d.get("terminals", [])
     if t.get("state") == "live" and (
         (cur_parent and t.get("parent") == cur_parent) or
-        ((not cur_parent) and t.get("parent") and ((not t.get("cwd")) or t.get("cwd") == cur_cwd))
+        ((not cur_parent) and t.get("parent") and local(t.get("cwd")))
     )
 ]
 if not live:
@@ -93,7 +110,7 @@ else:
         lbl_str = ("[" + ",".join("{0}={1}".format(k, v) for k, v in kept) + "]") if kept else ""
         parts.append("{0}({1}:{2}){3}".format(addr, nm, st, lbl_str))
     print(", ".join(parts))
-' 2>/dev/null || echo "none")"
+' "$RESOLVED_CWD" "$ADMIN" 2>/dev/null || echo "none")"
   fi
 fi
 

@@ -5,7 +5,7 @@ description: "Caliper 多模型工程协作骨架（基于 Herdr）。在 Herdr 
 
 # Caliper — 多模型工程协作骨架（基于 Herdr）
 
-开工前先读当前项目根目录 `AGENTS.md`（**项目规则 > 全局默认**），确认目标、红线、文件白名单、高危目录与客观验收命令。调用 `hc` 前遵循 `hc --skill`；涉及窗口布局遵循 `herdr-app --skill`。
+开工前先读当前项目根目录 `AGENTS.md`（**项目规则 > 全局默认**），确认目标、改动范围、高危目录与验收命令。调用 `hc` 前遵循 `hc --skill`；涉及窗口布局遵循 `herdr-app --skill`。
 
 ## 1. Herdr 窗口角色、模型与思考档位
 
@@ -13,17 +13,18 @@ description: "Caliper 多模型工程协作骨架（基于 Herdr）。在 Herdr 
 |---|---|---|---|---|
 | **主控窗** | 常驻（1 个） | Antigravity (`Gemini 4 Neon`) | 调度/门禁/交付优先 `low`<br>常规讨论 `medium` · 架构/契约 `high`（禁 `xhigh`） | 仅亲读核心契约/规范/`AGENTS.md`，聚焦架构讨论、方案与契约定稿、派单裁决、高危终审及终验签核 |
 | **架构挑刺窗** | 一次性（用完即关） | `gpt-6.3-astra` (Fast · 只读) | `high` | 仅 **0→1 架构或不可逆接口冻结前** 启用；只问 3 点（硬伤 / 可砍过度设计 / 扩展锁死），不重写全文 |
-| **施工窗** | 按任务开，完工可关 | `gpt-6.3-astra` (Fast)<br>*(机械搬砖备选 `gpt-6.2-sol @ low` Fast，禁升档)* | 80% 日常 `medium`<br>20% 硬坑 `high`（禁 `xhigh`） | 白名单内改代码/补测试/写活文档并闭环编译单测试错；遇环境/规则冲突立即停下汇报，禁止绕路或改冻结契约 |
+| **施工窗** | 按任务开，完工可关 | `gpt-6.3-astra` (Fast)<br>*(机械搬砖备选 `gpt-6.2-sol @ low` Fast，禁升档)* | 80% 日常 `medium`<br>20% 硬坑 `high`（禁 `xhigh`） | 按任务范围改代码、补测试和验证。可自行调整实现，遇到无法解决的阻碍时说明原因 |
 | **净室审查窗** | 一次性（用完即关） | 常规：`codex-review`（`gpt-6.3-astra`）<br>高危：`codex-review-high` / `claude-review`（可选 `agy-hydrogen-review`；`grok-review` 仅作可选慢速兼容） | 常规 `medium`<br>高危 `medium~high`<br>**审查禁开 `xhigh`** | 新开干净只读窗扫 `git diff`，只报有实证的 `P0/P1`；汇报后立即关窗 |
 
 - **显式档位与可用性兜底**：用户或项目 `AGENTS.md` 指定的模型/参数优先；启动外部 CLI 时**必须显式传入思考档位**（Codex 用 `-c model_reasoning_effort="low|medium|high"`；`gpt-6.2-sol` 仅限 `low`；Grok 仅限 `--reasoning-effort low`，禁开 `medium/high`），**全线角色严禁开 `xhigh`**；高危异构 CLI 不可用时如实报错并按用户确认降级，严禁冒称完成独立复核。
 - **80/20 审查分流**：极小改动免独立审查直通门禁；常规改动单路净室审；改动命中项目 `AGENTS.md` 定义的“高危目录/模块”时，审查切跨厂商异构模型（与写手不同源）。
 
-## 2. 派工与隔离硬规矩
+## 2. 派工与协作
 
-- **并行施工与单写手原则**：同一文件同一时间仅允许一个写入者；**文件白名单严格不重叠时可并行开 2~3 个施工窗**，但并行窗**禁碰共享工程配置、全局注册表及共用构建目录**，统一等交工后由主控窗收口并串行跑全量构建；受派角色**禁止再派工/起孙代理**。
+- **原目录施工**。默认按任务目标自主选择相关文件，`--whitelist` 仅在需要明确文件分工时使用。并行时同一文件只交给一窗，共享配置和构建由主控收口。确需副本才显式选择 [隔离与回写](references/playbooks.md#4-scoped-writes)。
 - **宿主原生 Subagent vs `hc` 子窗分工（拒绝为炫技滥开终端）**：同厂、短平快的只读调研/单点读库优先用宿主原生只读 Subagent（或直跑 `rg`），避免不必要的 ConPTY 与终端生命周期开销；需要**跨厂商异构审查、独立写沙箱施工、双窗 Arena 盲测 PK、或右侧分屏实时盯屏**时才开 Herdr `hc` 子窗；带编译/单测试错循环的中小修改与大段活文档改写也交 `codex-impl` 闭环，避免撑爆主控常驻上下文（`Carbon` 仅留作低频深挖，不当日常主控）；每阶段结束建议 `/compact` 或开新主控窗。
-- **只读硬隔离、模板复用与 `hc` 原生收口**：所有挑刺与审查窗必须是**新开的干净只读会话**（Codex 带 `--no-daemon --sandbox read-only`，Grok 带 `--no-subagents --no-memory --permission-mode plan`，`agy-hydrogen-review` 由主控窗直接内联 diff 或传入工作区内 `.diff` 路径、全程零 shell 命令免弹窗；首次拉起优先用 [hc-spawn.ps1](scripts/hc-spawn.ps1) / `hc-spawn.sh`，向已有子窗续发长指令优先用 [hc-send.ps1](scripts/hc-send.ps1) / `hc-send.sh` 自动落盘防吞回车，遇 `sh: not found` 改用 `hc run --bg -- <cli ...>` 直启；并行多子窗优先用 `hc label <t> role=...` 标明角色并用 **`hc wait --children all`** 零轮询统一收口，清理前确认 `status == done` 再 `hc kill && hc rm`），禁止直接给施工窗下指令。
+- **原生派工与引导**。首条任务随 `hc run --bg` 发送。同窗由一个主控派发，上一轮结束后用 `hc send --wait` 开新一轮，补充当前任务用 `hc send --if working`。多窗用 `hc wait --children all`，按返回原因处理消息或超时，不轮询、不自动重发。需要标签或长简报时可用 `hc-spawn` 和 `hc-send`（引导用 `--guide` / `-Guide`）。
+- **独立审查**。审查使用新开的只读模板。`agy-hydrogen-review` 由主控传入差异，禁用 shell。确认收到结论、无需继续交互后再清理窗口。
 - **净室审查必含新建文件**：由于施工窗禁止 `git add`，派净室审查前主控必须核对 `git status --short`，对新建未跟踪文件执行 `git add -N <new_files>`（或将新文件路径显式附入审查简报），防止 `git diff` 漏审新文件。
 - **最小信息投喂**：核实真实工作目录与数据边界，外部模型仅接收完成本轮任务所需的最小上下文（施工用 [实现简报](references/brief-implementer.md)，审查/挑刺用 [审查与挑刺简报](references/brief-reviewer.md)，排错/爆炸半径/换窗交接用 [诊断与交接简报](references/brief-diagnostics-and-handoff.md)）。
 - **任务路由与核心原则**：非极小改动开工前按 [任务路由与核心原则](references/playbooks.md) 对号入座固定工序（Bug / 重构 / 性能优化 / 0→1 新功能 / 高不确定性 Arena 双窗盲测 PK），并贯彻 **先审前提（Attack the Premise）**、**先减后加（Subtract Before You Add）** 与 **端到端实证（Prove It Works）**；对疑难选型可并行拉起 2 个只读窗做盲测对比（见 [审查与挑刺简报](references/brief-reviewer.md) Arena 节），主控按客观指标拍板后即销毁双窗。

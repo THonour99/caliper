@@ -1,13 +1,13 @@
 # Implementer Task Brief Template
 
 Use this template when dispatching scoped implementation, rework, or whitelisted doc updates via `hc`.
-*(Universal rules—whitelist isolation, no sub-agents/git commit, style alignment, anti-bloat, and Stop-on-Blocker—live in the `codex-impl*` Herdr template; do NOT repeat them here.)*
+The `codex-impl*` templates cover project rules and verification. Omit the file list when the objective defines the scope. For parallel work, identify which files each worker owns.
 
 ```markdown
 ## Objective & Done Criteria
 <2-3 sentences: what to build/fix/update, why, and the exact "done when" condition.>
 
-## File Whitelist (ONLY modify/create these files)
+## Optional File Whitelist (when supplied, edit only these files)
 - `<path/to/file1>`
 - `<path/to/file2>`
 - `<path/to/test_or_doc_file>`

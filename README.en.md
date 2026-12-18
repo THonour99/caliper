@@ -2,7 +2,9 @@
 
 # Caliper
 
-**A lightweight multi-model engineering kit for Herdr (`hc`) — objective baselines, parallel implementation, clean-room reviews, and live verification gates out of the box**
+**A lightweight toolkit for multi-model software development in Herdr**
+
+Divide the work, get an independent review, and verify changes with fresh builds and tests.
 
 [![Sanitization Gate](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml)
 [![Latest Release](https://img.shields.io/github/v/release/kovarit/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/kovarit/caliper/releases)
@@ -15,23 +17,19 @@
 
 ---
 
-> [!TIP]
-> **In one sentence**: Packages **"Lead sets contracts -> Parallel implementation -> Clean-room read-only review -> Live build/test gates -> Same-round doc sync"** into a cross-platform CLI kit & Herdr template suite. Works automatically whether you run **Antigravity + Codex + Claude** or **Codex only (`gpt-only`)**, while keeping global and project rules strictly isolated.
+Describe the task once to your coordinator in Herdr. Caliper’s [coordination guide](skills/caliper/SKILL.md), [role templates](herdr-templates/), and [task briefs](skills/caliper/references/) help the coordinator assign work, share context, and collect results so you spend less time relaying messages between panes.
 
----
+## When is another pane worth opening?
 
-## Raw Multi-Agent vs. With Caliper
+The coordinator can fix a typo in an error message directly. When two modules share code, an independent reviewer has a specific risk to investigate.
 
-The biggest risk in AI-assisted engineering isn't failing to generate code—it's **"looks done on the surface, breaks on build"**. Caliper hardens the 6 most common failure modes:
+> Add retries on timeout to Module A. Keep Module B’s behavior unchanged.
 
-| Raw Multi-Agent Pain Points | With Caliper |
-|---|---|
-| **Verbal "done" claims**, or citing stale on-disk build logs | **Objective Live Gates**: Coordinator re-runs build/test commands live and checks exit codes; skipped checks must be marked `UNVERIFIED` |
-| **Self-review bias** within the same authoring context | **Ephemeral Clean-Room Review**: Fresh read-only pane audits `git diff`, reports only evidence-backed `P0/P1` (`file:line`), then shuts down |
-| **Windows ConPTY swallows Enter** on long prompts (`idle` hang) | **`hc-spawn` / `hc-send` Recovery**: Auto-spills >300-char or multiline prompts to brief files + 3-step `hc keys enter` fallback + exit code `10` (`[STUCK]`) |
-| **Runaway quota burn & `xhigh` stalls** during reviews | **80/20 Risk Tiering + Explicit Effort Pins**: Trivial edits skip review, normal uses `medium`, high-risk escalates cleanly—never `xhigh` |
-| **Bloated prompts & cross-project rule leakage** | **Two-Layer Decoupling + Bounded Self-Correction**: Global `SKILL.md <= 120` lines hard cap; project quirks stay in each repo's ~30-line `AGENTS.md` |
-| **Lost context across sessions & stale docs** | **`hc-handoff` 15-Line Snapshot + Doc Sync Map**: Collects live Git & `hc` panes in one command and updates living docs in the same round |
+- **Scope the change.** The coordinator traces both call paths to find shared code. The implementer chooses the files and approach within that scope. Independent changes can proceed in parallel.
+- **Get a second perspective.** In a fresh read-only pane, the reviewer follows Module B’s path through the diff to check whether a timeout could now trigger a second request.
+- **Verify the result.** The coordinator runs the project’s build and tests, reports exit codes, and identifies gaps. A hardware soak test that hasn’t run stays `UNVERIFIED`.
+
+Herdr manages panes, messages, and task state, so you can steer work in progress. Caliper supports [Codex alone or a mix of providers](#4-auto-detected-device-profiles). Each repository keeps its build commands and review requirements in its own `AGENTS.md`.
 
 ---
 
@@ -144,29 +142,18 @@ Once `AGENTS.md` is in place, drive daily work with one sentence:
 ## Orchestration Pipeline
 
 ```mermaid
-flowchart LR
-    U["User Request"] --> L["Coordinator Lead\nPlaybooks · 4 Principles · Contracts"]
-
-    L -->|"Same-Vendor Fast Read"| N["Host-Native Subagent / rg\nZero Terminal Overhead"]
-    L -->|"Cross-Vendor Survey / Blast Radius"| S["codex-search\nread-only · low · ephemeral"]
-    L -->|"0->1 Critique / Dual Arena"| A["codex-arch / Dual Arena\nread-only · high · ephemeral"]
-    L -->|"hc-spawn (.git/caliper-briefs)\ncaliper.* labels + hc wait --children all"| I["codex-impl / high\nParallel Scoped Edits · Build Loop"]
-
-    N --> L
-    S --> L
-    A --> L
-    I --> R{"80/20 Risk Tier\nIncludes git add -N New Files"}
-
-    R -->|"Trivial 1-2 lines"| G["Live Build & Test Gates\n(Prove It Works)"]
-    R -->|"Standard Change"| R1["codex-review\nClean-Room · medium · P0/P1 + Deslop"]
-    R -->|"High-Risk Path"| R2["Cross-Vendor / High Review\nclaude / hydrogen / codex-high"]
-
-    R1 --> G
-    R2 --> G
-    G --> D["Same-Round Doc Sync + 4-Part Summary\nhc-handoff 15-Line Snapshot · Promote Recurring UNVERIFIED"]
-
-    I -.->|"Herdr children and role labels"| UI["Optional read-only summary\nStatus bar and collapsible panel"]
-    D -.->|"Coordinator reports"| UI
+flowchart TD
+    L["Coordinator checks goals and project rules"] --> R{"Assess scope and risk"}
+    L <-->|"Research or design review as needed"| S["codex-search / codex-arch"]
+    R -->|"Trivial and low risk"| T["Coordinator edits directly"]
+    R -->|"Routine"| I["codex-impl · medium"]
+    R -->|"High risk"| H["codex-impl-high · high"]
+    I --> A["Independent read-only codex-review"]
+    H --> B["Independent review per project rules and model profile"]
+    T --> G["Coordinator runs build and tests"]
+    A --> G
+    B --> G
+    G --> D["Update relevant docs and report results and gaps"]
 ```
 
 ### Optional read-only collaboration summary
@@ -213,7 +200,7 @@ New installs leave the UI off. Upgrades respect your saved choice. Enable it wit
 
 ## What a Real Session Looks Like
 
-One sentence to your Herdr coordinator kicks off the full pipeline automatically:
+In this example, the implementer edits two files and the coordinator updates the documentation separately. Timings and test results are illustrative.
 
 ```text
 > You: Follow caliper to add timeout retries to Module A without impacting Module B.
@@ -240,10 +227,10 @@ One sentence to your Herdr coordinator kicks off the full pipeline automatically
 
 | Role | Lifecycle | Template | Model & Effort | Responsibility |
 |---|---|---|---|---|
-| **Coordinator & Gatekeeper** | Persistent (1) | Antigravity / Codex Lead | `low` dispatch · `medium` normal · `high` arch (no `xhigh`) | Contracts, whitelist dispatch, live final gates, doc approval, sole Git committer |
+| **Coordinator & Gatekeeper** | Persistent (1) | Antigravity / Codex Lead | `low` dispatch · `medium` normal · `high` arch (no `xhigh`) | Define scope, assign work, verify results, review docs, and commit when authorized |
 | **Parallel Read-Only Search** | Ephemeral | `codex-search` | `gpt-6.3-astra` (`low`, read-only) | Codebase survey, blast-radius pre-checks, root-cause diagnosis |
 | **0->1 Architecture Critic** | Ephemeral | `codex-arch` | `gpt-6.3-astra` (`high`, read-only) | 1-round 3-question critique before freezing irreversible interfaces |
-| **Implementer** | Task-scoped (2-3 parallel) | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra` (80% `medium` · 20% `high`) | Whitelist edits, targeted tests, build/test self-loop; never commits |
+| **Implementer** | Task-scoped (2-3 parallel) | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra` (80% `medium` · 20% `high`) | Choose files within the task, implement and verify changes, leave commits to the coordinator |
 | **Clean-Room Reviewer** | Ephemeral | `codex-review` / high-risk templates | `medium` / `high` (**never `xhigh`**) | Read-only `git diff` audit reporting concrete `P0/P1` only; killed right after verdict |
 
 </details>
@@ -268,8 +255,9 @@ caliper/
 ├── tests/                                   # Summary and isolated installer regression tests
 ├── examples/                                # Sanitized AGENTS.md examples (embedded & web/backend)
 ├── scripts/
-│   ├── hc-spawn.ps1 / hc-spawn.sh           # Spawn pane with >300-char/multiline brief spill + 3-step Enter recovery
-│   ├── hc-send.ps1 / hc-send.sh             # Turn-aware follow-up delivery with spill + Enter recovery + --wait
+│   ├── hc-spawn.ps1 / hc-spawn.sh           # Start a pane and verify its first message
+│   ├── hc-send.ps1 / hc-send.sh             # Start a turn with optional --wait or steer with --guide
+│   ├── hc-scope.py                          # Isolate, check and apply scoped edits
 │   ├── hc-handoff.ps1 / hc-handoff.sh       # Live git + hc pane collector into <=15-line handoff snapshot
 │   ├── hc-report.py                         # Publish a coordinator's latest review and verification snapshot
 │   ├── check_sanitize.py                    # Sanitization & secret-leak gate
@@ -305,7 +293,9 @@ python3 scripts/check_release_version.py
 <summary><b>Troubleshooting</b></summary>
 
 - **Windows `hc run <template>` fails with `cannot start "sh": sh: not found on PATH`**: Run `.\install.ps1 -FixPath` to add `Git\usr\bin` to your user `PATH`, then restart Herdr.
-- **Windows Codex pane stays `idle` with prompt stuck in the input box**: Use `scripts/hc-spawn.ps1` / `hc-spawn.sh` for launch and `scripts/hc-send.ps1` / `hc-send.sh` for follow-ups (auto-spill >300 chars or multiline + 3-step `hc keys enter` fallback + exit code `10`).
+- **Unconfirmed startup** — `hc-spawn` and `hc-send` spill multiline prompts and messages longer than 300 characters. Inspect the pane with `hc read` before retrying.
+- **Working directory** — Both implementation templates edit in place. Workers choose files within the task unless you specify `--whitelist`. Only `--isolate --whitelist` (PowerShell `-Isolate -Whitelist`) creates a [separate copy](skills/caliper/references/playbooks.md#4-scoped-writes), requiring Git and Python 3.8+. Bash helpers use Python 3 for JSON.
+- **Steering** — Use `hc send --if working <pane> "Additional guidance"` or `hc-send.sh --guide` (PowerShell `-Guide`) during a turn. Use `hc send --wait` for a new turn or `hc wait --children all` for parallel workers.
 - **Repeated `hc` approval prompts, numeric `1/2/3` sidebar titles, or Codex `>= 0.176.0` not auto-triggering `caliper`**: Re-run the installer with `-Reconfigure` (or pass `-SetupAgyTitle -SetupAgyAllowHc` for Antigravity, or `-SetupCodexAllowHc -SetupCodexAgents` for `gpt-only` to also install the 3-line `~/.codex/AGENTS.md` trigger block).
 - **`$HC_TERMINAL_ID` missing inside Codex coordinator pane**: Always launch Codex inside Herdr with `--no-daemon`.
 

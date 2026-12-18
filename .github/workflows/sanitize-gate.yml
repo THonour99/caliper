@@ -31,6 +31,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check dispatch, scoped writes, handoff and installer failures
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            export PATH="/bin:$PATH"
+            bash --version
+          fi
+          python3 tests/dispatch.py
+          python3 tests/scope.py
+          python3 tests/scope-dispatch.py
+          python3 tests/handoff.py
+          python3 tests/install-rollback.py
+          python3 tests/git-permissions.py
       - name: Test optional UI installation and upgrades
         run: python3 tests/ui-install.py
       - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall) and helper scripts
@@ -71,14 +83,14 @@ jobs:
               if [[ "${MOCK_HC_MODE:-ok}" == "stuck" ]]; then
                 echo '{"started":false,"status":"idle","turn":1}'
               else
-                echo '{"started":true,"status":"working","turn":1}'
+                echo '{"started":true,"status":"idle","turn":1,"wait":{"ended":true,"terminal":"t99","status":"done","reason":"status","turn":2}}'
               fi
               ;;
             get)
               if [[ "${MOCK_HC_MODE:-ok}" == "stuck" ]]; then
                 echo '{"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0}'
               else
-                echo '{"address":"t99","state":"live","status":{"app":"codex","state":"working"},"turn":2}'
+                echo '{"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":1}'
               fi
               ;;
             keys)
@@ -127,7 +139,7 @@ jobs:
           allow = cfg["permissions"]["allow"]
           assert "command(my-custom-tool --version)" in allow, "Custom rule lost"
           assert "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))" not in allow, "Legacy rule not pruned"
-          assert len(allow) == 7, f"Expected 1 custom + 6 anchored rules, got {len(allow)}: {allow}"
+          assert len(allow) == 6, f"Expected 1 custom + 5 anchored rules, got {len(allow)}: {allow}"
           ' "$HOME_A/.gemini/antigravity-cli/settings.json"
           printf 'orphan2\n' > "$HOME_A/.agents/skills/caliper/references/orphan2.md"
           HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
@@ -182,6 +194,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check dispatch, scoped writes, handoff and installer failures
+        shell: bash
+        run: |
+          python tests/dispatch.py
+          python tests/scope.py
+          python tests/scope-dispatch.py
+          python tests/handoff.py
+          python tests/install-rollback.py
+          python tests/git-permissions.py
       - name: Test optional UI installation and upgrades
         run: python tests/ui-install.py
       - name: Parse all .ps1 files under Windows PowerShell 5.1
@@ -218,11 +239,11 @@ jobs:
             '  exit /b 0',
             ')',
             'if "%1"=="send" (',
-            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"started":false,"status":"idle","turn":0}) else (echo {"started":true,"status":"working","turn":1})',
+            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"started":false,"status":"idle","turn":0}) else (echo {"started":true,"status":"idle","turn":1,"wait":{"ended":true,"terminal":"t99","status":"done","reason":"status","turn":2}})',
             '  exit /b 0',
             ')',
             'if "%1"=="get" (',
-            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0}) else (echo {"address":"t99","state":"live","status":{"app":"codex","state":"working"},"turn":2})',
+            '  if "%MOCK_HC_MODE%"=="stuck" (echo {"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":0}) else (echo {"address":"t99","state":"live","status":{"app":"codex","state":"idle"},"turn":1})',
             '  exit /b 0',
             ')',
             'exit /b 0'
@@ -261,7 +282,7 @@ jobs:
             if (-not $cfgA.title.enabled) { throw "Missing title hook" }
             if ($cfgA.permissions.allow -notcontains 'command(my-custom-tool --version)') { throw "User custom allow rule lost" }
             if ($cfgA.permissions.allow -contains 'command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))') { throw "Legacy kit rule not pruned" }
-            if ($cfgA.permissions.allow.Count -ne 7) { throw "Expected 1 custom + 6 anchored rules, got $($cfgA.permissions.allow.Count)" }
+            if ($cfgA.permissions.allow.Count -ne 6) { throw "Expected 1 custom + 5 anchored rules, got $($cfgA.permissions.allow.Count)" }
             if (-not (Test-Path (Join-Path $agyA 'settings.json.bak'))) { throw "Missing .bak" }
             & .\install.ps1 -Profile gpt-only -NonInteractive
             if (Test-Path (Join-Path $tplA 'agy-hydrogen-review.md')) { throw "gpt-only did not clean agy-hydrogen-review.md" }

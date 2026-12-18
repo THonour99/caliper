@@ -35,10 +35,33 @@ Both the coordinator and the user can invoke these by name to steer or correct a
 
 ## 3. Optional Herdr summary
 
-The coordinator alone may publish a short report when the installed `.kit-config` has `INSTALL_HERDR_UI=1`, the task permits writes and the current terminal has `HC_TERMINAL_ID`. Skip on read-only tasks. Missing Git, Python 3.8+ or UI support never blocks collaboration. Keep secrets and raw logs out of the report.
+The coordinator alone may publish a short report when the installed `.kit-config` has `INSTALL_HERDR_UI=1`, the task permits writes and the current terminal has `HC_TERMINAL_ID`. Skip on read-only tasks. Skip reporting if Git, Python 3.8+ or UI support is missing. Keep secrets and raw logs out of the report.
 
 Run `python ~/.agents/skills/caliper/scripts/hc-report.py` from the worktree (use `python3` on Unix). Use the same unique `--run-id` for one task, including when the terminal serves several tasks in sequence.
 
 - At task start publish `--run-id <id> --goal "<short goal>" --stage "<current stage>"`. Publish a new full snapshot at meaningful changes. Omitted fields are cleared.
 - After independent review, include `--review <verdict> <p0-count> <p1-count>` only if reported by the reviewer. For each fresh check include `--gate "<name>" <exit-code> "<command and short result>"`. Use `"?"` with the reason for an unverified check. A changed worktree needs fresh evidence.
 - At delivery publish the final summary. The view expires reports after 30 minutes. Use `--run-id <id> --clear` to retire a cancelled task. Keep the authoritative review and test results in the normal delivery.
+
+## 4. Scoped writes
+
+Both implementation templates normally edit the supplied working directory. An optional `--whitelist` adds a file list to the task and labels. Use `hc send --if working` to guide a live turn, `hc send --wait` for a new turn and `hc wait --children all` to collect parallel workers. Use one dispatcher per pane. In hc 0.1.23 a `done` pane rejects `--if idle` and there is no `--if done`, so a second sender can race a new dispatch. Inspect the native reason on early return. Never poll or resend automatically.
+
+Only request a separate copy when needed. Pass `--isolate` and comma-separated paths relative to the working directory. This requires Git and Python 3.8+. On Windows use `hc-spawn.ps1 -Name fix -Cwd . -Template codex-impl -Isolate -Whitelist 'src/a.c,tests/a.c' -Prompt 'Fix the bounds check'` and `python` for the helper.
+
+```bash
+kit="$HOME/.agents/skills/caliper/scripts"
+"$kit/hc-spawn.sh" --isolate --whitelist 'src/a.c,tests/a.c' fix "$PWD" codex-impl 'Fix the bounds check'
+```
+
+Keep the `CALIPER_SCOPE` path printed on stderr even when dispatch fails. Inspect the pane before retrying. A worker edits a snapshot of this directory without Git history or ignored dependencies. Keep build products outside the copy. Never grant the worker write access to the original, the coordinator metadata or another worker's directory. Raw `hc run` bypasses this workflow.
+
+After the worker exits, set `scope` to the printed absolute path and run the following commands from the original directory. Pause editors, formatters and other writers on the listed files until `apply` returns. A process holding a writable handle can still save after the final conflict check. Review the listed files against the originals before applying. For example, `git diff --no-index -- src/a.c "$scope/src/a.c"` returns 1 when the files differ.
+
+```bash
+python3 "$kit/hc-scope.py" check --cwd "$PWD" --scope "$scope"
+# After review, repeat validation and publish the listed changes.
+python3 "$kit/hc-scope.py" apply --cwd "$PWD" --scope "$scope"
+```
+
+An overlap blocks preparation. Unexpected changes in the copy or conflicts in the original block publication. Keep rejected work for inspection. Successful `apply` removes the copy. Use `discard` in place of `apply` only when all work in the copy can be deleted. Run integration checks against the original after all workers finish.

@@ -8,12 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### 中文说明 (Chinese)
+- 修复新建和续发误报成功。交接摘要只显示前 15 条 Git 状态记录并注明省略数量。
+- 施工默认使用原目录，`--whitelist` 可选。仅显式 `--isolate` 配合文件清单创建副本。启动标签随 `hc run` 传入，`hc-send --guide` 向运行中的窗口补充指令，`--wait` 使用原生等待；`hc-spawn` 仅在 `codex-*` 模板明确处于 `idle` 且未启动时保留自动补按回车自愈（适配 Windows ConPTY 吞回车）。
+- 收紧可选 Git 自动放行规则，移除旧版套件的宽泛 Git 授权。安装或升级出错时尝试恢复修改前的文件。
 - 新增可选的 Herdr 只读协作摘要。状态栏和单页侧栏按主控会话展示分工、阻塞与文件范围，保留窗口导航和文本预览。移除试验版的固定流水线、任务控制、Git 写入、验收执行和交接操作。
 - 摘要按任务、协作窗口和最近报告分组。状态栏用圆点和文字区分状态，上报时间显示本地时分，悬停可查完整时间。只读预览优先显示文件名与行号。
 - 新装默认关闭 UI，升级继承偏好。主控可用 `hc-report.py` 按工作树和会话发布带时间的审查与验收记录。面板不再从窗口空闲或部分退出码推断整体验收结果。
 - **结构化 `hc label` 协议与安装器集成**（`scripts/hc-spawn.{ps1,sh}`、`install.ps1`、`install.sh`、`scripts/check_kit_integrity.py`）：`hc-spawn` 自动打标 `caliper.role` / `caliper.tier` / `caliper.whitelist` / `caliper.brief`；安装器新增 `-InstallHerdrUI` / `--install-herdr-ui` 可选部署与干净卸载。
 
 ### English
+- New and follow-up dispatches reject unconfirmed starts. Handoff snapshots show the first 15 Git status entries and count any omissions.
+- Workers edit in place by default. `--whitelist` is optional. Use `--isolate` with a file list for a separate copy. `hc run` sets labels at launch. `hc-send --guide` steers a working pane and `--wait` delegates to native waiting; `hc-spawn` retains idle-only Enter recovery exclusively for `codex-*` templates on Windows ConPTY.
+- Restricted optional Git permissions, migrated earlier Caliper rules and added rollback on installation or upgrade errors.
 - Added an optional read-only Herdr summary with a status bar, a single panel scoped to the coordinator, terminal navigation and text previews. Removed the experimental pipeline, terminal controls, Git writes, check runner and handoff actions from the UI.
 - The drawer groups the task, terminals and latest report. Status dots have text labels. Report times use local hours and minutes with the full timestamp on hover. Read-only previews put the file name and line number first.
 - New installations leave the UI off and upgrades preserve the saved choice. `hc-report.py` publishes timestamped review and verification snapshots per worktree and session. The panel no longer infers acceptance from idle terminals or a subset of checks.

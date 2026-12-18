@@ -63,7 +63,8 @@ def exercise(base, ps):
             return
         assert b'fake-hc templates' in result.stdout, result.stdout
         assert f'INSTALL_HERDR_UI={choice}' in config.read_text().splitlines()
-        assert (skill / 'scripts/hc-report.py').read_bytes() == (kit / 'scripts/hc-report.py').read_bytes()
+        for helper in ('hc-report.py', 'hc-scope.py'):
+            assert (skill / 'scripts' / helper).read_bytes() == (kit / 'scripts' / helper).read_bytes()
 
     def check_files():
         for rel in files:

@@ -2,7 +2,9 @@
 
 # Caliper
 
-**面向 Herdr (`hc`) 的轻量级多模型工程协作套件——用卡尺般的客观基线、并行施工、净室审查与实跑门禁约束 AI 交付**
+**基于 Herdr 的轻量级多模型工程协作套件**
+
+让模型分工、交叉审查，用实际构建和测试结果验证交付。
 
 [![Sanitization Gate](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml)
 [![Latest Release](https://img.shields.io/github/v/release/kovarit/caliper?style=flat&color=2ea44f&label=Release)](https://github.com/kovarit/caliper/releases)
@@ -15,23 +17,19 @@
 
 ---
 
-> [!TIP]
-> **一句话定位**：将**「主控定契约 -> 并行施工 -> 净室只读审查 -> 实跑门禁 -> 文档同轮同步」**打包为跨平台命令行套件与 Herdr 模板。无论本机是 **Antigravity + Codex + Claude** 还是 **纯 GPT (`gpt-only`)**，一行命令即可自动适配，且**全局骨架与项目规则严格隔离，跨项目复用零污染**。
+在 Herdr 里，你只需把需求告诉主控模型。Caliper 提供[协作指南](skills/caliper/SKILL.md)、[角色模板](herdr-templates/)和[任务简报](skills/caliper/references/)，帮助主控按需分工、传递上下文、汇总结果，省去你在多个窗口之间反复转述需求的工夫。
 
----
+## 什么时候值得多开一个窗口？
 
-## 裸用多模型 vs 使用 Caliper
+改一行报错文案，主控可以直接完成。遇到两个模块共用一段代码，独立检查就有了明确的目标。
 
-AI 协作最常见的事故不是写不出代码，而是**“看起来完工了，实测一跑就炸”**。Caliper 把 6 类高频翻车点逐一做成了硬护栏：
+> 给模块 A 加上超时重试，保持模块 B 的行为不变。
 
-| 裸用多模型时的常见痛点 | 使用 Caliper 之后 |
-|---|---|
-| **口头宣称完工**，或误把旧构建日志当本次验证 | **客观实证门禁**：主控窗必须现场重跑构建/单测并核对退出码，未执行项强制标注 `UNVERIFIED` |
-| **同上下文自审**，写完代码顺着自己思路一路放行 | **一次性净室只读审查**：新开干净只读窗扫 `git diff`，仅报带 `file:line` 实证的 `P0/P1`，收完即销毁 |
-| **Windows 粘长提示词吞回车**，子窗卡在 `idle` 干等 | **`hc-spawn` / `hc-send` 自动防卡死**：超 300 字或含换行自动落盘成简报文件 + 3 步 `hc keys enter` 兜底 + `[STUCK]` 退出码 `10` |
-| **审查误开 `xhigh` 卡死、额度失控** | **80/20 风险分级 + 显式锁档**：极小改动免审、日常 `medium`、高危跨厂/升档，全线禁用 `xhigh` |
-| **提示词越攒越胖、A 项目坑污染 B 项目** | **双层解耦 + 有界自纠正**：全局 `SKILL.md <= 120` 行硬上限，项目独有规则只留各自仓库约 30 行 `AGENTS.md` |
-| **长会话换窗断档、文档永远落后代码** | **`hc-handoff` 15 行交接快照 + 同轮文档映射**：实时采集 Git 与活跃子窗，命中代码路径同轮更新活文档 |
+- **划清范围。** 主控先查两个模块的调用路径，找出共享逻辑。实现模型在任务范围内自主选择文件和方案，互不依赖的改动可以并行。
+- **换个视角。** 在新的只读窗口里，审查模型沿着模块 B 的调用路径检查改动，确认一次超时会不会意外触发第二次请求。
+- **验证结果。** 主控按项目要求重新构建、运行测试，报告退出码和未验证的部分。硬件长稳测试若还没跑，就明确标为 `UNVERIFIED`。
+
+Herdr 负责窗口、消息和任务状态，任务进行中也能随时补充要求。Caliper 支持[单独使用 Codex 或组合多家模型](#4-套设备档位自动检测随时切换)。各项目的构建命令和审查要求留在各自的 `AGENTS.md` 中。
 
 ---
 
@@ -146,29 +144,18 @@ hc templates
 ## 协作流水线全景
 
 ```mermaid
-flowchart LR
-    U["用户需求"] --> L["主控窗 (Coordinator)\nPlaybook 路由 · 4 大原则 · 定契约"]
-
-    L -->|"同厂轻量只读"| N["宿主原生 Subagent / rg\n零终端开销"]
-    L -->|"跨厂调研 / 爆炸半径"| S["codex-search\n只读 · low · 用完即关"]
-    L -->|"0->1 挑刺 / 双窗 Arena"| A["codex-arch / 双窗 PK\n只读 · high · 用完即关"]
-    L -->|"hc-spawn (.git/caliper-briefs)\ncaliper.* 标签 + hc wait --children all"| I["codex-impl / high\n白名单并行施工 · 自闭环编译"]
-
-    N --> L
-    S --> L
-    A --> L
-    I --> R{"80/20 风险分级\n含 git add -N 新文件"}
-
-    R -->|"极小 1~2 行"| G["主控现场实跑构建与单测\n(Prove It Works)"]
-    R -->|"常规改动"| R1["codex-review\n净室只读 · medium · P0/P1 + Deslop"]
-    R -->|"高危路径"| R2["异构 / 高档净室审\nclaude / hydrogen / codex-high"]
-
-    R1 --> G
-    R2 --> G
-    G --> D["文档同轮同步 + 4 项交付摘要\nhc-handoff 15 行接力 · 重复 UNVERIFIED 升维"]
-
-    I -.->|"Herdr 子窗与角色标签"| UI["可选只读摘要\n状态栏与折叠侧栏"]
-    D -.->|"主控上报的审查与验收记录"| UI
+flowchart TD
+    L["主控明确目标，读取项目规则"] --> R{"评估改动范围和风险"}
+    L <-->|"按需调研或评估架构"| S["codex-search / codex-arch"]
+    R -->|"极小且低风险"| T["主控直接修改"]
+    R -->|"常规"| I["codex-impl · medium"]
+    R -->|"高风险"| H["codex-impl-high · high"]
+    I --> A["codex-review 独立只读审查"]
+    H --> B["按项目要求和模型配置独立复核"]
+    T --> G["主控运行构建和测试"]
+    A --> G
+    B --> G
+    G --> D["同步相关文档，汇报结果和未验证项"]
 ```
 
 ### 可选的只读协作摘要
@@ -217,7 +204,7 @@ flowchart LR
 
 ## 真实协作长什么样
 
-在 Herdr 中对主控窗发出一句话，整条流水线自动闭环运转：
+这个例子里，施工窗口修改两个文件，主控另行更新文档。耗时和测试结果均为示例。
 
 ```text
 > 你：按 caliper 多模型流程，给模块 A 补齐超时重试，别影响模块 B。
@@ -244,10 +231,10 @@ flowchart LR
 
 | 窗口角色 | 生命周期 | 模板 | 默认模型与档位 | 核心职责 |
 |---|---|---|---|---|
-| **主控与门禁** | 常驻（1 个） | Antigravity / Codex 主窗 | 调度 `low` · 常规 `medium` · 架构 `high`（禁 `xhigh`） | 定契约、拆白名单派单、现场终验门禁、文档审批与唯一 Git 提交 |
+| **主控与门禁** | 常驻（1 个） | Antigravity / Codex 主窗 | 调度 `low` · 常规 `medium` · 架构 `high`（禁 `xhigh`） | 明确范围、分配任务、验证结果、审阅文档，获授权后提交 |
 | **并行只读调研** | 一次性 | `codex-search` | `gpt-6.3-astra`（`low` · 只读） | 扫库、爆炸半径预查、根因诊断，只回传精炼摘要 |
 | **0->1 架构挑刺** | 一次性 | `codex-arch` | `gpt-6.3-astra`（`high` · 只读） | 仅不可逆接口冻结前启用，1 轮只问 3 点（硬伤 / 可砍设计 / 扩展锁死） |
-| **主力施工** | 按任务（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`（80% `medium` · 20% `high`） | 白名单写代码、补测试、自闭环编测；遇阻即停，禁碰共享构建文件 |
+| **主力施工** | 按任务（可并行 2~3 窗） | `codex-impl` / `codex-impl-high` | `gpt-6.3-astra`（80% `medium` · 20% `high`） | 按任务范围改代码、补测试并自行验证，并行时由主控协调共享文件 |
 | **净室只读审查** | 一次性 | `codex-review` / 高危模板 | 常规 `medium` · 高危 `high`（**禁 `xhigh`**） | 干净上下文扫 `git diff`，仅报有实证 `P0/P1`，收完即 `hc kill && hc rm` |
 
 </details>
@@ -278,8 +265,9 @@ caliper/
 ├── tests/                                   # 协作摘要与隔离安装回归
 ├── examples/                                # 脱敏 AGENTS.md 实战示例（嵌入式 / Web 后端）
 ├── scripts/
-│   ├── hc-spawn.ps1 / hc-spawn.sh           # 拉起子窗：超 300 字/多行自动落盘 + 3 次梯度补发 Enter 防卡死
-│   ├── hc-send.ps1 / hc-send.sh             # 多轮续发：自动落盘 + turn 感知回车自愈 + --wait
+│   ├── hc-spawn.ps1 / hc-spawn.sh           # 启动子窗并校验首条消息回执
+│   ├── hc-send.ps1 / hc-send.sh             # 新任务可用 --wait，运行中引导用 --guide
+│   ├── hc-scope.py                          # 隔离施工副本、检查范围与回写
 │   ├── hc-handoff.ps1 / hc-handoff.sh       # 实时采集 Git + hc 子窗生成 15 行交接快照（可选一键开新窗）
 │   ├── hc-report.py                         # 主控按会话上报最近一次审查与验收摘要
 │   ├── check_sanitize.py                    # 脱敏与防泄密门禁
@@ -322,7 +310,9 @@ python3 scripts/check_release_version.py
 - **Windows 下 `hc run <template>` 报 `cannot start "sh": sh: not found on PATH`**：  
   安装向导第 4 步会自动从 `git` 位置探测 `Git\usr\bin\sh.exe` 并提示加入用户 `PATH`（或执行 `.\install.ps1 -FixPath`），更新后重启 Herdr 生效。
 - **Windows 下 Codex 子窗启动或二次续发停在 `idle`（消息卡在输入框）**：  
-  首次开窗用 `scripts/hc-spawn.ps1`（或 `.sh`），二次续发用 `scripts/hc-send.ps1`（或 `.sh`）；超 300 字或含换行自动落盘成简报文件，并带 3 次梯度 `hc keys enter` 兜底与退出码 `10`（`[STUCK]`）。
+  `hc-spawn` 和 `hc-send` 会将超过 300 字或含换行的消息写入简报。未确认启动时先用 `hc read` 检查窗口，避免重复发送。
+- **施工目录** 默认沿用指定目录，两个施工模板都可以按任务自行选择文件。`--whitelist` 仅传递范围，需独立副本时显式加 `--isolate`（PowerShell `-Isolate -Whitelist`）。[隔离与回写](docs/USAGE.md)需要 Git 和 Python 3.8+。Bash 辅助脚本用 Python 3 解析回执。
+- **正在工作的窗口** 用 `hc send --if working <窗口> "补充要求"` 或 `hc-send.sh --guide`（PowerShell `-Guide`）。新一轮需要等待时用 `hc send --wait`，多窗收集用 `hc wait --children all`。
 - **Antigravity / `gpt-only` 调 `hc` 反复弹审批、侧栏只显示 `1 / 2 / 3`，或 Codex `>= 0.176.0` 未自动触发 `caliper`**：  
   重跑安装器加 `-Reconfigure`（或传 `-SetupAgyTitle -SetupAgyAllowHc` / `-SetupCodexAllowHc -SetupCodexAgents`），自动备份 `settings.json.bak` 并写入最小放行规则与 `~/.codex/AGENTS.md` 3 行受管触发块。
 - **`gpt-only` 手动启动 Codex 主控找不到 `$HC_TERMINAL_ID`**：  
