@@ -196,16 +196,26 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check dispatch, scoped writes, handoff and installer failures
+      - name: Check Bash and PowerShell dispatch
+        shell: bash
+        run: python tests/dispatch.py
+      - name: Check scoped writes and dispatch
         shell: bash
         run: |
-          python tests/dispatch.py
           python tests/scope.py
           python tests/scope-dispatch.py
-          python tests/handoff.py
-          python tests/install-rollback.py
-          python tests/roles.py
-          python tests/git-permissions.py
+      - name: Check handoff
+        shell: bash
+        run: python tests/handoff.py
+      - name: Check installer rollback
+        shell: bash
+        run: python tests/install-rollback.py
+      - name: Check role templates
+        shell: bash
+        run: python tests/roles.py
+      - name: Check Git permissions
+        shell: bash
+        run: python tests/git-permissions.py
       - name: Test optional UI installation and upgrades
         run: python tests/ui-install.py
       - name: Parse all .ps1 files under Windows PowerShell 5.1

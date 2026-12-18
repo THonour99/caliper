@@ -48,11 +48,12 @@ def exercise(work, ps):
         # deadline below still applies to every real script invocation.
         probe = r'''
 $ErrorActionPreference = 'Stop'
+$PSModuleAutoLoadingPreference = 'None'
 [Console]::WriteLine('Shell ready at ' + [DateTime]::UtcNow.ToString('o'))
 $hc = Get-Command hc -CommandType Application
-if ($hc.Source -ne (Join-Path $env:HOME 'bin\hc.cmd')) { throw 'Unexpected hc' }
+if ($hc.Source -ne [IO.Path]::Combine($env:HOME, 'bin\hc.cmd')) { throw 'Unexpected hc' }
 [Console]::WriteLine('Fixture ready at ' + [DateTime]::UtcNow.ToString('o'))
-$null = Get-Command git -ErrorAction SilentlyContinue
+$null = Get-Command git -CommandType Application -ErrorAction SilentlyContinue
 [Console]::WriteLine('Git probe done at ' + [DateTime]::UtcNow.ToString('o'))
 exit 0
 '''

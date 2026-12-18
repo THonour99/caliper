@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - 摘要按任务、协作窗口和最近报告分组。状态栏用圆点和文字区分状态，上报时间显示本地时分，悬停可查完整时间。只读预览优先显示文件名与行号。
 - 新装默认关闭 UI，升级继承偏好。主控可用 `hc-report.py` 按工作树和会话发布带时间的审查与验收记录。面板不再从窗口空闲或部分退出码推断整体验收结果。
 - `hc-spawn` 通过 `hc run --label` 在启动时传入 `caliper.role` 和 `caliper.tier`。指定文件清单时附加 `caliper.whitelist`，生成简报文件时附加 `caliper.brief`。
-- 更新中英文首页、安装说明和可复跑的交接案例。macOS 安装回归使用临时目录的物理路径，Windows 派工测试模拟 Git 在非仓库目录的返回值，保留 20 秒超时。
+- 更新中英文首页、安装说明和可复跑的交接案例。macOS 安装回归使用临时目录的物理路径；Windows PowerShell 脚本显式加载内置模块并禁用全量模块自动发现以消除派工与安装卡顿，回滚测试忽略 PowerShell 启动缓存。
 
 ### English
 - New and follow-up dispatches reject unconfirmed starts. Handoff snapshots show the first 15 Git status entries and count any omissions. Without a lead ID, panes with an unknown working directory are excluded.
@@ -31,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The drawer groups the task, terminals and latest report. Status dots have text labels. Report times use local hours and minutes with the full timestamp on hover. Read-only previews put the file name and line number first.
 - New installations leave the UI off and upgrades preserve the saved choice. `hc-report.py` publishes timestamped review and verification snapshots per worktree and session. The panel no longer infers acceptance from idle terminals or a subset of checks.
 - `hc-spawn` passes `caliper.role` and `caliper.tier` at launch with `hc run --label`. It adds `caliper.whitelist` when given a file list and `caliper.brief` when it writes a brief file.
-- Updated both READMEs, installation instructions and the reproducible handoff example. The macOS installer test uses the physical temporary directory. Windows dispatch tests simulate Git outside a repository and retain the 20-second timeout.
+- Updated both READMEs, installation instructions and the reproducible handoff example. The macOS installer test uses the physical temporary directory. Windows PowerShell scripts explicitly import inbox modules with module auto-loading disabled to prevent discovery stalls, and rollback tests ignore PowerShell's startup cache.
 
 ## [1.3.0] - 2026-12-17
 

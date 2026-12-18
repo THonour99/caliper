@@ -12,6 +12,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$PSModuleAutoLoadingPreference = 'None'
+Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Management')), ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility')) -ErrorAction Stop
 
 function Stop-Dispatch {
     param([string]$Reason, [int]$Code = 10)
@@ -67,7 +69,7 @@ if ($spill) {
         Stop-Dispatch 'Remote pane cannot use a local brief. Use -NoSpill to send the message inline.'
     }
     $briefDir = Join-Path ([System.IO.Path]::GetTempPath()) 'hc-spawn-briefs'
-    if ($pre.cwd -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    if ($pre.cwd -and (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) {
         try {
             $gitDir = & git -C $pre.cwd rev-parse --absolute-git-dir 2>$null
             if ($LASTEXITCODE -eq 0 -and $gitDir) { $briefDir = Join-Path $gitDir 'caliper-briefs' }

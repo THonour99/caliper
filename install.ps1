@@ -20,6 +20,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$PSModuleAutoLoadingPreference = 'None'
+$inboxModules = @()
+foreach ($modName in @('Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security', 'Microsoft.PowerShell.Archive')) {
+    $modPath = [IO.Path]::Combine($PSHOME, 'Modules', $modName)
+    if ([IO.Directory]::Exists($modPath)) { $inboxModules += $modPath }
+}
+Import-Module $inboxModules -ErrorAction Stop
 
 $repoSlug = 'kovarit/caliper'
 $tempDir = $null
@@ -415,11 +422,11 @@ try {
     Write-Host "==========================================================`n" -ForegroundColor Cyan
 
     # 1. Detect installed CLIs
-    $hasHc     = [bool](Get-Command hc -ErrorAction SilentlyContinue)
-    $hasCodex  = [bool](Get-Command codex -ErrorAction SilentlyContinue)
-    $hasGrok   = [bool](Get-Command grok -ErrorAction SilentlyContinue)
-    $hasClaude = [bool](Get-Command claude -ErrorAction SilentlyContinue)
-    $hasAgy    = [bool]((Get-Command agy -ErrorAction SilentlyContinue) -or (Get-Command antigravity -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:USERPROFILE '.gemini\antigravity-cli')))
+    $hasHc     = [bool](Get-Command hc -CommandType Application -ErrorAction SilentlyContinue)
+    $hasCodex  = [bool](Get-Command codex -CommandType Application -ErrorAction SilentlyContinue)
+    $hasGrok   = [bool](Get-Command grok -CommandType Application -ErrorAction SilentlyContinue)
+    $hasClaude = [bool](Get-Command claude -CommandType Application -ErrorAction SilentlyContinue)
+    $hasAgy    = [bool]((Get-Command agy -CommandType Application -ErrorAction SilentlyContinue) -or (Get-Command antigravity -CommandType Application -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:USERPROFILE '.gemini\antigravity-cli')))
 
     Write-Host "[Step 1/4] Local CLI Environment Check" -ForegroundColor Yellow
     foreach ($item in @(
@@ -656,10 +663,10 @@ try {
     # 4. Windows sh.exe PATH check + Codex Fast hint + Verify
     Write-Host "`n[Step 4/4] Environment Checks & Verification" -ForegroundColor Yellow
 
-    $shCmd = Get-Command sh -ErrorAction SilentlyContinue
+    $shCmd = Get-Command sh -CommandType Application -ErrorAction SilentlyContinue
     $gitUsrBin = $null
     if (-not $shCmd -and $env:OS -eq 'Windows_NT') {
-        $gitCmd = Get-Command git -ErrorAction SilentlyContinue
+        $gitCmd = Get-Command git -CommandType Application -ErrorAction SilentlyContinue
         if ($gitCmd -and $gitCmd.Source) {
             $gitDir = Split-Path -Parent $gitCmd.Source
             foreach ($rel in @('..\usr\bin', '..\..\usr\bin')) {
@@ -722,8 +729,8 @@ try {
     if ($hasAgy -and $selectedProfile -ne 'gpt-only') {
         $agyDir = Join-Path $env:USERPROFILE '.gemini\antigravity-cli'
         $agyCfgPath = Join-Path $agyDir 'settings.json'
-        $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
-        $pyCmd   = Get-Command python -ErrorAction SilentlyContinue
+        $nodeCmd = Get-Command node -CommandType Application -ErrorAction SilentlyContinue
+        $pyCmd   = Get-Command python -CommandType Application -ErrorAction SilentlyContinue
 
         $titleEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_AGY_TITLE)) { $env:CALIPER_AGY_TITLE } else { $env:HERDR_KIT_AGY_TITLE }
         $allowEnv = if (-not [string]::IsNullOrWhiteSpace($env:CALIPER_AGY_ALLOW_HC)) { $env:CALIPER_AGY_ALLOW_HC } else { $env:HERDR_KIT_AGY_ALLOW_HC }
@@ -970,7 +977,7 @@ print(", ".join(changed))
             }
             $codexRulePath = Join-Path $codexRulesDir 'caliper.rules'
             $hcCandidates = @('"hc"', '"hc.exe"')
-            $hcCmdObj = Get-Command hc -ErrorAction SilentlyContinue
+            $hcCmdObj = Get-Command hc -CommandType Application -ErrorAction SilentlyContinue
             if ($hcCmdObj -and $hcCmdObj.Source) {
                 $escapedHc = $hcCmdObj.Source.Replace('\', '\\')
                 $hcCandidates += ('"' + $escapedHc + '"')

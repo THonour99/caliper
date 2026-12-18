@@ -12,12 +12,17 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = os.name == 'nt'
 
 
-def snapshot(root):
+def snapshot(root, ignore_ps_cache=False):
     result = {}
     for path in root.rglob('*'):
+        rel = path.relative_to(root)
+        if ignore_ps_cache and tuple(p.lower() for p in rel.parts[:5]) == (
+            'appdata', 'local', 'microsoft', 'windows', 'powershell'
+        ):
+            continue
         mode = path.lstat().st_mode
         data = path.read_bytes() if stat.S_ISREG(mode) else None
-        result[path.relative_to(root)] = mode, data
+        result[rel] = mode, data
     return result
 
 
@@ -52,8 +57,9 @@ class Rollback(unittest.TestCase):
                    TEST_PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE='1')
         self.env = env
         if ps:
-            # Windows PowerShell creates the roaming profile at startup.
+            # Windows PowerShell creates roaming and local startup cache dirs under USERPROFILE.
             (self.home / 'AppData/Roaming').mkdir(parents=True)
+            (self.home / 'AppData/Local/Microsoft/Windows/PowerShell').mkdir(parents=True)
             env['PATH'] = str(tools) + ';' + env['SYSTEMROOT'] + r'\System32'
             for tool in ('hc', 'codex', 'agy', 'sh'):
                 (tools / (tool + '.cmd')).write_bytes(b'@echo fake-%~n0 %*\r\n')
@@ -83,7 +89,7 @@ class Rollback(unittest.TestCase):
             self.cmd = [bash, '--noprofile', '--norc', 'install.sh', '--yes']
 
     def install(self, failure, expected=None):
-        before = snapshot(self.home)
+        before = snapshot(self.home, ignore_ps_cache=self.ps)
         result = subprocess.run(self.cmd, cwd=self.kit, env=self.env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
         out = result.stdout.decode(errors='replace')
@@ -95,7 +101,7 @@ class Rollback(unittest.TestCase):
         self.assertFalse(list(self.home.rglob('.caliper-rollback*')), out[-800:])
         if failure:
             self.assertNotEqual(result.returncode, 0, out)
-            after = snapshot(self.home)
+            after = snapshot(self.home, ignore_ps_cache=self.ps)
             changed = sorted(str(p) for p in before.keys() | after.keys() if before.get(p) != after.get(p))
             self.assertFalse(changed, f'{len(changed)} changed: {changed[:8]}\n{out[-600:]}')
             self.assertNotIn('Installation Complete', out)

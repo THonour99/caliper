@@ -13,6 +13,8 @@ param(
     [switch]$Isolate
 )
 $ErrorActionPreference = 'Stop'
+$PSModuleAutoLoadingPreference = 'None'
+Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Management')), ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility')) -ErrorAction Stop
 if ($Isolate -and [string]::IsNullOrWhiteSpace($Whitelist)) {
     [Console]::Error.WriteLine('-Isolate requires -Whitelist with relative file paths.')
     exit 2
@@ -35,7 +37,7 @@ if (!$Tier) {
 $labels = @('--label', "caliper.role=$Role", '--label', "caliper.tier=$Tier")
 if (!$NoSpill -and ($Prompt -match '[\r\n]' -or $Prompt.Length -gt $MaxSpillChars)) {
     $briefDir = Join-Path ([IO.Path]::GetTempPath()) 'hc-spawn-briefs'
-    if (Get-Command git -ErrorAction SilentlyContinue) {
+    if (Get-Command git -CommandType Application -ErrorAction SilentlyContinue) {
         try {
             $gitDir = (& git -C $Cwd rev-parse --absolute-git-dir 2>$null | Out-String).Trim()
             if ($LASTEXITCODE -eq 0 -and $gitDir) { $briefDir = Join-Path $gitDir 'caliper-briefs' }

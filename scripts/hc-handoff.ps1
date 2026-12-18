@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Cwd = (Get-Location).Path,
+    [string]$Cwd = '',
     [Parameter(Mandatory = $true)]
     [string]$Objective,
     [string]$Completed = 'None',
@@ -15,6 +15,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$PSModuleAutoLoadingPreference = 'None'
+Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Management')), ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility')) -ErrorAction Stop
+if ([string]::IsNullOrWhiteSpace($Cwd)) { $Cwd = (Get-Location).Path }
 
 $resolvedCwd = (Resolve-Path -Path $Cwd).Path
 $repoName = Split-Path -Leaf $resolvedCwd
@@ -26,7 +29,7 @@ $nowIso = Get-Date -Format 'yyyy-MM-dd HH:mm'
 $branch = 'n/a'
 $headSha = 'n/a'
 $dirtySummary = 'unknown'
-if (Get-Command git -ErrorAction SilentlyContinue) {
+if (Get-Command git -CommandType Application -ErrorAction SilentlyContinue) {
     $bOut = (& git -C $resolvedCwd branch --show-current 2>$null | Out-String).Trim()
     $hOut = (& git -C $resolvedCwd rev-parse --short HEAD 2>$null | Out-String).Trim()
     if ($bOut) { $branch = $bOut }
@@ -43,7 +46,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 
 # Collect live Herdr child panes (best-effort)
 $panesSummary = 'none'
-if (Get-Command hc -ErrorAction SilentlyContinue) {
+if (Get-Command hc -CommandType Application -ErrorAction SilentlyContinue) {
     try {
         $scopePattern = $null
         if ($dirtySummary -ne 'unknown') {
@@ -82,7 +85,7 @@ if (Get-Command hc -ErrorAction SilentlyContinue) {
 
 if ([string]::IsNullOrWhiteSpace($OutFile)) {
     $handoffDir = Join-Path ([System.IO.Path]::GetTempPath()) 'hc-handoffs'
-    if (Get-Command git -ErrorAction SilentlyContinue) {
+    if (Get-Command git -CommandType Application -ErrorAction SilentlyContinue) {
         try {
             $gitDir = (& git -C $resolvedCwd rev-parse --git-dir 2>$null | Out-String).Trim()
             if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitDir)) {
@@ -123,7 +126,7 @@ Write-Output $content.TrimEnd()
 
 if ($OpenTab) {
     $resumeTask = "Read the session handoff snapshot at $OutFile and continue from Next Single Action."
-    $herdrApp = Get-Command herdr-app -ErrorAction SilentlyContinue
+    $herdrApp = Get-Command herdr-app -CommandType Application -ErrorAction SilentlyContinue
     if ($herdrApp) {
         $argv = if ($Coordinator -eq 'codex') { @('codex', '--no-daemon') } else { @('agy') }
         $payload = (@{ folder = $resolvedCwd; argv = $argv; task = $resumeTask } | ConvertTo-Json -Compress)
