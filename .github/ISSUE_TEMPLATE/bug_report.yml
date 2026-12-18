@@ -30,7 +30,7 @@ body:
     attributes:
       label: Tool Versions / 工具版本
       description: Output of `hc --version`, `codex --version`, and Kit version (`VERSION` or tag)
-      placeholder: "hc 0.1.23 / codex 0.179.0 / caliper v2.0.0"
+      placeholder: "hc 0.1.23 / codex 0.179.0 / caliper v2.0.1"
   - type: textarea
     id: repro
     attributes:

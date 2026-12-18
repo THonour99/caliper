@@ -145,7 +145,8 @@ class Rollback(unittest.TestCase):
 
     def upgrade(self):
         self.install(False)
-        for path in (self.legacy / 'scripts/old.sh', self.skill / 'scripts/old-hc.sh',
+        for path in (self.legacy / 'scripts/old.sh', self.skill / 'scripts/hc-spawn.sh',
+                     self.skill / 'scripts/custom-user.sh',
                      self.skill / 'references/methods/deeper/obsolete.md',
                      self.skill / 'mine', self.tpl / 'grok-review.md', self.tpl / 'custom.md',
                      self.agy / 'settings.json.bak', self.codex / 'rules/herdr-multi-model-kit.rules',

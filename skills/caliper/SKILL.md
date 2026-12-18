@@ -20,7 +20,7 @@ description: "在 Herdr 中开发多文件功能、重构、排查疑难问题�
 
 ## 协调与交付
 
-- 在 Herdr 中先读 `hc --skill`，用 `hc templates` 核对可用模板，全部走原生 `hc` 原语完成[派工、纠偏、等待、传文件、跨机与交接](references/collaboration.md)。慢编译/长测试放进 `hc run --bg --rm --no-notify`，避免阻塞主控接收子窗回报。
+- 在 Herdr 中先读 `hc --skill`，用 `hc templates` 核对可用模板，全部走原生 `hc` 原语完成[派工、纠偏、等待、传文件、跨机与交接](references/collaboration.md)。慢编译/长测试放进 `hc run --bg --no-notify`（需读输出/日志时不加 `--rm`，取证后再 `hc rm`），避免阻塞主控接收子窗回报。
 - 等待期间继续独立工作；一次工具调用只做一次 `hc wait`。需求变更、执行受阻或意见冲突时，先看实际产物和证据再追问、纠偏或返工。
 - 按用户目标[验证最终集成结果](references/verification.md)，同步受影响的项目文档。简明说明成果、证据、限制和仍需决定的事项。用户要求的只读分析直接在对话中交付。
 - 提交、推送、发布及操作外部设备遵循各自授权。只暂存本次负责的路径。返工或跨模型分歧后优先沉淀最小回归用例或项目硬不变量（[项目规则起步模板](references/agents-templates.md)）。

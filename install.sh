@@ -365,6 +365,9 @@ cleanup() {
   if [[ -n $TX_PENDING && -d $TX_PENDING ]]; then
     tx_check "$TX_PENDING" dir && rmdir -- "$TX_PENDING" 2>/dev/null
   fi
+  if [[ $TX_DONE == 1 && -d "$SKILL_DST/scripts" && ! -L "$SKILL_DST/scripts" ]]; then
+    rmdir -- "$SKILL_DST/scripts" 2>/dev/null || true
+  fi
   if [[ -n $TEMP_DIR ]]; then rm -rf -- "$TEMP_DIR"; fi
   exit "$status"
 }
@@ -534,11 +537,25 @@ if [[ -f "$SKILL_DST/SKILL.md" || -d "$LEGACY_SKILL_DST" ]]; then
   fi
 fi
 
-# Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
+# Clean kit-managed references and prune only known retired wrapper scripts (preserve custom user files)
 tx_save "$SKILL_DST/references" tree
 tx_mkdir "$SKILL_DST/references"
-if [[ -e "$SKILL_DST/scripts" || -L "$SKILL_DST/scripts" ]]; then
-  tx_save "$SKILL_DST/scripts" tree
+if [[ -d "$SKILL_DST/scripts" && ! -L "$SKILL_DST/scripts" ]]; then
+  for old_name in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh hc-scope.py hc-report.py; do
+    old_path="$SKILL_DST/scripts/$old_name"
+    if [[ -f "$old_path" && ! -L "$old_path" ]]; then
+      tx_save "$old_path" remove
+    fi
+  done
+  custom_scripts=()
+  for entry in "$SKILL_DST/scripts"/* "$SKILL_DST/scripts"/.*; do
+    base=${entry##*/}
+    [[ $base == '.' || $base == '..' || $base == .caliper-rollback.* || ( ! -e $entry && ! -L $entry ) ]] && continue
+    custom_scripts+=("$base")
+  done
+  if [[ ${#custom_scripts[@]} -gt 0 ]]; then
+    echo "  [KEEP]    Preserved custom file(s) in $SKILL_DST/scripts: ${custom_scripts[*]}"
+  fi
 fi
 tx_mkdir "$TPL_DST"
 copy_references() {

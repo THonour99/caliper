@@ -29,7 +29,7 @@ Herdr runs terminals, delivers messages, transfers files, executes across machin
 | Change a shared interface | Ask one pane to trace callers and another to check compatibility independently. |
 | Add a constraint mid-task | Tell the active engineer that B must never retry and add B's request count to the acceptance criteria. |
 | Edit two modules in parallel | Assign files to each worker and isolate overlapping writes with native `git worktree`. |
-| Run slow builds or work on another machine | Offload slow commands with `hc run --bg --rm`, or dispatch remotely via `--on <machine>` and `hc put`. |
+| Run slow builds or work on another machine | Offload slow commands with `hc run --bg` (omit `--rm` when logs are needed), or dispatch remotely via `--on <machine>` and `hc put`. |
 | Resolve conflicting answers | Find and run the smallest test that distinguishes the two predictions. |
 | Switch coordinators mid-task | Capture Git state and `hc ls`, then resume in a fresh tab with `herdr-app do tab.new`. |
 

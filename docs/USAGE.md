@@ -31,15 +31,15 @@
 
 Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
 
-**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.0.0` 为例）：
+**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.0.1` 为例）：
 
 ```powershell
-$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.0.0/install.ps1
-& ([scriptblock]::Create($installer)) -Ref v2.0.0
+$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.0.1/install.ps1
+& ([scriptblock]::Create($installer)) -Ref v2.0.1
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.0.0/install.sh | CALIPER_REF=v2.0.0 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.0.1/install.sh | CALIPER_REF=v2.0.1 bash
 ```
 
 以下集成均可选，启用后重新打开对应会话。
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.0.0/install.sh |
 
 重跑同一安装器会读取 `.kit-config`。需要重新选择时使用 `-Reconfigure` / `--reconfigure`。首次升级先核对模板目录和安装器提示。`.caliper-templates.sha256` 用于识别受管模板。对保留下来的自定义文件，先比较角色正文、模型和启动权限，再决定是否自行迁移。同名旧文件仍可能被 Herdr 调用。
 
-启用 Antigravity 白名单时会迁移旧版 Git 宽泛规则及已退役的包装脚本放行规则，保留用户自定义规则，并为受管 `hc` 规则补齐 `put` 与 `keep`。升级同时会自动清理旧版 `~/.agents/skills/caliper/scripts/` 目录。Git 仅对固定查询添加普通 `command` 权限，例如 `git status --short` 和 `git diff --stat`。切换到 `gpt-only` 后不会主动修改 `.gemini`，原先的设置可能继续有效。旧版丢失授权偏好时，可明确选择 `-SetupAgyAllowHc` 或 `--setup-agy-allow-hc`。安装器会尝试回滚可捕获的失败，恢复失败时保留提示中的备份。
+启用 Antigravity 白名单时会迁移旧版 Git 宽泛规则及已退役的包装脚本放行规则，保留用户自定义规则，并为受管 `hc` 规则补齐 `put` 与 `keep`。升级同时会精准移除 `~/.agents/skills/caliper/scripts/` 中已知的旧版受管脚本，保留用户自行放入的自定义文件（目录清空后自动删除空目录）。Git 仅对固定查询添加普通 `command` 权限，例如 `git status --short` 和 `git diff --stat`。切换到 `gpt-only` 后不会主动修改 `.gemini`，原先的设置可能继续有效。旧版丢失授权偏好时，可明确选择 `-SetupAgyAllowHc` 或 `--setup-agy-allow-hc`。安装器会尝试回滚可捕获的失败，恢复失败时保留提示中的备份。
 
 ```powershell
 .\install.ps1 -Uninstall
@@ -135,13 +135,17 @@ hc send --json --wait fix "复查并列出验证结果"
 hc wait --children all
 
 # 4. 慢构建或长测试放进后台终端，不阻塞主控收消息
-hc run --bg --rm --no-notify --name tests -- pytest
-hc wait --children any
+# 需要读日志/告警数/测试细节时不加 --rm，确认证据后再 hc rm：
+hc run --bg --no-notify --name tests -- pytest
+hc wait tests && hc read tests --lines 100 && hc rm tests
+# 仅需退出码（或构建工具已自留日志）时可用 --rm：
+hc run --bg --rm --no-notify --name check -- <command>
+hc wait check
 ```
 
-- **检查 `first_message` 回执**：若返回 `sent: false` 或 `status: blocked`（例如权限/信任弹窗），先 `hc read <t>` 查看现场，切勿盲目补回车或用 `--force`。在 Windows ConPTY + Codex TUI 下，若 `sent: true` 但 `started: false` 且未阻塞，先 `hc read <t>` 确认文本停在 `›` 输入框后补发**一次** `hc keys <t> enter` 提交，不要重发全文。
+- **检查 `first_message` 回执与回报兜底**：若返回 `sent: false` 或 `status: blocked`（例如权限/信任弹窗），先 `hc read <t>` 查看现场，切勿盲目补回车或用 `--force`。在 Windows ConPTY + Codex TUI 下，若 `sent: true` 但 `started: false` 且未阻塞，先 `hc read <t>` 确认停在 `›` 输入框的正是本次派发的文本（非用户草稿或未确认弹窗），再补发**至多一次** `hc keys <t> enter` 并用 `hc get`/`hc wait` 核实已进入 `working`，不要重发全文。若本机配置了 `notes = false`，需在简报中显式写明回报对象或通过 `hc wait` + `hc read` 收集结果。
 - **跨机协作**：通过 `hc machine ls` 查看远端主机，直接用 `hc run --bg --on <box>`、`hc exec --on <box>`、`hc file read|edit --on <box>` 和 `hc put <box/t> <file>` 在远端执行。
-- **并发写隔离与交接**：默认在原目录工作；确实存在并发写冲突时，使用 Git 原生 `git worktree add --detach ../wt-fix HEAD` 隔离，核对 `git status --short`（含新增未跟踪文件）与差异并在主目录集成验证后，再授权用 `git worktree remove --force` 清理。换主控时用 `git status --short` + `hc ls --table` 整理交接摘要，可选通过 `herdr-app do tab.new --name resume --folder "$PWD" --argv '["agy"]' --task "..."` 开启新主控标签。
+- **并发写隔离与交接**：默认在原目录工作；确实存在并发写冲突时，先确认依赖的未提交修改（`git worktree add --detach ../wt-fix HEAD` 不会自动带入主目录未提交改动），用 `git -C ../wt-fix status --short` 和 `git -C ../wt-fix diff --binary HEAD` 导出到临时补丁文件并兼顾未跟踪文件，主目录集成验证且获准丢弃副本后再 `git worktree remove --force`。换主控时用 `git status --short` + `hc ls --json` 按 `parent`/`cwd` 核实子窗归属，注意旧主控退出会结束未带 `--outlive-parent` 的子窗；新主控对未确认状态标 `UNVERIFIED` 不重复派工，可选用 `herdr-app do tab.new --name resume --folder "$PWD" --argv '["agy"]' --task "..."`（Codex 主控改用 `--argv '["codex","--no-daemon"]'`）开启新标签。
 
 ## 5. Herdr 子会话与分屏
 

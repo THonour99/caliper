@@ -427,13 +427,23 @@ try {
         Write-Host "  [UPGRADE] Updating caliper ($prevVersion -> $kitVersion) with clean references sync." -ForegroundColor Cyan
     }
 
-    # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
+    # Clean kit-managed references and prune only known retired wrapper scripts (preserve custom user files)
     $refsDst = Join-Path $skillDst 'references'
     Save-InstallItem $refsDst -Tree
     New-InstallDirectory $refsDst
     $staleScriptsDst = Join-Path $skillDst 'scripts'
-    if (Test-Path -LiteralPath $staleScriptsDst) {
-        Save-InstallItem $staleScriptsDst -Tree
+    $retiredScripts = @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh', 'hc-scope.py', 'hc-report.py')
+    if ([IO.Directory]::Exists($staleScriptsDst) -and -not (Test-CaliperLink $staleScriptsDst)) {
+        foreach ($oldName in $retiredScripts) {
+            $oldPath = Join-Path $staleScriptsDst $oldName
+            if ([IO.File]::Exists($oldPath) -and -not (Test-CaliperLink $oldPath)) {
+                Save-InstallItem $oldPath -Remove
+            }
+        }
+        $leftover = @(Get-ChildItem -LiteralPath $staleScriptsDst -Force | Where-Object { $_.Name -notlike '.caliper-rollback-*' })
+        if ($leftover.Count -gt 0) {
+            Write-Host ("  [KEEP]    Preserved custom file(s) in {0}: {1}" -f $staleScriptsDst, (($leftover | ForEach-Object Name) -join ', ')) -ForegroundColor DarkYellow
+        }
     }
     New-InstallDirectory $tplDst
 
@@ -974,6 +984,11 @@ print(", ".join(changed))
     Write-Host "==========================================================" -ForegroundColor Green
 } finally {
     Complete-Install
+    if ($committed -and $staleScriptsDst -and [IO.Directory]::Exists($staleScriptsDst) -and -not (Test-CaliperLink $staleScriptsDst)) {
+        if (@(Get-ChildItem -LiteralPath $staleScriptsDst -Force).Count -eq 0) {
+            [IO.Directory]::Delete($staleScriptsDst)
+        }
+    }
     if ($tempDir -and (Test-Path $tempDir)) {
         Remove-Item -Recurse -Force $tempDir -ErrorAction SilentlyContinue
     }

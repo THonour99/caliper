@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-18
+
+### 中文说明 (Chinese)
+- **后台命令证据保护**：在 `SKILL.md`、`collaboration.md`、`docs/USAGE.md` 与双语 README 中明确区分两类后台任务——需要读取日志/告警数/测试细节时不加 `--rm`（`hc wait <name>` → `hc read <name>` → `hc rm <name>`），仅需退出码或已有日志落盘时再使用 `--rm`。
+- **`git worktree` 回写与换窗交接规范补强**：明确 `git worktree add --detach ... HEAD` 不继承主目录未提交改动，改用 `git diff --binary HEAD` 写入临时补丁文件并兼顾未跟踪文件与空补丁保护；交接改用 `hc ls --json` 核对 `parent`/`cwd` 归属、明确 `die_with_parent`/`--outlive-parent` 生命周期约束与 `UNVERIFIED` 标记，并补齐 Codex 主控（`codex --no-daemon`）开窗示例。
+- **回报兜底、补回车约束与自定义脚本保护**：补齐 `notes = false` 兜底说明及 Windows 单次补回车前的草稿/弹窗核验与事后状态确认；`install.ps1` / `install.sh` 升级时改为仅按已知 8 个退役脚本名精准清理，保留用户在 `~/.agents/skills/caliper/scripts/` 放入的自定义文件（目录清空后自动删除空目录）。
+
+### English
+- **Preserve background command output**: Clarified in `SKILL.md`, `collaboration.md`, `docs/USAGE.md`, and both READMEs to omit `--rm` whenever logs, warning counts, or test output must be read (`hc wait <name>` -> `hc read <name>` -> `hc rm <name>`), reserving `--rm` for exit-code-only checks or externally logged builds.
+- **Hardened `git worktree` and handoff guidance**: Documented that `HEAD` excludes uncommitted edits in the main checkout, switched patch capture to `git diff --binary HEAD` into a temporary file with empty-patch and untracked-file checks, tightened handoff ownership via `hc ls --json` (`parent`/`cwd`), `die_with_parent`/`--outlive-parent` lifetime rules, and `UNVERIFIED` marking, and added a `codex --no-daemon` tab example.
+- **Fallback reporting, Windows Enter safety & custom script protection**: Added `notes = false` fallback and stricter Windows single-Enter verification (draft/dialog check + post-Enter state check); updated `install.ps1` and `install.sh` to prune only the 8 known retired wrapper filenames, preserving any custom user files in `~/.agents/skills/caliper/scripts/` and removing the directory only when empty.
+
 ## [2.0.0] - 2026-12-18
 
 ### 中文说明 (Chinese)

@@ -118,6 +118,21 @@ def exercise():
     assert not (case.tpl / 'agy-hydrogen-review.md').exists()
     assert 'model_reasoning_effort=low' in (case.tpl / 'codex-verify.md').read_text(encoding='utf-8')
     assert 'codex-review-high' not in (case.skill / 'SKILL.md').read_text(encoding='utf-8').split('## Local Machine')[-1]
+    # Verify upgrade removes known retired wrapper scripts, preserves custom user files,
+    # and removes scripts/ once empty.
+    scripts_dir = case.skill / 'scripts'
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+    (scripts_dir / 'hc-spawn.sh').write_bytes(b'old\n')
+    (scripts_dir / 'hc-report.py').write_bytes(b'old\n')
+    custom_script = scripts_dir / 'custom-user.sh'
+    custom_script.write_bytes(b'keep me\n')
+    assert b'Preserved custom file' in run()
+    assert not (scripts_dir / 'hc-spawn.sh').exists() and not (scripts_dir / 'hc-report.py').exists()
+    assert custom_script.read_bytes() == b'keep me\n'
+    custom_script.unlink()
+    (scripts_dir / 'hc-send.ps1').write_bytes(b'old\n')
+    run()
+    assert not scripts_dir.exists()
     # Verify 'default' model omits -m so Codex inherits ~/.codex/config.toml.
     env.update(CALIPER_MAIN_MODEL='default', CALIPER_SEARCH_MODEL='default')
     run()
