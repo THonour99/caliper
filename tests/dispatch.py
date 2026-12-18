@@ -44,6 +44,9 @@ def exercise(work, ps):
                  'Bypass', '-File']
         env['PATH'] = str(tools) + ';' + env['SYSTEMROOT'] + r'\System32'
         (tools / 'hc.cmd').write_bytes(b'@"%TEST_PYTHON%" -B "%TEST_DRIVER%" fake %*\r\n')
+        # Model a non-repository without making PowerShell scan installed modules
+        # for a missing git command on the first long-prompt dispatch.
+        (tools / 'git.cmd').write_bytes(b'@exit /b 128\r\n')
     else:
         bash = shutil.which('bash')
         if WINDOWS:

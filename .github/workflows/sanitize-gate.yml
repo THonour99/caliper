@@ -49,8 +49,9 @@ jobs:
       - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall) and helper scripts
         run: |
           set -euo pipefail
-          WORK="$(mktemp -d)"
-          trap 'rm -rf "$WORK"' EXIT
+          WORK_TMP="$(mktemp -d)"
+          trap 'rm -rf "$WORK_TMP"' EXIT
+          WORK="$(cd "$WORK_TMP" && pwd -P)"
 
           # Create mock bin dir with agy, codex, and stateful mock hc
           MOCK_BIN="$WORK/mock-bin"

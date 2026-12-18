@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-18
+
 ### 中文说明 (Chinese)
 - 修复新建和续发误报成功。交接摘要只显示前 15 条 Git 状态记录并注明省略数量。没有主控 ID 时排除工作目录未知的子窗。
 - 主控可直接完成任务，按依赖和风险引入调研、架构、实现、审查或验证。支持按需查阅工程方法、复用项目 Skill、调整进行中的分工及核对不同结论。新增 12 个协作对照场景。
@@ -17,13 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - 摘要按任务、协作窗口和最近报告分组。状态栏用圆点和文字区分状态，上报时间显示本地时分，悬停可查完整时间。只读预览优先显示文件名与行号。
 - 新装默认关闭 UI，升级继承偏好。主控可用 `hc-report.py` 按工作树和会话发布带时间的审查与验收记录。面板不再从窗口空闲或部分退出码推断整体验收结果。
 - `hc-spawn` 通过 `hc run --label` 在启动时传入 `caliper.role` 和 `caliper.tier`。指定文件清单时附加 `caliper.whitelist`，生成简报文件时附加 `caliper.brief`。
-
-#### v1.3.0 已发布改动回顾
-
-- 安装器支持静默升级，自动沿用 `.kit-config` 中的档位、模型和集成选项。传入 `-Reconfigure` 或 `--reconfigure` 可重新选择。
-- Codex CLI 0.176.0 及以上版本可通过 `~/.codex/AGENTS.md` 自动触发 Caliper。安装器可选写入触发规则，重复安装只保留一份，卸载时自动移除。
-- 轻量只读调研优先用宿主子代理，跨厂商审查或独立沙箱写入用 Herdr 子窗。`hc label` 标记角色，交接快照显示标签，`hc wait --children all` 等待全部子窗。审查前用 `git add -N` 或文件清单纳入未跟踪的新文件。
-- 简报和交接快照分别优先写入 Git 目录下的 `caliper-briefs/` 和 `caliper-handoffs/`。v1.3.0 仅对 `codex-*` 子窗自动补按回车，后续未发布的改动已取消自动补按。
+- 更新中英文首页、安装说明和可复跑的交接案例。macOS 安装回归使用临时目录的物理路径，Windows 派工测试模拟 Git 在非仓库目录的返回值，保留 20 秒超时。
 
 ### English
 - New and follow-up dispatches reject unconfirmed starts. Handoff snapshots show the first 15 Git status entries and count any omissions. Without a lead ID, panes with an unknown working directory are excluded.
@@ -35,13 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The drawer groups the task, terminals and latest report. Status dots have text labels. Report times use local hours and minutes with the full timestamp on hover. Read-only previews put the file name and line number first.
 - New installations leave the UI off and upgrades preserve the saved choice. `hc-report.py` publishes timestamped review and verification snapshots per worktree and session. The panel no longer infers acceptance from idle terminals or a subset of checks.
 - `hc-spawn` passes `caliper.role` and `caliper.tier` at launch with `hc run --label`. It adds `caliper.whitelist` when given a file list and `caliper.brief` when it writes a brief file.
-
-#### Changes already released in v1.3.0
-
-- Unattended upgrades reuse the profile, models and integration options saved in `.kit-config`. Pass `-Reconfigure` or `--reconfigure` to choose again.
-- For Codex CLI 0.176.0 and later, the installer can add a Caliper auto-trigger rule to `~/.codex/AGENTS.md`. Reinstalling keeps a single copy, and uninstalling removes it.
-- The guide recommends native subagents for lightweight read-only research and Herdr panes for cross-vendor reviews or sandboxed writes. Handoff snapshots show roles assigned with `hc label`. Use `hc wait --children all` to wait for all panes. Include untracked files in reviews with `git add -N` or an explicit file list.
-- Briefs and handoff snapshots default to `caliper-briefs/` and `caliper-handoffs/` under the Git directory. In v1.3.0, only `codex-*` panes received automatic Enter retries. The upcoming release removes those retries entirely.
+- Updated both READMEs, installation instructions and the reproducible handoff example. The macOS installer test uses the physical temporary directory. Windows dispatch tests simulate Git outside a repository and retain the 20-second timeout.
 
 ## [1.3.0] - 2026-12-17
 
