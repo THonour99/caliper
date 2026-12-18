@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 中文说明 (Chinese)
+- **新增 `/caliper-init` 项目初始化与体检 Skill**：新增轻量伴随 Skill（`skills/caliper-init/SKILL.md`，随安装器同步安装/卸载/回滚至 `~/.agents/skills/caliper-init/`），支持在 Antigravity（`/caliper-init`）与 Codex（`$caliper-init` / `/caliper-init`）中一键只读扫描当前仓库，按 `AGENTS.md` 开放规范起草精简规则（目标 40–100 行、硬上限 `<= 150` 行、硬红线 `<= 15` 条、零编造命令、零绝对本机路径、先确认再写入），对已有 `AGENTS.md` 自动进入最小增量体检模式。
+
+### English
+- **Added `/caliper-init` project onboarding & audit skill**: Shipped a lightweight companion skill (`skills/caliper-init/SKILL.md`, installed/uninstalled/rolled back alongside `caliper` at `~/.agents/skills/caliper-init/`) invocable via `/caliper-init` in Antigravity and `$caliper-init` / `/caliper-init` in Codex. It inspects a repository read-only and drafts or minimally audits a standards-compliant `AGENTS.md` (target 40-100 lines, hard cap `<= 150` lines, `<= 15` invariants, verified commands only, zero local user paths, preview before write).
+
 ## [2.0.1] - 2026-12-18
 
 ### 中文说明 (Chinese)

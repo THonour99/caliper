@@ -1,4 +1,5 @@
 """Exercise the packaged installers without a network, live Herdr or programming CLIs."""
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -79,6 +80,7 @@ def bootstrap():
     case.env.update(SOURCE_ARCHIVE=str(archive), CALIPER_REF='v1.2.3')
     assert b'[Bootstrap]' in run(command=command)
     assert (case.skill / 'references/methods.md').is_file()
+    assert (case.init_skill / 'SKILL.md').is_file()
 
 
 def exercise():
@@ -99,7 +101,12 @@ def exercise():
     check('gpt-only', 'codex-review-high')
     trigger = agents.read_text(encoding='utf-8')
     assert trigger.startswith('personal\n') and trigger.count('<!-- caliper:start -->') == 1
-    assert '1-2 line' not in trigger and 'SKILL.md' in trigger
+    assert '1-2 line' not in trigger and 'SKILL.md' in trigger and 'caliper-init/SKILL.md' in trigger
+    init_dst = case.init_skill / 'SKILL.md'
+    init_src = (case.kit / 'skills/caliper-init/SKILL.md').read_bytes().replace(b'\r\n', b'\n')
+    assert init_dst.read_bytes() == init_src
+    custom_init = case.init_skill / 'custom-note.md'
+    custom_init.write_bytes(b'keep init note\n')
     env['CALIPER_PROFILE'] = 'gemini-gpt'
     run('-InstallHydrogenReview' if case.ps else '--install-hydrogen-review')
     check('gemini-gpt', 'codex-review-high', True)
@@ -144,6 +151,85 @@ def exercise():
     assert agents.read_text(encoding='utf-8') == 'personal\n'
     assert set(case.tpl.iterdir()) == {edited, other}
     assert edited.read_bytes() == original and other.read_bytes() == b'unmanaged'
+    assert not init_dst.exists() and custom_init.read_bytes() == b'keep init note\n'
+    # Clean uninstall removes caliper-init directory once no custom files remain.
+    custom_init.unlink()
+    run()
+    assert init_dst.is_file()
+    # Locally modified caliper-init/SKILL.md must be preserved across upgrade and uninstall.
+    edited_init = init_dst.read_bytes() + b'\n<!-- personal -->\n'
+    init_dst.write_bytes(edited_init)
+    assert b'Preserved' in run()
+    assert init_dst.read_bytes() == edited_init
+    run('-Uninstall' if case.ps else '--uninstall')
+    assert init_dst.read_bytes() == edited_init
+    # Pre-existing unmanaged caliper-init/SKILL.md must also be preserved on fresh install and uninstall.
+    init_dst.write_bytes(b'unmanaged-init\n')
+    assert b'Preserved' in run()
+    assert init_dst.read_bytes() == b'unmanaged-init\n'
+    run('-Uninstall' if case.ps else '--uninstall')
+    assert init_dst.read_bytes() == b'unmanaged-init\n'
+    # Removing the unmanaged file lets a clean install manage and cleanly uninstall caliper-init.
+    init_dst.unlink()
+    case.init_skill.rmdir()
+    run()
+    assert init_dst.is_file()
+    # Linked ancestor/destination on uninstall must never delete external targets.
+    ext_init = case.kit.parent / 'external-init'
+    ext_init.mkdir()
+    ext_skill = ext_init / 'SKILL.md'
+    ext_skill.write_bytes(init_dst.read_bytes())
+    init_dst.unlink()
+    case.init_skill.rmdir()
+    if fixture['WINDOWS']:
+        subprocess.run([case.env['COMSPEC'], '/d', '/c', 'mklink', '/J', str(case.init_skill), str(ext_init)],
+                       cwd=case.kit, env=case.env, check=True, stdout=subprocess.PIPE)
+    else:
+        case.init_skill.symlink_to(ext_init, target_is_directory=True)
+    try:
+        run('-Uninstall' if case.ps else '--uninstall')
+        assert ext_skill.is_file()
+    finally:
+        if fixture['WINDOWS']:
+            case.init_skill.rmdir()
+        else:
+            case.init_skill.unlink()
+        shutil.rmtree(ext_init)
+    # Hard-linked caliper-init/SKILL.md and linked ancestor (.agents/skills) must never be deleted on uninstall.
+    run()
+    assert init_dst.is_file()
+    ext_hl = case.kit.parent / 'external-hardlink.md'
+    ext_hl.write_bytes(init_dst.read_bytes())
+    init_dst.unlink()
+    os.link(ext_hl, init_dst)
+    try:
+        run('-Uninstall' if case.ps else '--uninstall')
+        assert init_dst.is_file() and ext_hl.samefile(init_dst)
+    finally:
+        init_dst.unlink()
+        ext_hl.unlink()
+        case.init_skill.rmdir()
+    run()
+    skills_dir = case.skill.parent
+    ext_skills = case.kit.parent / 'external-skills'
+    shutil.move(str(skills_dir), str(ext_skills))
+    if fixture['WINDOWS']:
+        subprocess.run([case.env['COMSPEC'], '/d', '/c', 'mklink', '/J', str(skills_dir), str(ext_skills)],
+                       cwd=case.kit, env=case.env, check=True, stdout=subprocess.PIPE)
+    else:
+        skills_dir.symlink_to(ext_skills, target_is_directory=True)
+    try:
+        run('-Uninstall' if case.ps else '--uninstall')
+        assert (ext_skills / 'caliper/SKILL.md').is_file()
+        assert (ext_skills / 'caliper-init/SKILL.md').is_file()
+    finally:
+        if fixture['WINDOWS']:
+            skills_dir.rmdir()
+        else:
+            skills_dir.unlink()
+        shutil.move(str(ext_skills), str(skills_dir))
+    run('-Uninstall' if case.ps else '--uninstall')
+    assert not case.init_skill.exists()
 
 
 def migrate():

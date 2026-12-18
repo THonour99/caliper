@@ -29,6 +29,7 @@ Import-Module $inboxModules -ErrorAction Stop
 $repoSlug = 'kovarit/caliper'
 $tempDir = $null
 $skillDst = Join-Path $env:USERPROFILE '.agents\skills\caliper'
+$initSkillDst = Join-Path $env:USERPROFILE '.agents\skills\caliper-init'
 $legacySkillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
 $tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
 $configFile = Join-Path $skillDst '.kit-config'
@@ -36,6 +37,16 @@ $configFile = Join-Path $skillDst '.kit-config'
 function Test-CaliperLink($Path) {
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     return $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+}
+function Test-SafeUninstallPath([string]$Path) {
+    $part = $Path
+    while ($part) {
+        if (Test-CaliperLink $part) { return $false }
+        $part = [IO.Path]::GetDirectoryName($part)
+    }
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType) { return $false }
+    return $true
 }
 $managedTemplates = @(
     'codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-review-high.md',
@@ -58,8 +69,16 @@ if ([IO.File]::Exists($configFile)) {
     }
 }
 $oldProfile = $savedCfg['PROFILE']
+$savedInitHash = $savedCfg['INIT_SKILL_SHA256']
 $oldInstall = [IO.File]::Exists((Join-Path $skillDst '.kit-version')) -and
     $oldProfile -in @('grok', 'claude', 'gemini-gpt', 'gpt-only')
+
+function Test-OwnedInitSkill([string]$Path) {
+    if (-not [IO.File]::Exists($Path) -or -not (Test-SafeUninstallPath $Path)) { return $false }
+    if (-not $savedInitHash) { return $false }
+    $hash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    return $hash -ceq $savedInitHash
+}
 
 function Test-OwnedTemplate($File) {
     $path = Join-Path $tplDst $File
@@ -104,15 +123,39 @@ if ($Uninstall) {
     Write-Host "==========================================================" -ForegroundColor Yellow
     Write-Host "  Caliper - Uninstall (Windows)" -ForegroundColor Yellow
     Write-Host "==========================================================`n" -ForegroundColor Yellow
-    if (Test-Path $skillDst) {
-        Remove-Item -Recurse -Force $skillDst
-        Write-Host "  [REMOVED] Skill -> $skillDst" -ForegroundColor Green
+    if (Test-Path -LiteralPath $skillDst) {
+        if (-not (Test-SafeUninstallPath $skillDst)) {
+            Write-Warning "Skipped linked skill path: $skillDst"
+        } else {
+            Remove-Item -Recurse -Force -LiteralPath $skillDst
+            Write-Host "  [REMOVED] Skill -> $skillDst" -ForegroundColor Green
+        }
     } else {
         Write-Host "  [SKIP]    Skill not installed ($skillDst)" -ForegroundColor DarkGray
     }
-    if (Test-Path $legacySkillDst) {
-        Remove-Item -Recurse -Force $legacySkillDst
-        Write-Host "  [REMOVED] Legacy skill -> $legacySkillDst" -ForegroundColor Green
+    $initSkillFile = Join-Path $initSkillDst 'SKILL.md'
+    if ([IO.File]::Exists($initSkillFile) -or (Test-CaliperLink $initSkillFile) -or (Test-CaliperLink $initSkillDst)) {
+        if (-not (Test-SafeUninstallPath $initSkillFile)) {
+            Write-Warning "Skipped linked init skill path: $initSkillFile"
+        } elseif (Test-OwnedInitSkill $initSkillFile) {
+            [IO.File]::Delete($initSkillFile)
+            if (@(Get-ChildItem -LiteralPath $initSkillDst -Force).Count -eq 0) {
+                [IO.Directory]::Delete($initSkillDst)
+                Write-Host "  [REMOVED] Init skill -> $initSkillDst" -ForegroundColor Green
+            } else {
+                Write-Host "  [REMOVED] Init skill -> $initSkillFile (preserved custom files in $initSkillDst)" -ForegroundColor Green
+            }
+        } else {
+            Write-Host "  [KEEP]    Preserved modified or unmanaged init skill -> $initSkillFile" -ForegroundColor DarkYellow
+        }
+    }
+    if (Test-Path -LiteralPath $legacySkillDst) {
+        if (-not (Test-SafeUninstallPath $legacySkillDst)) {
+            Write-Warning "Skipped linked legacy skill path: $legacySkillDst"
+        } else {
+            Remove-Item -Recurse -Force -LiteralPath $legacySkillDst
+            Write-Host "  [REMOVED] Legacy skill -> $legacySkillDst" -ForegroundColor Green
+        }
     }
     $removed = @()
     foreach ($file in $managedTemplates) {
@@ -291,6 +334,7 @@ try {
     }
 
     $skillSrc = Join-Path $kitRoot 'skills\caliper'
+    $initSkillSrc = Join-Path $kitRoot 'skills\caliper-init'
     $tplSrc   = Join-Path $kitRoot 'herdr-templates'
 
     Write-Host "==========================================================" -ForegroundColor Cyan
@@ -533,12 +577,33 @@ try {
         "Local profile ($selectedProfile). Choose by goal and permissions from the managed templates ($names)."
         'Use verification only for authorized checks. Review stays read-only. For high-risk work, a fresh same-vendor review remains same-vendor. Only an actual review by a different provider counts as heterogeneous. Report any required check that is unavailable.'
     ) -join "`n"
+    $initSkillSrcFile = Join-Path $initSkillSrc 'SKILL.md'
+    if (-not [IO.File]::Exists($initSkillSrcFile) -or (Test-CaliperLink $initSkillSrcFile)) {
+        throw "Missing or linked skill source: $initSkillSrcFile"
+    }
+    $initSkillDstFile = Join-Path $initSkillDst 'SKILL.md'
+    $initSkillHash = ''
+    if (Test-Path -LiteralPath $initSkillDstFile) {
+        Assert-InstallPath $initSkillDstFile
+        if (-not (Test-OwnedInitSkill $initSkillDstFile)) {
+            Write-Warning "Preserved modified or unmanaged init skill: $initSkillDstFile"
+        } else {
+            Save-InstallItem $initSkillDstFile
+            [IO.File]::WriteAllText($initSkillDstFile, ([IO.File]::ReadAllText($initSkillSrcFile).Replace("`r`n", "`n")), [Text.UTF8Encoding]::new($false))
+            $initSkillHash = (Get-FileHash -LiteralPath $initSkillDstFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    } else {
+        New-InstallDirectory $initSkillDst
+        Save-InstallItem $initSkillDstFile
+        [IO.File]::WriteAllText($initSkillDstFile, ([IO.File]::ReadAllText($initSkillSrcFile).Replace("`r`n", "`n")), [Text.UTF8Encoding]::new($false))
+        $initSkillHash = (Get-FileHash -LiteralPath $initSkillDstFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
     Save-InstallItem (Join-Path $skillDst 'SKILL.md')
     Save-InstallItem $prevVersionFile
     [IO.File]::WriteAllText((Join-Path $skillDst 'SKILL.md'), ($skillText.TrimEnd() + "`n`n$binding`n"), [Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllText($prevVersionFile, ($kitVersion + "`n"), [Text.UTF8Encoding]::new($false))
 
-    Write-Host "  [OK] Skill     -> $skillDst" -ForegroundColor Green
+    Write-Host "  [OK] Skill     -> $skillDst (+ caliper-init)" -ForegroundColor Green
     Write-Host ("  [OK] Templates -> {0} ({1})" -f $tplDst, ($installedTpls -join ', ')) -ForegroundColor Green
     if ($cleaned.Count -gt 0) {
         Write-Host ("  [CLEAN] Removed stale profile template(s): {0}" -f ($cleaned -join ', ')) -ForegroundColor DarkYellow
@@ -904,7 +969,7 @@ print(", ".join(changed))
             Assert-InstallPath $codexAgentsPath
             $triggerBlock = @(
                 '<!-- caliper:start -->',
-                'In Herdr (`$HC_TERMINAL_ID` set), consult `~/.agents/skills/caliper/SKILL.md` for engineering changes, diagnosis, design, review or coordination. Choose assistance by goal, risk and project rules. Handle routine builds and simple questions directly.',
+                'In Herdr (`$HC_TERMINAL_ID` set), consult `~/.agents/skills/caliper/SKILL.md` for engineering changes, diagnosis, design, review or coordination. For `/caliper-init` (initializing or auditing a repo `AGENTS.md`), consult `~/.agents/skills/caliper-init/SKILL.md`. Handle routine builds and simple questions directly.',
                 '<!-- caliper:end -->'
             ) -join "`n"
             $existingLines = if (Test-Path -LiteralPath $codexAgentsPath) { @(Get-Content -LiteralPath $codexAgentsPath -Encoding UTF8) } else { @() }
@@ -949,6 +1014,7 @@ print(", ".join(changed))
         "SETUP_AGY_ALLOW_HC=$(if ($wantAllow) { '1' } else { '0' })",
         "SETUP_CODEX_ALLOW_HC=$(if ($wantCodexAllow) { '1' } else { '0' })",
         "SETUP_CODEX_AGENTS=$(if ($wantCodexAgents) { '1' } else { '0' })",
+        "INIT_SKILL_SHA256=$initSkillHash",
         ""
     ) -join "`n"
     Save-InstallItem $configFile
@@ -980,7 +1046,7 @@ print(", ".join(changed))
     }
     Write-Host "  Installation Complete! Next Step:" -ForegroundColor Green
     Write-Host "  Open any project in Herdr and tell your coordinator:" -ForegroundColor Green
-    Write-Host '  "Generate AGENTS.md for this repo using caliper"' -ForegroundColor White
+    Write-Host '  Run /caliper-init (or $caliper-init in Codex) to draft AGENTS.md' -ForegroundColor White
     Write-Host "==========================================================" -ForegroundColor Green
 } finally {
     Complete-Install

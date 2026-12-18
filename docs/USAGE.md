@@ -27,7 +27,7 @@
 ./install.sh
 ```
 
-远程安装见[快速开始](../README.md#快速开始)，各档位需要的 CLI 见下方的[选择能力](#22-选择能力)。向导检测 CLI、选择模型与 Fast 模式，安装到 `~/.agents/skills/caliper/`。`roles/` 保存通用职责，`herdr-templates/` 保存启动命令和角色标记。安装器合成独立的 Herdr 模板。不要把源模板直接复制到模板目录。运行时无需 Alma 或 pstack。
+远程安装见[快速开始](../README.md#快速开始)，各档位需要的 CLI 见下方的[选择能力](#22-选择能力)。向导检测 CLI、选择模型与 Fast 模式，将主 Skill 与项目初始化 Skill 安装到 `~/.agents/skills/caliper/` 和 `~/.agents/skills/caliper-init/`。`roles/` 保存通用职责，`herdr-templates/` 保存启动命令和角色标记。安装器合成独立的 Herdr 模板。不要把源模板直接复制到模板目录。运行时无需 Alma 或 pstack。
 
 Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
 
@@ -102,7 +102,9 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.0.1/install.sh |
 2. 在项目目录的 Herdr 会话启动主控。Codex 使用 `codex --no-daemon` 保留 `HC_TERMINAL_ID`。使用 Antigravity 时可启动 `agy`。
 3. 让主控执行“用 codex-search 只读核实本仓库的构建与测试入口，给出源码位置”。确认出现子窗并检查实际返回的命令和依据。模板列表只能证明发现模板，该测试也只覆盖调研链路。
 
-可按需参考[通用与嵌入式起步模板](../skills/caliper/references/agents-templates.md)、[嵌入式示例](../examples/AGENTS.embedded.example.md)和 [Web 项目示例](../examples/AGENTS.webapp.example.md)。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
+4. **新项目一键生成或体检 `AGENTS.md`**：进入任意新仓库后，直接给主控发送 `/caliper-init`（Codex 也可用 `$caliper-init`）。该 Skill 会只读识别项目类型（通用 / 嵌入式）、真实构建与测试命令、高风险路径及现有 Skill，按 `AGENTS.md` 规范起草精简草案（目标 40–100 行、硬上限 ≤ 150 行、硬红线 ≤ 15 条），**先展示确认再写入**；若项目已有 `AGENTS.md` 则自动转为最小增量体检模式。
+
+也可手动参考[通用与嵌入式起步模板](../skills/caliper/references/agents-templates.md)、[嵌入式示例](../examples/AGENTS.embedded.example.md)和 [Web 项目示例](../examples/AGENTS.webapp.example.md)。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
 
 ## 4. 选择协作方式
 

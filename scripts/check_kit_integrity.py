@@ -31,7 +31,7 @@ def check_no_bom(errors):
         REPO_ROOT / "CHANGELOG.md",
         REPO_ROOT / "install.ps1",
         REPO_ROOT / "install.sh",
-        REPO_ROOT / "skills" / "caliper" / "SKILL.md",
+        *sorted((REPO_ROOT / "skills").glob("*/SKILL.md")),
         *sorted((REPO_ROOT / "scripts").glob("*.py")),
         *sorted((REPO_ROOT / "scripts").glob("*.ps1")),
         *sorted((REPO_ROOT / "scripts").glob("*.sh")),
@@ -141,15 +141,37 @@ def check_templates(errors):
 
 
 def check_skill_cap(errors):
-    skill = REPO_ROOT / "skills" / "caliper" / "SKILL.md"
-    if not skill.is_file():
-        errors.append("[SKILL] skills/caliper/SKILL.md not found.")
-        return
-    lines = skill.read_text(encoding="utf-8").splitlines()
-    if len(lines) > MAX_SKILL_LINES:
-        errors.append(
-            f"[SKILL_CAP] SKILL.md has {len(lines)} lines, exceeding hard cap of {MAX_SKILL_LINES}."
-        )
+    for skill_name in ("caliper", "caliper-init"):
+        skill = REPO_ROOT / "skills" / skill_name / "SKILL.md"
+        if not skill.is_file():
+            errors.append(f"[SKILL] skills/{skill_name}/SKILL.md not found.")
+            continue
+        text = skill.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        if len(lines) > MAX_SKILL_LINES:
+            errors.append(
+                f"[SKILL_CAP] skills/{skill_name}/SKILL.md has {len(lines)} lines, exceeding hard cap of {MAX_SKILL_LINES}."
+            )
+        m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.DOTALL)
+        if not m:
+            errors.append(f"[SKILL] skills/{skill_name}/SKILL.md missing YAML frontmatter block.")
+            continue
+        fields = {}
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                fields[k.strip()] = v.strip()
+        if fields.get("name") != skill_name:
+            errors.append(
+                f"[SKILL] skills/{skill_name}/SKILL.md frontmatter name '{fields.get('name')}' != '{skill_name}'."
+            )
+        desc = fields.get("description", "")
+        if not desc:
+            errors.append(f"[SKILL] skills/{skill_name}/SKILL.md missing frontmatter 'description'.")
+        elif skill_name == "caliper-init" and ("/caliper-init" not in desc or "$caliper-init" not in desc):
+            errors.append(
+                "[SKILL] skills/caliper-init/SKILL.md description should advertise '/caliper-init' and '$caliper-init'."
+            )
 
 
 def check_sh_exec_mode(errors):

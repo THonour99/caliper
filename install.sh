@@ -106,6 +106,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 SKILL_DST="$HOME/.agents/skills/caliper"
+INIT_SKILL_DST="$HOME/.agents/skills/caliper-init"
 LEGACY_SKILL_DST="$HOME/.agents/skills/hc-multi-model-dev"
 TPL_DST="$HOME/.config/herdr-core/templates"
 AGY_DIR="$HOME/.gemini/antigravity-cli"
@@ -113,6 +114,34 @@ CONFIG_FILE="$SKILL_DST/.kit-config"
 
 file_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | awk '{print $1}'
+}
+path_has_link_ancestor() {
+  local part=$1 parent
+  while [[ -n $part && $part != / && $part != . ]]; do
+    [[ -L $part ]] && return 0
+    parent=${part%/*}
+    [[ $parent == "$part" ]] && break
+    part=$parent
+  done
+  return 1
+}
+is_single_link_file() {
+  local path=$1 links
+  [[ -f $path && ! -L $path ]] || return 1
+  if [[ $OSTYPE == darwin* || $OSTYPE == *bsd* ]]; then
+    links=$(stat -f %l "$path") || return 1
+  else
+    links=$(stat -c %h -- "$path") || return 1
+  fi
+  [[ $links == 1 ]]
+}
+init_skill_owned() {
+  local path=$1 hash
+  is_single_link_file "$path" || return 1
+  ! path_has_link_ancestor "$path" || return 1
+  [[ -n $SAVED_INIT_HASH ]] || return 1
+  hash=$(file_sha256 < "$path") || return 1
+  [[ $hash == "$SAVED_INIT_HASH" ]]
 }
 MANAGED_TEMPLATES=(codex-impl.md codex-impl-high.md codex-review.md codex-review-high.md codex-arch.md codex-search.md codex-verify.md grok-review.md claude-review.md agy-hydrogen-review.md)
 TPL_RECEIPT="$TPL_DST/.caliper-templates.sha256"
@@ -170,7 +199,7 @@ template_owned() {
 }
 
 SAVED_PROFILE='' SAVED_MAIN='' SAVED_SEARCH='' SAVED_FAST=''
-SAVED_AGY_TITLE='' SAVED_AGY_ALLOW='' SAVED_CODEX_ALLOW='' SAVED_CODEX_AGENTS=''
+SAVED_AGY_TITLE='' SAVED_AGY_ALLOW='' SAVED_CODEX_ALLOW='' SAVED_CODEX_AGENTS='' SAVED_INIT_HASH=''
 OLD_INSTALL=0
 if [[ -f $CONFIG_FILE ]]; then
   while IFS='=' read -r k v; do
@@ -184,6 +213,7 @@ if [[ -f $CONFIG_FILE ]]; then
       SETUP_AGY_ALLOW_HC)   SAVED_AGY_ALLOW="$v" ;;
       SETUP_CODEX_ALLOW_HC) SAVED_CODEX_ALLOW="$v" ;;
       SETUP_CODEX_AGENTS)   SAVED_CODEX_AGENTS="$v" ;;
+      INIT_SKILL_SHA256)    SAVED_INIT_HASH="$v" ;;
     esac
   done < "$CONFIG_FILE"
   case "$SAVED_PROFILE" in
@@ -196,15 +226,38 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   echo "  Caliper - Uninstall (Unix)"
   echo "=========================================================="
   echo ""
-  if [[ -d "$SKILL_DST" ]]; then
-    rm -rf "$SKILL_DST"
-    echo "  [REMOVED] Skill -> $SKILL_DST"
+  if [[ -d "$SKILL_DST" || -L "$SKILL_DST" ]]; then
+    if path_has_link_ancestor "$SKILL_DST"; then
+      echo "  [WARN]    Skipped linked skill path: $SKILL_DST" >&2
+    else
+      rm -rf "$SKILL_DST"
+      echo "  [REMOVED] Skill -> $SKILL_DST"
+    fi
   else
     echo "  [SKIP]    Skill not installed ($SKILL_DST)"
   fi
-  if [[ -d "$LEGACY_SKILL_DST" ]]; then
-    rm -rf "$LEGACY_SKILL_DST"
-    echo "  [REMOVED] Legacy skill -> $LEGACY_SKILL_DST"
+  INIT_SKILL_FILE="$INIT_SKILL_DST/SKILL.md"
+  if [[ -e "$INIT_SKILL_FILE" || -L "$INIT_SKILL_FILE" || -L "$INIT_SKILL_DST" ]]; then
+    if path_has_link_ancestor "$INIT_SKILL_FILE" || { [[ -f "$INIT_SKILL_FILE" ]] && ! is_single_link_file "$INIT_SKILL_FILE"; }; then
+      echo "  [WARN]    Skipped linked init skill path: $INIT_SKILL_FILE" >&2
+    elif init_skill_owned "$INIT_SKILL_FILE"; then
+      rm -f -- "$INIT_SKILL_FILE"
+      if rmdir -- "$INIT_SKILL_DST" 2>/dev/null; then
+        echo "  [REMOVED] Init skill -> $INIT_SKILL_DST"
+      else
+        echo "  [REMOVED] Init skill -> $INIT_SKILL_FILE (preserved custom files in $INIT_SKILL_DST)"
+      fi
+    else
+      echo "  [KEEP]    Preserved modified or unmanaged init skill -> $INIT_SKILL_FILE"
+    fi
+  fi
+  if [[ -d "$LEGACY_SKILL_DST" || -L "$LEGACY_SKILL_DST" ]]; then
+    if path_has_link_ancestor "$LEGACY_SKILL_DST"; then
+      echo "  [WARN]    Skipped linked legacy skill path: $LEGACY_SKILL_DST" >&2
+    else
+      rm -rf "$LEGACY_SKILL_DST"
+      echo "  [REMOVED] Legacy skill -> $LEGACY_SKILL_DST"
+    fi
   fi
   REMOVED=()
   for f in "${MANAGED_TEMPLATES[@]}"; do
@@ -397,6 +450,7 @@ if [[ -z "$KIT_ROOT" ]]; then
 fi
 
 SKILL_SRC="$KIT_ROOT/skills/caliper"
+INIT_SKILL_SRC="$KIT_ROOT/skills/caliper-init"
 TPL_SRC="$KIT_ROOT/herdr-templates"
 tx_check "$CONFIG_FILE"
 
@@ -650,6 +704,27 @@ done
 tx_save "$TPL_RECEIPT"
 printf '%s\n' "$RECEIPT" > "$TPL_RECEIPT"
 
+if [[ ! -f "$INIT_SKILL_SRC/SKILL.md" || -L "$INIT_SKILL_SRC/SKILL.md" ]]; then
+  echo "[ERROR] Missing or linked skill source: $INIT_SKILL_SRC/SKILL.md" >&2
+  exit 1
+fi
+INIT_SKILL_FILE="$INIT_SKILL_DST/SKILL.md"
+INIT_SKILL_HASH=''
+if [[ -e "$INIT_SKILL_FILE" || -L "$INIT_SKILL_FILE" ]]; then
+  tx_check "$INIT_SKILL_FILE"
+  if ! init_skill_owned "$INIT_SKILL_FILE"; then
+    echo "  [WARN] Preserved modified or unmanaged init skill: $INIT_SKILL_FILE" >&2
+  else
+    tx_save "$INIT_SKILL_FILE"
+    tr -d '\r' < "$INIT_SKILL_SRC/SKILL.md" > "$INIT_SKILL_FILE"
+    INIT_SKILL_HASH=$(file_sha256 < "$INIT_SKILL_FILE")
+  fi
+else
+  tx_mkdir "$INIT_SKILL_DST"
+  tx_save "$INIT_SKILL_FILE"
+  tr -d '\r' < "$INIT_SKILL_SRC/SKILL.md" > "$INIT_SKILL_FILE"
+  INIT_SKILL_HASH=$(file_sha256 < "$INIT_SKILL_FILE")
+fi
 tx_save "$SKILL_DST/SKILL.md"
 tx_save "$SKILL_DST/.kit-version"
 {
@@ -660,7 +735,7 @@ tx_save "$SKILL_DST/.kit-version"
 } > "$SKILL_DST/SKILL.md"
 printf "%s\n" "$KIT_VERSION" > "$SKILL_DST/.kit-version"
 
-echo "  [OK] Skill     -> $SKILL_DST"
+echo "  [OK] Skill     -> $SKILL_DST (+ caliper-init)"
 echo "  [OK] Templates -> $TPL_DST ($NAMES)"
 if [[ "${#CLEANED[@]}" -gt 0 ]]; then
   echo "  [CLEAN] Removed stale profile template(s): ${CLEANED[*]}"
@@ -962,7 +1037,7 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_AGENTS" 
       fi
       cat >> "$TMP_AGENTS" <<'EOF'
 <!-- caliper:start -->
-In Herdr (`$HC_TERMINAL_ID` set), consult `~/.agents/skills/caliper/SKILL.md` for engineering changes, diagnosis, design, review or coordination. Choose assistance by goal, risk and project rules. Handle routine builds and simple questions directly.
+In Herdr (`$HC_TERMINAL_ID` set), consult `~/.agents/skills/caliper/SKILL.md` for engineering changes, diagnosis, design, review or coordination. For `/caliper-init` (initializing or auditing a repo `AGENTS.md`), consult `~/.agents/skills/caliper-init/SKILL.md`. Handle routine builds and simple questions directly.
 <!-- caliper:end -->
 EOF
       tx_save "$CODEX_AGENTS_PATH"
@@ -983,6 +1058,7 @@ SETUP_AGY_TITLE=$WANT_TITLE
 SETUP_AGY_ALLOW_HC=$WANT_ALLOW
 SETUP_CODEX_ALLOW_HC=$WANT_CODEX_ALLOW
 SETUP_CODEX_AGENTS=$WANT_CODEX_AGENTS
+INIT_SKILL_SHA256=$INIT_SKILL_HASH
 EOF
 
 if [[ "$HAS_HC" -eq 1 ]]; then
@@ -1002,5 +1078,5 @@ echo "=========================================================="
 TX_DONE=1
 echo "  Installation Complete! Next Step:"
 echo "  Open any project in Herdr and tell your coordinator:"
-echo '  "Generate AGENTS.md for this repo using caliper"'
+echo '  Run /caliper-init (or $caliper-init in Codex) to draft AGENTS.md'
 echo "=========================================================="

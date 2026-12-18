@@ -42,6 +42,7 @@ class Rollback(unittest.TestCase):
         for name in ('VERSION', 'install.sh', 'install.ps1'):
             shutil.copyfile(ROOT / name, self.kit / name)
         self.skill = self.home / '.agents/skills/caliper'
+        self.init_skill = self.home / '.agents/skills/caliper-init'
         self.legacy = self.skill.with_name('hc-multi-model-dev')
         self.tpl = self.home / ('appdata' if ps else '.config') / 'herdr-core/templates'
         self.agy = self.home / '.gemini/antigravity-cli'
@@ -106,8 +107,9 @@ class Rollback(unittest.TestCase):
             self.assertNotIn('Installation Complete', out)
         else:
             self.assertEqual(result.returncode, 0, out)
-            for file in (self.skill / '.kit-config', self.agy / 'settings.json',
-                         self.codex / 'AGENTS.md', self.codex / 'rules/caliper.rules'):
+            for file in (self.skill / '.kit-config', self.init_skill / 'SKILL.md',
+                         self.agy / 'settings.json', self.codex / 'AGENTS.md',
+                         self.codex / 'rules/caliper.rules'):
                 self.assertTrue(file.is_file(), out)
         self.assertFalse(list(self.temp.iterdir()))
         return out
@@ -147,6 +149,7 @@ class Rollback(unittest.TestCase):
         self.install(False)
         for path in (self.legacy / 'scripts/old.sh', self.skill / 'scripts/hc-spawn.sh',
                      self.skill / 'scripts/custom-user.sh',
+                     self.init_skill / 'custom-user.md',
                      self.skill / 'references/methods/deeper/obsolete.md',
                      self.skill / 'mine', self.tpl / 'grok-review.md', self.tpl / 'custom.md',
                      self.agy / 'settings.json.bak', self.codex / 'rules/herdr-multi-model-kit.rules',
@@ -156,6 +159,9 @@ class Rollback(unittest.TestCase):
             path.chmod(0o600)
         (self.agy / 'settings.json').write_bytes(b'{"user":true}\n')
         (self.kit / 'VERSION').write_bytes(b'2.0.0\n')
+        (self.kit / 'skills/caliper-init/SKILL.md').write_bytes(
+            (self.kit / 'skills/caliper-init/SKILL.md').read_bytes() + b'\n<!-- upgraded -->\n'
+        )
         self.env['CALIPER_MAIN_MODEL'] = 'test-model'
         self.fail_late()
 

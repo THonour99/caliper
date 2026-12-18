@@ -21,7 +21,7 @@ Caliper 是为 Herdr 打造的轻量级软件开发协作工具包。<br>
 
 ## 核心能力
 
-Herdr 通过 `hc` 启动终端、传递消息和文件。Caliper 提供[主控指引](skills/caliper/SKILL.md)、[角色说明](roles/)和[启动模板](herdr-templates/)。
+Herdr 通过 `hc` 启动终端、传递消息和文件。Caliper 提供[主控指引](skills/caliper/SKILL.md)、[项目初始化 Skill（`/caliper-init`）](skills/caliper-init/SKILL.md)、[角色说明](roles/)和[启动模板](herdr-templates/)。
 
 | 任务 | 主控直接处理 | 需要协作时 |
 |---|---|---|
@@ -70,7 +70,7 @@ codex --no-daemon
 列出命令和依据的文件位置。没有明确规定的请标明，先别改文件或运行测试。
 ```
 
-调研子窗启动后，主控会汇总命令和出处，或说明未找到明确规定。[完整安装检查](docs/USAGE.md#3-验证安装与首次协作)
+调研子窗启动后，主控会汇总命令和出处，或说明未找到明确规定。如需为当前仓库起草或体检精简的 `AGENTS.md`，直接发送 `/caliper-init`（Codex 也可用 `$caliper-init`），主控会只读扫描仓库并先展示草案等待确认。[完整安装检查](docs/USAGE.md#3-验证安装与首次协作)
 
 ## 示例：为什么要测 B？
 

@@ -26,7 +26,7 @@ Use these principles to guide judgment. They require no separate checklist, repo
 1. **Zero BOM & Pure ASCII `.ps1`**: No UTF-8 BOM in scripts/templates/SKILL.md; `install.ps1` must remain 100% pure ASCII (prevents Windows PowerShell 5.1 parse failures).
 2. **Executable Unix Scripts**: `install.sh` must be tracked in Git with mode `100755` (`git update-index --chmod=+x <file>`) and remain compatible with both GNU (Linux) and BSD (macOS) `grep`/`sed`.
 3. **Zero Sensitive Leaks**: Never commit real OS user paths, non-system Windows drive paths, private IPs, tokens, or local blocklist terms (enforced by `scripts/check_sanitize.py`).
-4. **Bounded Global Skill**: `skills/caliper/SKILL.md` must stay `<= 120` lines; project-specific rules never enter global files.
+4. **Bounded Global Skills**: `skills/caliper/SKILL.md` and `skills/caliper-init/SKILL.md` must each stay `<= 120` lines; project-specific rules never enter global files.
 5. **Explicit Template Safety**: Every `herdr-templates/*.md` must pass `scripts/check_kit_integrity.py` (no outer quotes on `name`/`description`, explicit `--no-daemon`, `model_reasoning_effort`, and sandbox/plan flags; never default to `xhigh`).
 6. **Non-Destructive Installers**: `install.ps1` / `install.sh` must back up `settings.json` to `.bak` before edits, stay idempotent on re-runs, never create `.gemini` for `gpt-only`, and clean only kit-managed files on uninstall.
 7. **SemVer & Bilingual Changelog Discipline**: `VERSION` (SemVer `X.Y.Z`) and bilingual (`中文` + `English`) `CHANGELOG.md` (`Keep a Changelog`) are the single release source of truth. Before delivery, run `python scripts/check_release_version.py` to judge whether changes since the latest `vX.Y.Z` tag require a bump (`BREAKING` -> `MAJOR`, `feat` -> `MINOR`, runtime `fix/perf/refactor` -> `PATCH`, `docs/chore/ci/test` only -> `NONE`); when releasing, update `VERSION` + bilingual `CHANGELOG.md` in the same round and push annotated tag `vX.Y.Z` (which triggers `.github/workflows/release.yml` to publish the GitHub Release) only after explicit user approval.
@@ -45,7 +45,7 @@ Use these principles to guide judgment. They require no separate checklist, repo
 
 ## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in SAME round)
 - `install.ps1` / `install.sh` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
-- `skills/caliper/**` / `roles/*.md` / `herdr-templates/*.md` -> `README.md`, `README.en.md`, `docs/USAGE.md`, `CHANGELOG.md`
+- `skills/caliper/**` / `skills/caliper-init/**` / `roles/*.md` / `herdr-templates/*.md` -> `README.md`, `README.en.md`, `docs/USAGE.md`, `CHANGELOG.md`
 - `VERSION` bump -> `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`) + annotated Git tag `vX.Y.Z`
 
 ## 5. Collaboration & Git Hygiene

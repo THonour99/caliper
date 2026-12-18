@@ -21,7 +21,7 @@ Caliper is a lightweight toolkit for collaborative software development in Herdr
 
 ## Features
 
-Herdr uses `hc` to launch terminals and exchange messages and files. Caliper supplies [coordinator instructions](skills/caliper/SKILL.md), [role descriptions](roles/) and [launch templates](herdr-templates/).
+Herdr uses `hc` to launch terminals and exchange messages and files. Caliper supplies [coordinator instructions](skills/caliper/SKILL.md), the [project init skill (`/caliper-init`)](skills/caliper-init/SKILL.md), [role descriptions](roles/) and [launch templates](herdr-templates/).
 
 | Task | Coordinator alone | With other panes |
 |---|---|---|
@@ -71,7 +71,7 @@ before committing? Cite each command and its source file. Flag any missing
 instructions. Leave files untouched and do not run tests.
 ```
 
-A research pane opens. The coordinator returns commands and source locations or reports that it found no explicit rules. [Full installation checks](docs/USAGE.md#3-验证安装与首次协作)
+A research pane opens. The coordinator returns commands and source locations or reports that it found no explicit rules. To draft or audit a lean `AGENTS.md` for any repository, send `/caliper-init` (or `$caliper-init` in Codex); the coordinator inspects the repo read-only and shows a preview before writing. [Full installation checks](docs/USAGE.md#3-验证安装与首次协作)
 
 ## Why test B?
 
