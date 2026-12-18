@@ -44,9 +44,21 @@ def exercise(work, ps):
                  'Bypass', '-File']
         env['PATH'] = str(tools) + ';' + env['SYSTEMROOT'] + r'\System32'
         (tools / 'hc.cmd').write_bytes(b'@"%TEST_PYTHON%" -B "%TEST_DRIVER%" fake %*\r\n')
-        # Model a non-repository without making PowerShell scan installed modules
-        # for a missing git command on the first long-prompt dispatch.
-        (tools / 'git.cmd').write_bytes(b'@exit /b 128\r\n')
+        # Check cold shell startup and fixture resolution separately. The dispatch
+        # deadline below still applies to every real script invocation.
+        probe = r'''
+$ErrorActionPreference = 'Stop'
+[Console]::WriteLine('Shell ready at ' + [DateTime]::UtcNow.ToString('o'))
+$hc = Get-Command hc -CommandType Application
+if ($hc.Source -ne (Join-Path $env:HOME 'bin\hc.cmd')) { throw 'Unexpected hc' }
+[Console]::WriteLine('Fixture ready at ' + [DateTime]::UtcNow.ToString('o'))
+$null = Get-Command git -ErrorAction SilentlyContinue
+[Console]::WriteLine('Git probe done at ' + [DateTime]::UtcNow.ToString('o'))
+exit 0
+'''
+        print('Starting PowerShell fixture', flush=True)
+        subprocess.run(shell[:-1] + ['-Command', probe], cwd=work, env=env, check=True,
+                       stdin=subprocess.DEVNULL, timeout=90)
     else:
         bash = shutil.which('bash')
         if WINDOWS:
@@ -88,8 +100,13 @@ def exercise(work, ps):
         replies = {op: reply for op, reply in [('run', run), ('get', get), ('send', send)] if reply is not None}
         (work / 'replies').write_text(json.dumps(replies))
         (work / 'calls').write_text('')
-        result = subprocess.run(shell + [str(ROOT / 'scripts' / script)] + args, cwd=work, env=env,
-                                capture_output=True, stdin=subprocess.DEVNULL, timeout=20)
+        try:
+            result = subprocess.run(shell + [str(ROOT / 'scripts' / script)] + args, cwd=work, env=env,
+                                    capture_output=True, stdin=subprocess.DEVNULL, timeout=20)
+        except subprocess.TimeoutExpired:
+            print(script, name, 'brief created:', any((work / 'hc-spawn-briefs').glob('*.md')),
+                  'hc called:', bool((work / 'calls').stat().st_size), flush=True)
+            raise
         calls = [json.loads(s) for s in (work / 'calls').read_text().splitlines()]
         ops = [c[0] for c in calls]
         try:
