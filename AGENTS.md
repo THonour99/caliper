@@ -1,5 +1,27 @@
 # AGENTS.md — `caliper`
 
+## 0. Design principles
+
+Caliper is a lightweight toolkit for multi-model software development in Herdr.
+Its goal is to help developers ship reliable changes with less manual coordination.
+
+> **Will this make collaboration between models more efficient or improve the quality of the software they deliver?**
+
+Ask this before adding any feature, script, rule, or dependency.
+
+Start with a concrete problem. Weigh the expected benefit against the time, context, and maintenance the change costs.
+If the benefit is unclear, simplify the design, reuse what exists, or leave it out.
+
+- Use Herdr's native support for running agents, sending messages, tracking state, and waiting for results.
+- Give models clear goals and necessary constraints, then let them choose how to implement the change.
+- Add another agent when parallel work or an independent perspective justifies the coordination cost.
+- Prefer a concise instruction or role template when it solves the problem reliably.
+- Match safeguards to demonstrated risks and keep project-specific rules in the target repository.
+- Judge results by the actual changes and fresh verification evidence, including what remains untested.
+- As Herdr and models improve, retire scripts and rules that no longer earn their keep.
+
+Use these principles to guide judgment. They require no separate checklist, report, or CI gate.
+
 ## 1. Hard Invariants (≤ 15 items)
 1. **Zero BOM & Pure ASCII `.ps1`**: No UTF-8 BOM in scripts/templates/SKILL.md; `install.ps1` and all `scripts/*.ps1` must remain 100% pure ASCII (prevents Windows PowerShell 5.1 parse failures).
 2. **Executable Unix Scripts**: `install.sh` and all `scripts/*.sh` must be tracked in Git with mode `100755` (`git update-index --chmod=+x <file>`) and remain compatible with both GNU (Linux) and BSD (macOS) `grep`/`sed`.

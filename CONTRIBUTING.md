@@ -1,6 +1,8 @@
 # Contributing to `caliper`
 
-Thanks for your interest in contributing! This repository is self-hosted under its own [AGENTS.md](AGENTS.md) invariants—please read it before opening a pull request.
+Before opening a pull request, read the [design principles](AGENTS.md#0-design-principles) and repository rules in `AGENTS.md`.
+
+Start with the engineering problem. How would your change help models work together more efficiently or improve the software they deliver? Look for a solution in Herdr’s native features or an existing role template first. Removing an obsolete script or rule can be just as valuable as adding a feature.
 
 ## Quick Setup
 
