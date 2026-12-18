@@ -42,8 +42,8 @@ class Rollback(unittest.TestCase):
         self.tpl = self.home / ('appdata' if ps else '.config') / 'herdr-core/templates'
         self.agy = self.home / '.gemini/antigravity-cli'
         self.codex = self.home / '.codex'
-        env = {k: v for k, v in os.environ.items() if k.upper() in
-               ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'SYSTEMDRIVE', 'OS')}
+        from fixture_env import system_env
+        env = system_env()
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), APPDATA=str(self.home / 'appdata'),
                    LOCALAPPDATA=str(self.home / 'local'), HERDR_APP_HOME=str(self.app),
                    TEMP=str(self.temp), TMP=str(self.temp), TMPDIR=str(self.temp),

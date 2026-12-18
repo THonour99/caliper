@@ -29,8 +29,8 @@ def exercise(base, ps):
     repo, tools = base / 'sample repo', base / 'tools'
     repo.mkdir()
     tools.mkdir()
-    env = {k: v for k, v in os.environ.items() if k.upper() in
-           ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'SYSTEMDRIVE', 'OS')}
+    from fixture_env import system_env
+    env = system_env()
     env.update(APPDATA=str(base), LOCALAPPDATA=str(base), GIT_CONFIG_NOSYSTEM='1', PYTHONDONTWRITEBYTECODE='1')
     env.update(HOME=str(base), USERPROFILE=str(base), TMPDIR=str(base), TEMP=str(base), TMP=str(base),
                TEST_PYTHON=sys.executable, TEST_DRIVER=str(Path(__file__).resolve()),

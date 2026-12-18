@@ -32,8 +32,8 @@ def pane(status='idle', turn=4, **extra):
 def exercise(work, ps):
     tools = work / 'bin'
     tools.mkdir()
-    env = {k: v for k, v in os.environ.items() if k.upper() in
-           ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'SYSTEMDRIVE', 'OS')}
+    from fixture_env import system_env
+    env = system_env()
     env.update(HOME=str(work), USERPROFILE=str(work), TEMP=str(work), TMP=str(work), TMPDIR=str(work),
                APPDATA=str(work), LOCALAPPDATA=str(work), HC_SESSION='fake-dispatch',
                PYTHONDONTWRITEBYTECODE='1', GIT_CEILING_DIRECTORIES=str(work.parent))

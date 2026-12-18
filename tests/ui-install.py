@@ -17,8 +17,8 @@ def exercise(base, ps):
         shutil.copytree(ROOT / name, kit / name)
     for name in ('VERSION', 'install.sh', 'install.ps1'):
         shutil.copyfile(ROOT / name, kit / name)
-    env = {k: v for k, v in os.environ.items() if k.upper() in
-           ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'SYSTEMDRIVE', 'OS')}
+    from fixture_env import system_env
+    env = system_env()
     env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / 'appdata'),
                LOCALAPPDATA=str(home / 'local'), HERDR_APP_HOME=str(app),
                TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp), CALIPER_PROFILE='gpt-only')
