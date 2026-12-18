@@ -37,23 +37,22 @@ class Rollback(unittest.TestCase):
         self.kit, self.home, tools, self.temp = (base / n for n in ('kit', 'test home', 'bin', 'tmp'))
         for folder in (self.kit, self.home, tools, self.temp):
             folder.mkdir()
-        for name in ('skills', 'scripts', 'roles', 'herdr-templates', 'herdr-ui'):
+        for name in ('skills', 'scripts', 'roles', 'herdr-templates'):
             shutil.copytree(ROOT / name, self.kit / name)
         for name in ('VERSION', 'install.sh', 'install.ps1'):
             shutil.copyfile(ROOT / name, self.kit / name)
         self.skill = self.home / '.agents/skills/caliper'
         self.legacy = self.skill.with_name('hc-multi-model-dev')
-        self.app = self.home / 'custom app'
         self.tpl = self.home / ('appdata' if ps else '.config') / 'herdr-core/templates'
         self.agy = self.home / '.gemini/antigravity-cli'
         self.codex = self.home / '.codex'
         env = {k: v for k, v in os.environ.items() if k.upper() in
                ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'SYSTEMDRIVE', 'OS')}
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), APPDATA=str(self.home / 'appdata'),
-                   LOCALAPPDATA=str(self.home / 'local'), HERDR_APP_HOME=str(self.app),
+                   LOCALAPPDATA=str(self.home / 'local'),
                    TEMP=str(self.temp), TMP=str(self.temp), TMPDIR=str(self.temp),
                    CALIPER_PROFILE='gemini-gpt', CALIPER_AGY_TITLE='1', CALIPER_AGY_ALLOW_HC='1',
-                   CALIPER_CODEX_ALLOW_HC='1', CALIPER_CODEX_AGENTS='1', CALIPER_HERDR_UI='1',
+                   CALIPER_CODEX_ALLOW_HC='1', CALIPER_CODEX_AGENTS='1',
                    TEST_PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE='1')
         self.env = env
         if ps:
@@ -107,7 +106,7 @@ class Rollback(unittest.TestCase):
             self.assertNotIn('Installation Complete', out)
         else:
             self.assertEqual(result.returncode, 0, out)
-            for file in (self.skill / '.kit-config', self.app / '.caliper-ui.sha256', self.agy / 'settings.json',
+            for file in (self.skill / '.kit-config', self.agy / 'settings.json',
                          self.codex / 'AGENTS.md', self.codex / 'rules/caliper.rules'):
                 self.assertTrue(file.is_file(), out)
         self.assertFalse(list(self.temp.iterdir()))
@@ -149,18 +148,14 @@ class Rollback(unittest.TestCase):
         for path in (self.legacy / 'scripts/old.sh', self.skill / 'references/methods/deeper/obsolete.md',
                      self.skill / 'mine', self.tpl / 'grok-review.md', self.tpl / 'custom.md',
                      self.agy / 'settings.json.bak', self.codex / 'rules/herdr-multi-model-kit.rules',
-                     self.codex / 'rules/caliper.rules', self.codex / 'AGENTS.md',
-                     self.app / 'mods/caliper-deck/user.js'):
+                     self.codex / 'rules/caliper.rules', self.codex / 'AGENTS.md'):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'personal\r\n')
             path.chmod(0o600)
         (self.agy / 'settings.json').write_bytes(b'{"user":true}\n')
-        (self.kit / 'herdr-ui/mods/caliper-deck/main.js').write_bytes(b'new')
         (self.kit / 'VERSION').write_bytes(b'2.0.0\n')
         self.env['CALIPER_MAIN_MODEL'] = 'test-model'
         self.fail_late()
-        self.env['CALIPER_HERDR_UI'] = '0'
-        self.assertIn('late failure', self.install(True))
 
     def fail_late(self):
         # Fail immediately after the last preference write in the disposable installer.
@@ -234,7 +229,7 @@ class Rollback(unittest.TestCase):
         self.assertIn(backup.name, out.replace('\r', '').replace('\n', ''))
         self.assertEqual((backup if self.ps else backup / 'original').read_bytes(), b'PROFILE=gemini-gpt\n')
         self.assertEqual(set(self.skill.iterdir()), {backup, config})
-        for path in (self.agy, self.codex, self.tpl, self.app):
+        for path in (self.agy, self.codex, self.tpl):
             self.assertFalse(path.exists(), path)
 
     def test_rollback(self):

@@ -20,17 +20,7 @@ Open only the entry that helps resolve a current question. A known solution with
 
 If an apparent regression comes from the wrong build target, verify selection before proposing code changes. If two independently working components fail together, inspect the shared example and run the combined path before expanding the team. For incomplete or conflicting results see [coordination](collaboration.md).
 
-## 3. Optional Herdr summary
-
-Only the lead publishes when the installed `.kit-config` has `INSTALL_HERDR_UI=1`, the task permits writes and the terminal has `HC_TERMINAL_ID`. Skip if Git, Python 3.8+ or UI support is missing. Keep secrets and raw logs out.
-
-Run `python ~/.agents/skills/caliper/scripts/hc-report.py` from the worktree (use `python3` on Unix). Use a unique `--run-id <id>` per task, even when reusing a terminal.
-
-- Start with `--run-id <id> --goal "<short goal>" --stage "<current stage>"`. Publish a full snapshot on meaningful changes. Omitted fields are cleared.
-- Include `--review <verdict> <p0-count> <p1-count>` only after that independent review. Include `--gate "<name>" <exit-code> "<command and short result>"` for actual checks. Use `"?"` with the reason when unverified. Refresh evidence for affected changes.
-- Publish the final summary at delivery. The view expires reports after 30 minutes. Use `--run-id <id> --clear` to retire a cancelled task. Keep authoritative results in the delivery.
-
-## 4. Scoped writes
+## 3. Scoped writes
 
 Both implementation templates edit in place by default. `--whitelist` conveys scope in a prompt and labels. When a separate copy is useful, add `--isolate` and exact comma-separated paths relative to the working directory. This requires Git and Python 3.8+. On Windows use `hc-spawn.ps1 -Name fix -Cwd . -Template codex-impl -Isolate -Whitelist 'src/a.c,tests/a.c' -Prompt 'Fix the bounds check'` and `python` for the helper.
 

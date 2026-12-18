@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 中文说明 (Chinese)
+- 移除内置的 `herdr-ui/` 只读协作面板、`scripts/hc-report.py`、配套 UI 安装选项（`-InstallHerdrUI` / `-NoHerdrUI`、`--install-herdr-ui` / `--no-herdr-ui`）以及相关测试与文档引用，使仓库聚焦于终端多模型协作本身。
+
+### English
+- Removed the bundled `herdr-ui/` read-only summary mods, `scripts/hc-report.py`, installer UI flags (`-InstallHerdrUI` / `-NoHerdrUI`, `--install-herdr-ui` / `--no-herdr-ui`), and related tests and documentation so the repository stays focused on terminal multi-model collaboration.
+
 ## [1.4.0] - 2026-12-18
 
 ### 中文说明 (Chinese)

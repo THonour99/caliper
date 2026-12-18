@@ -55,9 +55,3 @@ Use in a project status doc when running multi-phase projects:
 |---|---|---|---|---|---|---|
 | `TD-01` | `<Task>` | `<Temporary shortcut>` | `<Why>` | `<files>` | `<Target milestone>` | Open / Closed |
 ```
-
----
-
-## 3. Optional Herdr summary
-
-See [the coordinator reporting instructions](playbooks.md#3-optional-herdr-summary). Keep the acceptance ledger independent of the short-lived UI report. The summary needs no project configuration.

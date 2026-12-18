@@ -25,4 +25,4 @@ description: "在 Herdr 中开发多文件功能、重构、排查疑难问题�
 - 按用户目标[验证最终集成结果](references/verification.md)，同步受影响的项目文档。简明说明成果、证据、限制和仍需决定的事项。用户要求的只读分析直接在对话中交付。
 - 提交、推送、发布及操作外部设备遵循各自授权。只暂存本次负责的路径。发现重复错误，优先消除成因或补项目回归。修改长期协作规则先取得授权。
 
-需要时使用[可选只读摘要](references/playbooks.md#3-optional-herdr-summary)、[隔离副本](references/playbooks.md#4-scoped-writes)或[换窗交接](references/brief-diagnostics-and-handoff.md)。这些能力均可独立省略。
+需要时使用[隔离副本](references/playbooks.md#3-scoped-writes)或[换窗交接](references/brief-diagnostics-and-handoff.md)。这些能力均可独立省略。

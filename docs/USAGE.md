@@ -6,10 +6,10 @@
 
 | 工具 | 用途 |
 |---|---|
-| Herdr Core 和 `hc` | 用 `hc ls`、`hc --skill` 核对当前核心与原生用法。桌面布局和摘要可选。 |
+| Herdr Core 和 `hc` | 用 `hc ls`、`hc --skill` 核对当前核心与原生用法。 |
 | Codex CLI | 运行 `codex-*` 模板。Windows 需要能找到 `sh.exe`，例如 Git for Windows 的 `Git\usr\bin`。 |
 | Antigravity、Claude Code、Grok | 按本机订阅、可用工具和项目复核要求选择。只用 Codex 可以选 `gpt-only`。 |
-| Git 和 Python | Bash 派工辅助脚本用 Python 3 解析回执。隔离副本和摘要上报需 Git 与 Python 3.8+。直接在原目录施工不要求 Git。 |
+| Git 和 Python | Bash 派工辅助脚本用 Python 3 解析回执。隔离副本需 Git 与 Python 3.8+。直接在原目录施工不要求 Git。 |
 
 现有仓库可以直接开始，无需生成 `.caliper/` 或 `AGENTS.md`。主控优先读取项目现有指引，核对当前构建目标、源码和配置。工程有专用 Skill 时先确认工作窗口能访问它。没有共享路径时，传递必要的操作说明和输入即可。
 
@@ -142,7 +142,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.sh |
 
 ### 工作目录与交接
 
-默认在原目录工作。`--whitelist` / `-Whitelist` 是逗号分隔的相对路径，传入提示和标签，不强制限制写入。显式 `--isolate --whitelist` / `-Isolate -Whitelist` 才准备独立副本。副本不含 Git 历史和忽略的依赖。保留标准错误里的 `CALIPER_SCOPE`，子窗退出后按[检查与回写步骤](../skills/caliper/references/playbooks.md#4-scoped-writes)操作。准备失败不会转到原目录施工。
+默认在原目录工作。`--whitelist` / `-Whitelist` 是逗号分隔的相对路径，传入提示和标签，不强制限制写入。显式 `--isolate --whitelist` / `-Isolate -Whitelist` 才准备独立副本。副本不含 Git 历史和忽略的依赖。保留标准错误里的 `CALIPER_SCOPE`，子窗退出后按[检查与回写步骤](../skills/caliper/references/playbooks.md#3-scoped-writes)操作。准备失败不会转到原目录施工。
 
 换主控时可用 `hc-handoff` 补充 Git 和子窗信息。有主控 ID 时按直属子窗筛选。没有 ID 时仅纳入工作目录与当前目录或本库隔离副本匹配的子窗，跳过目录未知的窗口。最多列出 15 条 Git 状态记录，`(+N more)` 表示仍有省略。交接时写明当前任务、决策、改动归属和未验证项，新主控先核实现场再继续。只读任务直接在对话中交接。
 
@@ -181,35 +181,3 @@ python3 scripts/check_kit_integrity.py
 python3 scripts/check_sanitize.py --all --check-git-author
 python3 scripts/check_release_version.py
 ```
-
-## 9. Herdr 只读协作摘要
-
-首次安装默认关闭 UI，升级沿用已保存的选择。状态栏与侧栏按主控显示任务、协作窗口和最近报告。`done`、`idle` 和历史验收记录都不能证明当前代码通过。导航和预览不会替代执行验证。原有 `.caliper/pipeline.json` 和 `<git-dir>/caliper-run.json` 保留在原处，新面板不再读取。
-
-### 安装与切换布局
-
-```powershell
-.\install.ps1 -InstallHerdrUI
-herdr-app do layout.switch --name caliper
-```
-
-```bash
-./install.sh --install-herdr-ui
-herdr-app do layout.switch --name caliper
-```
-
-每个 `HERDR_APP_HOME` 单独保存 `.caliper-ui.sha256`。旧版无清单时在原安装目录明确启用，仅接管哈希匹配的原版文件。关闭前先切换回常用布局，再运行 `./install.sh --no-herdr-ui` 或 `.\install.ps1 -NoHerdrUI`。也可以通过 `CALIPER_HERDR_UI=1` 或 `0` 明确选择。
-
-### 主控上报与清理
-
-在目标工作树运行，要求主控的 `HC_TERMINAL_ID`、Git 和 Python 3.8+。Windows 使用 `python`，Unix 使用 `python3`。只读任务跳过上报。下面的数字和标识仅作示例，使用时替换为实际任务和结果。
-
-```bash
-report="$HOME/.agents/skills/caliper/scripts/hc-report.py"
-python3 "$report" --run-id rx-42 --goal '修复接收溢出' --stage '开发'
-python3 "$report" --run-id rx-42 --goal '修复接收溢出' --stage '交付' \
-  --review APPROVE 0 0 --gate '主机测试' 0 'ctest 32/32' --gate '板上验证' '?' '未连接设备'
-python3 "$report" --run-id rx-42 --clear
-```
-
-每次上报完整替换 `<git-dir>/caliper-runs/<编码后的主控地址>.json`，未传字段同时清空。每轮使用独立的 `run-id`，修改代码后移除过时结果。只上报简短摘要，避免敏感信息。侧栏和状态栏在可见时各自每 15 秒读取一次，超过 30 分钟的报告不再显示。只读预览按字符串路径过滤，不能识别全部符号链接目标，请仅预览可信工程。

@@ -13,8 +13,6 @@ jobs:
         run: python3 scripts/check_sanitize.py --all
       - name: Run kit integrity & anti-regression checks
         run: python3 scripts/check_kit_integrity.py
-      - name: Check read-only Herdr summary and coordinator reports
-        run: node --test tests/ui-summary.test.mjs
       - name: Check release version & CHANGELOG consistency
         run: |
           python3 scripts/check_release_version.py
@@ -44,8 +42,6 @@ jobs:
           python3 tests/install-rollback.py
           python3 tests/roles.py
           python3 tests/git-permissions.py
-      - name: Test optional UI installation and upgrades
-        run: python3 tests/ui-install.py
       - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall) and helper scripts
         run: |
           set -euo pipefail
@@ -216,8 +212,6 @@ jobs:
       - name: Check Git permissions
         shell: bash
         run: python tests/git-permissions.py
-      - name: Test optional UI installation and upgrades
-        run: python tests/ui-install.py
       - name: Parse all .ps1 files under Windows PowerShell 5.1
         shell: powershell
         run: |

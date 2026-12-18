@@ -40,5 +40,3 @@ Use this optional starter at the repository root. Identify the actual target, bu
 - Commit format: `<type>(<scope>): <concise summary>`；stage explicitly (`git add <paths>`), never `git add -A`.
 - Excluded from Git: `AGENTS.md`, local build/IDE/packaging secrets, logs, temp outputs.
 ```
-
-For the [optional Herdr summary](playbooks.md#3-optional-herdr-summary), report host tests, target builds and board verification separately. Keep missing hardware evidence unverified.

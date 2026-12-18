@@ -11,7 +11,7 @@ Start with one coordinator. Bring in other panes to investigate, implement, revi
 
 [简体中文](README.md) · **English**
 
-[Quick start](#quick-start) · [Features](#features) · [Roles](#how-it-works) · [Sidebar](#collaboration-sidebar) · [Handbook in Chinese](docs/USAGE.md)
+[Quick start](#quick-start) · [Features](#features) · [Roles](#how-it-works) · [Handbook in Chinese](docs/USAGE.md)
 
 </div>
 
@@ -101,14 +101,6 @@ Pick only the roles the task needs. For the retry example, each role answers a d
 | [Verifier](roles/verifier.md) | How many requests did each module send? | Reproduction steps, observed counts and coverage gaps |
 
 > Workers edit in place by default. `--whitelist` communicates scope. Pair it with `--isolate` to create a copy. `codex-verify` can write authorized build and temporary files. Choose a read-only template for strictly read-only work. [Working directories and handoffs](docs/USAGE.md#工作目录与交接)
-
-## Collaboration sidebar
-
-The Herdr App sidebar shows the task, assignments, blocked panes and latest verification report. Select a pane to jump to its terminal. `done` means the turn ended. Check the commands, output and exit codes to see what passed.
-
-![Herdr App showing a pagination task on the left and team panes and the latest report on the right](docs/assets/herdr.png)
-
-<sub>Herdr App screenshot with sample task and test data. The sidebar is off by default. Terminal collaboration works independently. [Enable the sidebar and report results](docs/USAGE.md#9-herdr-只读协作摘要)</sub>
 
 ## Engineering evidence
 

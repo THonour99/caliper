@@ -12,8 +12,6 @@ param(
     [switch]$SetupCodexAllowHc,
     [switch]$SetupCodexAgents,
     [switch]$InstallHydrogenReview,
-    [switch]$InstallHerdrUI,
-    [switch]$NoHerdrUI,
     [switch]$Reconfigure,
     [switch]$Uninstall,
     [switch]$NonInteractive
@@ -33,132 +31,11 @@ $tempDir = $null
 $skillDst = Join-Path $env:USERPROFILE '.agents\skills\caliper'
 $legacySkillDst = Join-Path $env:USERPROFILE '.agents\skills\hc-multi-model-dev'
 $tplDst   = Join-Path $env:APPDATA 'herdr-core\templates'
-$herdrAppHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else { Join-Path $env:USERPROFILE '.config\herdr-app' }
 $configFile = Join-Path $skillDst '.kit-config'
-$herdrAppHome = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($herdrAppHome)
-$uiReceipt = Join-Path $herdrAppHome '.caliper-ui.sha256'
-$uiHeader = '# Caliper UI SHA256 v1'
-$previousUI = (Test-Path -LiteralPath $configFile -PathType Leaf) -and
-    (Select-String -LiteralPath $configFile -Pattern '^INSTALL_HERDR_UI=1\s*$' -Quiet)
-
-# Only these relative names can be written or removed. The first UI installer
-# (0252c47) saved the choice but no hashes. Recognize its unmodified files too.
-$legacyUI = [ordered]@{
-    'layouts/caliper.json' = '856da9986d8a7666143048140bb5734609e0b243518752d773e6b33818ba8d06'
-    'mods/caliper-deck/main.js' = 'e4cd3abc1817db2a2153ca73a4eeb50903d4cb5ead932c688fca50e72667a287'
-    'mods/caliper-deck/mod.json' = '7ebf72e278646408b5ce529ba660dfdc359e437fcab09142f4e2bc8e2b15ccdb'
-    'mods/caliper-deck/summary.js' = $null
-    'mods/caliper-deck/report.js' = $null
-    'mods/caliper-status/summary.js' = $null
-    'mods/caliper-status/report.js' = $null
-    'mods/caliper-status/main.js' = 'ac1424261b8dd7aeecaf647f83216f43b2e10c508b2ceb8cb89687b8b8d0a032'
-    'mods/caliper-status/mod.json' = '58d21b1522f57e9ad0b40d6b368ef6d4e86929371272b97cec3be9f681e523bb'
-    'mods/caliper-links/paths.js' = $null
-    'mods/caliper-links/main.js' = '343d4b7d0c15ce74dc96a6bee26442359427e5f3fe2ceea521c158d2fb90edd5'
-    'mods/caliper-links/mod.json' = 'b7cc1003091939ae120c5c367f34189222d24260b58b474c9ec6e9437963d17e'
-    'mods/caliper-links/link.js' = '9b1b29baa6d53657a71c658056aa91b30d36b10ade42550caa2b86747c3bee19'
-}
 
 function Test-CaliperLink($Path) {
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     return $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
-}
-
-function Sync-CaliperUI([bool]$Enabled) {
-    $hasReceipt = Test-Path -LiteralPath $uiReceipt -PathType Leaf
-    if (-not ($Enabled -or $previousUI -or $hasReceipt)) { return }
-    if (-not $Uninstall) { Assert-InstallPath $herdrAppHome -Directory }
-    foreach ($path in @($uiReceipt, $herdrAppHome, (Join-Path $herdrAppHome 'mods'), (Join-Path $herdrAppHome 'layouts'))) {
-        if (Test-CaliperLink $path) {
-            Write-Warning "Skipping linked Herdr UI path: $path"
-            return
-        }
-    }
-    if ($Enabled) {
-        $source = Join-Path $kitRoot 'herdr-ui'
-        if (-not (Test-Path -LiteralPath (Join-Path $source 'layouts/caliper.json') -PathType Leaf)) {
-            Write-Warning 'Herdr UI package missing. Keeping existing files.'
-            return
-        }
-    }
-    # Each app home owns its receipt. Never infer legacy ownership in another
-    # home after the installer has switched to per-home receipts.
-    $previous = @()
-    if ($hasReceipt) { $previous = [IO.File]::ReadAllLines($uiReceipt) }
-    if (($hasReceipt -and $previous[0] -cne $uiHeader) -or [IO.Directory]::Exists($uiReceipt)) {
-        Write-Warning "Preserved unmanaged receipt path: $uiReceipt"
-        return
-    }
-    # A saved preference never proves ownership at the current app home.
-    if (-not ($Enabled -or $hasReceipt)) { return }
-    $legacy = $Enabled -and $previousUI -and -not $hasReceipt -and
-        ($InstallHerdrUI -or $env:CALIPER_HERDR_UI -in @('1', 'true'))
-    if ($previousUI -and -not $hasReceipt -and -not $legacy -and
-        (Test-Path -LiteralPath (Join-Path $herdrAppHome 'layouts/caliper.json'))) {
-        Write-Warning 'No UI receipt here. Use -InstallHerdrUI in the original app home to migrate unmodified files.'
-        return
-    }
-    $receipt = New-Object System.Collections.Generic.List[string]
-    $receipt.Add($uiHeader)
-    foreach ($rel in $legacyUI.Keys) {
-        $dst = Join-Path $herdrAppHome $rel
-        $parent = [IO.Path]::GetDirectoryName($dst)
-        if ((Test-CaliperLink $parent) -or (Test-CaliperLink $dst) -or [IO.Directory]::Exists($dst)) {
-            Write-Warning "Preserved non-regular UI path: $dst"
-            continue
-        }
-        $src = if ($Enabled) { Join-Path $source $rel }
-        $install = $Enabled -and [IO.File]::Exists($src)
-        $hash = $null
-        if ([IO.File]::Exists($dst)) {
-            $hash = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLowerInvariant()
-            $owned = $previous -ccontains "$hash  $rel"
-            if ($legacy) {
-                $sha = [Security.Cryptography.SHA256]::Create()
-                try {
-                    $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($dst)).Replace("`r`n", "`n")
-                    $digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
-                    $owned = [BitConverter]::ToString($digest).Replace('-', '') -eq $legacyUI[$rel]
-                } finally { $sha.Dispose() }
-            }
-            if (-not $owned) {
-                Write-Warning "Preserved modified or unmanaged UI file: $dst"
-                continue
-            }
-            if (-not $install) {
-                if ($Uninstall) { [IO.File]::Delete($dst) } else { Save-InstallItem $dst -Remove }
-                Write-Host "  [REMOVED] Herdr UI -> $dst"
-                continue
-            }
-        }
-        if ($install) {
-            $newHash = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($newHash -ne $hash) {
-                New-InstallDirectory $parent
-                Save-InstallItem $dst
-                $tmp = Join-Path $parent ([IO.Path]::GetRandomFileName())
-                try {
-                    [IO.File]::Copy($src, $tmp)
-                    if ($hash) { [IO.File]::Replace($tmp, $dst, [NullString]::Value) }
-                    else { [IO.File]::Move($tmp, $dst) }
-                } finally { [IO.File]::Delete($tmp) }
-            }
-            $receipt.Add("$newHash  $rel")
-        }
-    }
-    if ($Enabled) {
-        Save-InstallItem $uiReceipt
-        $tmp = Join-Path $herdrAppHome ([IO.Path]::GetRandomFileName())
-        try {
-            [IO.File]::WriteAllText($tmp, (($receipt -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
-            if ($hasReceipt) { [IO.File]::Replace($tmp, $uiReceipt, [NullString]::Value) }
-            else { [IO.File]::Move($tmp, $uiReceipt) }
-        } finally { [IO.File]::Delete($tmp) }
-        Write-Host "  [UI] Synced read-only Herdr UI -> $herdrAppHome"
-        Write-Host '       Switch layout anytime: herdr-app do layout.switch --name caliper'
-    } elseif ($hasReceipt) {
-        if ($Uninstall) { [IO.File]::Delete($uiReceipt) } else { Save-InstallItem $uiReceipt -Remove }
-    }
 }
 $managedTemplates = @(
     'codex-impl.md', 'codex-impl-high.md', 'codex-review.md', 'codex-review-high.md',
@@ -227,7 +104,6 @@ if ($Uninstall) {
     Write-Host "==========================================================" -ForegroundColor Yellow
     Write-Host "  Caliper - Uninstall (Windows)" -ForegroundColor Yellow
     Write-Host "==========================================================`n" -ForegroundColor Yellow
-    Sync-CaliperUI $false
     if (Test-Path $skillDst) {
         Remove-Item -Recurse -Force $skillDst
         Write-Host "  [REMOVED] Skill -> $skillDst" -ForegroundColor Green
@@ -567,7 +443,7 @@ try {
         Save-InstallItem $target
         [IO.File]::Copy($refFile.FullName, $target)
     }
-    foreach ($helperName in @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh', 'hc-report.py', 'hc-scope.py')) {
+    foreach ($helperName in @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh', 'hc-scope.py')) {
         $srcHelper = Join-Path $kitRoot ("scripts\$helperName")
         if (Test-Path $srcHelper) {
             $target = Join-Path $skillDst ("scripts\$helperName")
@@ -1053,15 +929,6 @@ print(", ".join(changed))
         }
     }
 
-    # UI is opt-in even in interactive mode. Reconfiguration resets an omitted choice.
-    $wantHerdrUI = $previousUI -and -not $Reconfigure
-    if ($env:CALIPER_HERDR_UI -in @('0', 'false', '1', 'true')) {
-        $wantHerdrUI = $env:CALIPER_HERDR_UI -in @('1', 'true')
-    }
-    if ($PSBoundParameters.ContainsKey('InstallHerdrUI')) { $wantHerdrUI = [bool]$InstallHerdrUI }
-    if ($NoHerdrUI) { $wantHerdrUI = $false }
-    Sync-CaliperUI $wantHerdrUI
-
     # Save .kit-config so future upgrades run with zero interactive prompts (use -Reconfigure to change)
     $cfgLines = @(
         "PROFILE=$selectedProfile",
@@ -1072,7 +939,6 @@ print(", ".join(changed))
         "SETUP_AGY_ALLOW_HC=$(if ($wantAllow) { '1' } else { '0' })",
         "SETUP_CODEX_ALLOW_HC=$(if ($wantCodexAllow) { '1' } else { '0' })",
         "SETUP_CODEX_AGENTS=$(if ($wantCodexAgents) { '1' } else { '0' })",
-        "INSTALL_HERDR_UI=$(if ($wantHerdrUI) { '1' } else { '0' })",
         ""
     ) -join "`n"
     Save-InstallItem $configFile
