@@ -35,6 +35,7 @@ Use these principles to guide judgment. They require no separate checklist, repo
 - Integrity: `python scripts/check_kit_integrity.py` -> PASS (exit 0)
 - Sanitization: `python scripts/check_sanitize.py --all --check-git-author` -> PASS (exit 0)
 - Release check: `python scripts/check_release_version.py` -> inspect recommended bump & CHANGELOG sync
+- UI summary unit tests: `node --test tests/ui-summary.test.mjs` -> PASS (exit 0)
 - Shell syntax: `bash -n install.sh scripts/hc-spawn.sh scripts/hc-send.sh scripts/hc-handoff.sh` -> exit 0
 - Windows PS 5.1 AST parse: `powershell.exe -NoProfile` `Parser::ParseFile` on `install.ps1` & `scripts/*.ps1` -> 0 errors
 
@@ -44,8 +45,8 @@ Use these principles to guide judgment. They require no separate checklist, repo
 - `.github/workflows/sanitize-gate.yml`, `.github/workflows/release.yml`, `.githooks/*`
 
 ## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in SAME round)
-- `install.ps1` / `install.sh` / `scripts/hc-*.{ps1,sh}` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
-- `skills/caliper/**` / `herdr-templates/*.md` -> `README.md`, `README.en.md`, `docs/USAGE.md`, `CHANGELOG.md`
+- `install.ps1` / `install.sh` / `scripts/hc-*.{ps1,sh,py}` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
+- `skills/caliper/**` / `roles/*.md` / `herdr-templates/*.md` / `herdr-ui/**` -> `README.md`, `README.en.md`, `docs/USAGE.md`, `CHANGELOG.md`
 - `VERSION` bump -> `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`) + annotated Git tag `vX.Y.Z`
 
 ## 5. Collaboration & Git Hygiene

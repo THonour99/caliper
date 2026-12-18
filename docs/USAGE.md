@@ -31,15 +31,15 @@
 
 Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
 
-**固定版本安装**时，安装脚本与下载包使用同一引用。以下以历史版本 `v1.3.0` 为例，该版本不包含后续新增的模板。
+**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v1.4.0` 为例）：
 
 ```powershell
-$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.ps1
-& ([scriptblock]::Create($installer)) -Ref v1.3.0
+$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.ps1
+& ([scriptblock]::Create($installer)) -Ref v1.4.0
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh | CALIPER_REF=v1.3.0 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.sh | CALIPER_REF=v1.4.0 bash
 ```
 
 以下集成均可选，启用后重新打开对应会话。
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh |
 2. 在项目目录的 Herdr 会话启动主控。Codex 使用 `codex --no-daemon` 保留 `HC_TERMINAL_ID`。使用 Antigravity 时可启动 `agy`。
 3. 让主控执行“用 codex-search 只读核实本仓库的构建与测试入口，给出源码位置”。确认出现子窗并检查实际返回的命令和依据。模板列表只能证明发现模板，该测试也只覆盖调研链路。
 
-可按需参考[嵌入式](../examples/AGENTS.embedded.example.md)和 [Web 项目](../examples/AGENTS.webapp.example.md)的规则示例。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
+可按需参考[通用起步模板](../skills/caliper/references/ledger-and-agents-template.md)、[嵌入式](../examples/AGENTS.embedded.example.md)和 [Web 项目](../examples/AGENTS.webapp.example.md)的规则示例。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
 
 ## 4. 选择协作方式
 
