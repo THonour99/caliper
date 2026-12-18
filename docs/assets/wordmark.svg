@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="60" viewBox="0 0 224 60" role="img" aria-labelledby="title">
+  <title id="title">Caliper</title>
+  <style>
+    svg { color: #17212c; }
+    @media (prefers-color-scheme: dark) { svg { color: #edefef; } }
+  </style>
+  <g transform="translate(2 0) scale(.94)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+    <path d="M57 14H8V43L17 52V25H57Z"/>
+    <path d="M20 14v5m6-5v7m6-7v5m6-5v7m6-7v5"/>
+    <path d="M36 10h13v33l-9 9V28h-4Z" fill="#169d82" stroke="none"/>
+    <path d="m23 34 5 5-5 5m6 0h6" stroke-width="2.5"/>
+  </g>
+  <text x="74" y="46" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-2.2" fill="currentColor" textLength="142" lengthAdjust="spacingAndGlyphs">Caliper</text>
+</svg>

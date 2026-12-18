@@ -29,7 +29,24 @@
 
 远程安装和各档位的依赖见[首页](../README.md)。向导检测 CLI、选择模型与 Fast 模式，安装到 `~/.agents/skills/caliper/`。`roles/` 保存通用职责，`herdr-templates/` 保存启动命令和角色标记。安装器合成独立的 Herdr 模板。不要把源模板直接复制到模板目录。运行时无需 Alma 或 pstack。
 
-Windows 安装器可以协助补充用户 PATH。Antigravity 的动态标题、`hc` 放行和 Codex 的自动触发均可选。选择 `-SetupCodexAgents` 或 `--setup-codex-agents` 可向 `~/.codex/AGENTS.md` 添加受管触发块，适用于启动列表隐藏 Skill 描述的客户端。重新打开对应会话使设置生效。
+Windows 安装器可以协助补充用户 PATH。以下集成均可选，启用后重新打开对应会话。
+
+| 用途 | PowerShell | Bash |
+|---|---|---|
+| Antigravity 侧栏动态标题 | `-SetupAgyTitle` | `--setup-agy-title` |
+| Antigravity 放行部分 `hc` 命令和只读 Git 查询 | `-SetupAgyAllowHc` | `--setup-agy-allow-hc` |
+| 为 Codex 写入 `hc` 协作规则 | `-SetupCodexAllowHc` | `--setup-codex-allow-hc` |
+| 在 `~/.codex/AGENTS.md` 添加 Caliper 触发说明 | `-SetupCodexAgents` | `--setup-codex-agents` |
+
+例如，在本地仓库非交互安装 `gemini-gpt` 并启用动态标题和 Antigravity 放行规则，可按系统选择一条命令。
+
+```powershell
+.\install.ps1 -Profile gemini-gpt -NonInteractive -SetupAgyTitle -SetupAgyAllowHc
+```
+
+```bash
+./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
+```
 
 ### 2.2 选择能力
 
@@ -50,7 +67,7 @@ Windows 安装器可以协助补充用户 PATH。Antigravity 的动态标题、`
 ./install.sh --reconfigure --profile gpt-only --no-fast
 ```
 
-安装器不改 `~/.codex/config.toml`。若其中已有 `service_tier = "priority"`，关闭模板的 Fast 参数后仍需核对个人设置。`-CodexMainModel` / `--codex-main-model` 和 `-CodexSearchModel` / `--codex-search-model` 可指定可用模型。
+**关闭模板的 Fast 参数**。`-DisableFast`、`--no-fast` 或环境变量 `CALIPER_FAST=0` 会移除受管 Codex 模板中的 `-c service_tier=priority`。安装器不会写入 Standard 覆盖值，也不会改动 `~/.codex/config.toml`。如果个人配置仍指定 `service_tier = "priority"`，会话仍可能使用 Fast。可用 `-CodexMainModel` / `--codex-main-model` 和 `-CodexSearchModel` / `--codex-search-model` 分别指定主模型与调研模型。
 
 ### 2.3 原地升级与卸载
 
@@ -103,7 +120,8 @@ Windows 安装器可以协助补充用户 PATH。Antigravity 的动态标题、`
 ./scripts/hc-send.sh --wait fix '复查并列出验证结果'
 ```
 
-- `hc-spawn` 随 `hc run --bg` 传入标签和首条任务。长消息或多行消息默认写入简报。只读任务或远端无法访问本地简报时，用 `--no-spill` / `-NoSpill` 内联。Windows 输入停留在提示框时先用 `hc read fix` 检查现场，脚本不会轮询或补按回车。
+- `hc-spawn` 用 `hc run --bg` 发送首条任务，通过多个 `--label` 同时传入 `caliper.role` 和 `caliper.tier`。有文件清单时增加 `caliper.whitelist`，写出简报文件时增加 `caliper.brief`。用 `hc get fix --json` 可以查看实际标签。
+- 超过 300 字符或含换行的消息默认写入简报。只读任务或远端无法访问本地简报时，用 `--no-spill` / `-NoSpill` 内联。Windows 输入停留在提示框时先用 `hc read fix` 检查现场，脚本不会轮询或补按回车。
 - 同窗由一个主控派新任务。`hc-send` 预检发现 `working` 就拒发，`idle` 用 `--if idle` 原子检查。`hc 0.1.23` 不支持 `--if done`，已完成窗口预检后直接发送，多人同时派工仍可能串入另一轮。
 - `--guide` 用 `hc send --if working`，可收到 `started:false`。检查最终成果是否落实补充要求。引导与 `--wait` 互斥。用户改变需求时更新受影响的分工和验收依据，保留无关进度。
 - `--wait` 使用 `hc send --wait` 并输出原生等待对象。多个子窗用 `hc wait --children all`。一次调用只等待一次。`message` 时先接收消息，`timeout` 时重新评估，`not_started` 时先查看窗口。窗口 `blocked` 时处理具体阻碍。
