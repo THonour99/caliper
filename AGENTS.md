@@ -23,8 +23,8 @@ If the benefit is unclear, simplify the design, reuse what exists, or leave it o
 Use these principles to guide judgment. They require no separate checklist, report, or CI gate.
 
 ## 1. Hard Invariants (≤ 15 items)
-1. **Zero BOM & Pure ASCII `.ps1`**: No UTF-8 BOM in scripts/templates/SKILL.md; `install.ps1` and all `scripts/*.ps1` must remain 100% pure ASCII (prevents Windows PowerShell 5.1 parse failures).
-2. **Executable Unix Scripts**: `install.sh` and all `scripts/*.sh` must be tracked in Git with mode `100755` (`git update-index --chmod=+x <file>`) and remain compatible with both GNU (Linux) and BSD (macOS) `grep`/`sed`.
+1. **Zero BOM & Pure ASCII `.ps1`**: No UTF-8 BOM in scripts/templates/SKILL.md; `install.ps1` must remain 100% pure ASCII (prevents Windows PowerShell 5.1 parse failures).
+2. **Executable Unix Scripts**: `install.sh` must be tracked in Git with mode `100755` (`git update-index --chmod=+x <file>`) and remain compatible with both GNU (Linux) and BSD (macOS) `grep`/`sed`.
 3. **Zero Sensitive Leaks**: Never commit real OS user paths, non-system Windows drive paths, private IPs, tokens, or local blocklist terms (enforced by `scripts/check_sanitize.py`).
 4. **Bounded Global Skill**: `skills/caliper/SKILL.md` must stay `<= 120` lines; project-specific rules never enter global files.
 5. **Explicit Template Safety**: Every `herdr-templates/*.md` must pass `scripts/check_kit_integrity.py` (no outer quotes on `name`/`description`, explicit `--no-daemon`, `model_reasoning_effort`, and sandbox/plan flags; never default to `xhigh`).
@@ -35,8 +35,8 @@ Use these principles to guide judgment. They require no separate checklist, repo
 - Integrity: `python scripts/check_kit_integrity.py` -> PASS (exit 0)
 - Sanitization: `python scripts/check_sanitize.py --all --check-git-author` -> PASS (exit 0)
 - Release check: `python scripts/check_release_version.py` -> inspect recommended bump & CHANGELOG sync
-- Shell syntax: `bash -n install.sh scripts/hc-spawn.sh scripts/hc-send.sh scripts/hc-handoff.sh` -> exit 0
-- Windows PS 5.1 AST parse: `powershell.exe -NoProfile` `Parser::ParseFile` on `install.ps1` & `scripts/*.ps1` -> 0 errors
+- Shell syntax: `bash -n install.sh` -> exit 0
+- Windows PS 5.1 AST parse: `powershell.exe -NoProfile` `Parser::ParseFile` on `install.ps1` -> 0 errors
 
 ## 3. High-Risk Paths (Trigger High-Risk Tier: `codex-impl-high` + heterogeneous clean-room review)
 - `install.ps1`, `install.sh`
@@ -44,7 +44,7 @@ Use these principles to guide judgment. They require no separate checklist, repo
 - `.github/workflows/sanitize-gate.yml`, `.github/workflows/release.yml`, `.githooks/*`
 
 ## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in SAME round)
-- `install.ps1` / `install.sh` / `scripts/hc-*.{ps1,sh,py}` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
+- `install.ps1` / `install.sh` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
 - `skills/caliper/**` / `roles/*.md` / `herdr-templates/*.md` -> `README.md`, `README.en.md`, `docs/USAGE.md`, `CHANGELOG.md`
 - `VERSION` bump -> `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`) + annotated Git tag `vX.Y.Z`
 

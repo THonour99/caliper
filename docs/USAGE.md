@@ -9,7 +9,7 @@
 | Herdr Core 和 `hc` | 用 `hc ls`、`hc --skill` 核对当前核心与原生用法。 |
 | Codex CLI | 运行 `codex-*` 模板。Windows 需要能找到 `sh.exe`，例如 Git for Windows 的 `Git\usr\bin`。 |
 | Antigravity、Claude Code、Grok | 按本机订阅、可用工具和项目复核要求选择。只用 Codex 可以选 `gpt-only`。 |
-| Git 和 Python | Bash 派工辅助脚本用 Python 3 解析回执。隔离副本需 Git 与 Python 3.8+。直接在原目录施工不要求 Git。 |
+| Git | 可选。并发写隔离（`git worktree`）和差异审查需要 Git；普通原地施工不要求 Git。 |
 
 现有仓库可以直接开始，无需生成 `.caliper/` 或 `AGENTS.md`。主控优先读取项目现有指引，核对当前构建目标、源码和配置。工程有专用 Skill 时先确认工作窗口能访问它。没有共享路径时，传递必要的操作说明和输入即可。
 
@@ -31,15 +31,15 @@
 
 Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
 
-**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v1.4.0` 为例）：
+**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.0.0` 为例）：
 
 ```powershell
-$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.ps1
-& ([scriptblock]::Create($installer)) -Ref v1.4.0
+$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.0.0/install.ps1
+& ([scriptblock]::Create($installer)) -Ref v2.0.0
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.sh | CALIPER_REF=v1.4.0 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.0.0/install.sh | CALIPER_REF=v2.0.0 bash
 ```
 
 以下集成均可选，启用后重新打开对应会话。
@@ -80,13 +80,13 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.sh |
 ./install.sh --reconfigure --profile gpt-only --no-fast
 ```
 
-**关闭模板的 Fast 参数**。`-DisableFast`、`--no-fast` 或环境变量 `CALIPER_FAST=0` 会移除受管 Codex 模板中的 `-c service_tier=priority`。安装器不会写入 Standard 覆盖值，也不会改动 `~/.codex/config.toml`。如果个人配置仍指定 `service_tier = "priority"`，会话仍可能使用 Fast。可用 `-CodexMainModel` / `--codex-main-model` 和 `-CodexSearchModel` / `--codex-search-model` 分别指定主模型与调研模型。
+**关闭模板的 Fast 参数或继承本机默认模型**。`-DisableFast`、`--no-fast` 或环境变量 `CALIPER_FAST=0` 会移除受管 Codex 模板中的 `-c service_tier=priority`（不会改动 `~/.codex/config.toml`）。可用 `-CodexMainModel` / `--codex-main-model` 和 `-CodexSearchModel` / `--codex-search-model` 分别指定主模型与调研模型；传入 `default` 时会省略 `-m`，直接继承本机 `~/.codex/config.toml` 的默认模型。
 
 ### 2.3 原地升级与卸载
 
 重跑同一安装器会读取 `.kit-config`。需要重新选择时使用 `-Reconfigure` / `--reconfigure`。首次升级先核对模板目录和安装器提示。`.caliper-templates.sha256` 用于识别受管模板。对保留下来的自定义文件，先比较角色正文、模型和启动权限，再决定是否自行迁移。同名旧文件仍可能被 Herdr 调用。
 
-启用 Antigravity 白名单时会迁移已知的旧版 Git 宽泛规则并保留自定义规则。Git 仅对固定查询添加普通 `command` 权限，例如 `git status --short` 和 `git diff --stat`。切换到 `gpt-only` 后不会主动修改 `.gemini`，原先的设置可能继续有效。旧版丢失授权偏好时，可明确选择 `-SetupAgyAllowHc` 或 `--setup-agy-allow-hc`。安装器会尝试回滚可捕获的失败，恢复失败时保留提示中的备份。
+启用 Antigravity 白名单时会迁移旧版 Git 宽泛规则及已退役的包装脚本放行规则，保留用户自定义规则，并为受管 `hc` 规则补齐 `put` 与 `keep`。升级同时会自动清理旧版 `~/.agents/skills/caliper/scripts/` 目录。Git 仅对固定查询添加普通 `command` 权限，例如 `git status --short` 和 `git diff --stat`。切换到 `gpt-only` 后不会主动修改 `.gemini`，原先的设置可能继续有效。旧版丢失授权偏好时，可明确选择 `-SetupAgyAllowHc` 或 `--setup-agy-allow-hc`。安装器会尝试回滚可捕获的失败，恢复失败时保留提示中的备份。
 
 ```powershell
 .\install.ps1 -Uninstall
@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.sh |
 2. 在项目目录的 Herdr 会话启动主控。Codex 使用 `codex --no-daemon` 保留 `HC_TERMINAL_ID`。使用 Antigravity 时可启动 `agy`。
 3. 让主控执行“用 codex-search 只读核实本仓库的构建与测试入口，给出源码位置”。确认出现子窗并检查实际返回的命令和依据。模板列表只能证明发现模板，该测试也只覆盖调研链路。
 
-可按需参考[通用起步模板](../skills/caliper/references/ledger-and-agents-template.md)、[嵌入式](../examples/AGENTS.embedded.example.md)和 [Web 项目](../examples/AGENTS.webapp.example.md)的规则示例。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
+可按需参考[通用与嵌入式起步模板](../skills/caliper/references/agents-templates.md)、[嵌入式示例](../examples/AGENTS.embedded.example.md)和 [Web 项目示例](../examples/AGENTS.webapp.example.md)。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
 
 ## 4. 选择协作方式
 
@@ -115,36 +115,33 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.4.0/install.sh |
 | 有实质风险或项目要求独立审查 | 在带只读工具限制的新上下文检查候选版本、未跟踪文件和调用路径。 |
 | 需要独立复现实验 | 给 `codex-verify` 明确的目标、命令、输入、预期和可写产物范围。该模板有工作区写权限，不能用于仅允许只读的审查。 |
 
-按需查看[九项工程方法](../skills/caliper/references/playbooks.md)、[分工依据](../skills/caliper/references/delegation.md)和[交接简报](../skills/caliper/references/context.md)。对照实验见[同一基线的三组样本](../benchmarks/README.md)。
+按需查看[工程方法](../skills/caliper/references/methods.md)、[分工与跨机](../skills/caliper/references/delegation.md)和[任务简报](../skills/caliper/references/briefs.md)。对照实验见[同一基线的三组样本](../benchmarks/README.md)。
 
-### 派工和续发回执
+### 原生派工、回执与文件传递
 
-从 Caliper 仓库运行以下示例。三条命令分别适用于启动、尚在执行和上一轮结束后的时刻。先查看上一条回执再决定下一步。
-
-```powershell
-.\scripts\hc-spawn.ps1 -Name fix -Cwd $PWD.Path -Template codex-impl -Prompt '修复交接摘要计数并验证'
-.\scripts\hc-send.ps1 -Guide -Target fix -Message '同时覆盖空列表'
-.\scripts\hc-send.ps1 -Wait -Target fix -Message '复查并列出验证结果'
-```
+Caliper 直接使用 Herdr 原生 `hc` 原语，不再额外包装 `hc-spawn` / `hc-send` / `hc-handoff` / `hc-scope`：
 
 ```bash
-./scripts/hc-spawn.sh fix "$PWD" codex-impl '修复交接摘要计数并验证'
-./scripts/hc-send.sh --guide fix '同时覆盖空列表'
-./scripts/hc-send.sh --wait fix '复查并列出验证结果'
+# 1. 启动后台子窗并传入角色标签（hc 自动包裹 <hc from="..." reach="hc send ...">）
+hc run --bg --json --name fix --cwd "$PWD" --label caliper.role=impl --label caliper.tier=medium codex-impl "修复交接计数并跑对应回归"
+
+# 2. 传递长简报或跨机简报（落盘在目标终端专属目录，只读沙箱也可读取）
+hc put --json fix /path/to/brief.md
+hc send --json fix "Read <returned-path> and execute the brief."
+
+# 3. 进行中纠偏 / 上一轮结束后续发 / 等待全部子窗
+hc send --json --if working fix "同时覆盖空列表"
+hc send --json --wait fix "复查并列出验证结果"
+hc wait --children all
+
+# 4. 慢构建或长测试放进后台终端，不阻塞主控收消息
+hc run --bg --rm --no-notify --name tests -- pytest
+hc wait --children any
 ```
 
-- `hc-spawn` 用 `hc run --bg` 发送首条任务，通过多个 `--label` 同时传入 `caliper.role` 和 `caliper.tier`。有文件清单时增加 `caliper.whitelist`，写出简报文件时增加 `caliper.brief`。用 `hc get fix --json` 可以查看实际标签。
-- 超过 300 字符或含换行的消息默认写入简报。只读任务或远端无法访问本地简报时，用 `--no-spill` / `-NoSpill` 内联。Windows 输入停留在提示框时先用 `hc read fix` 检查现场，脚本不会轮询或补按回车。
-- 同窗由一个主控派新任务。`hc-send` 预检发现 `working` 就拒发，`idle` 用 `--if idle` 原子检查。`hc 0.1.23` 不支持 `--if done`，已完成窗口预检后直接发送，多人同时派工仍可能串入另一轮。
-- `--guide` 用 `hc send --if working`，可收到 `started:false`。检查最终成果是否落实补充要求。引导与 `--wait` 互斥。用户改变需求时更新受影响的分工和验收依据，保留无关进度。
-- `--wait` 使用 `hc send --wait` 并输出原生等待对象。多个子窗用 `hc wait --children all`。一次调用只等待一次。`message` 时先接收消息，`timeout` 时重新评估，`not_started` 时先查看窗口。窗口 `blocked` 时处理具体阻碍。
-- 脚本判定阻塞或未送达返回 9，条件不符、未确认或等待提前结束返回 10，窗口退出返回 11。原生命令的非零返回码直接透传。
-
-### 工作目录与交接
-
-默认在原目录工作。`--whitelist` / `-Whitelist` 是逗号分隔的相对路径，传入提示和标签，不强制限制写入。显式 `--isolate --whitelist` / `-Isolate -Whitelist` 才准备独立副本。副本不含 Git 历史和忽略的依赖。保留标准错误里的 `CALIPER_SCOPE`，子窗退出后按[检查与回写步骤](../skills/caliper/references/playbooks.md#3-scoped-writes)操作。准备失败不会转到原目录施工。
-
-换主控时可用 `hc-handoff` 补充 Git 和子窗信息。有主控 ID 时按直属子窗筛选。没有 ID 时仅纳入工作目录与当前目录或本库隔离副本匹配的子窗，跳过目录未知的窗口。最多列出 15 条 Git 状态记录，`(+N more)` 表示仍有省略。交接时写明当前任务、决策、改动归属和未验证项，新主控先核实现场再继续。只读任务直接在对话中交接。
+- **检查 `first_message` 回执**：若返回 `sent: false` 或 `status: blocked`（例如权限/信任弹窗），先 `hc read <t>` 查看现场，切勿盲目补回车或用 `--force`。在 Windows ConPTY + Codex TUI 下，若 `sent: true` 但 `started: false` 且未阻塞，先 `hc read <t>` 确认文本停在 `›` 输入框后补发**一次** `hc keys <t> enter` 提交，不要重发全文。
+- **跨机协作**：通过 `hc machine ls` 查看远端主机，直接用 `hc run --bg --on <box>`、`hc exec --on <box>`、`hc file read|edit --on <box>` 和 `hc put <box/t> <file>` 在远端执行。
+- **并发写隔离与交接**：默认在原目录工作；确实存在并发写冲突时，使用 Git 原生 `git worktree add --detach ../wt-fix HEAD` 隔离，核对 `git status --short`（含新增未跟踪文件）与差异并在主目录集成验证后，再授权用 `git worktree remove --force` 清理。换主控时用 `git status --short` + `hc ls --table` 整理交接摘要，可选通过 `herdr-app do tab.new --name resume --folder "$PWD" --argv '["agy"]' --task "..."` 开启新主控标签。
 
 ## 5. Herdr 子会话与分屏
 

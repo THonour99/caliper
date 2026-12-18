@@ -424,14 +424,16 @@ try {
         Save-InstallItem $legacySkillDst -Tree
         Write-Host "  [MIGRATE] Removed legacy skill 'hc-multi-model-dev' ($prevVersion) -> installing 'caliper' ($kitVersion)." -ForegroundColor Cyan
     } elseif ($isUpgrade) {
-        Write-Host "  [UPGRADE] Updating caliper ($prevVersion -> $kitVersion) with clean references/scripts sync." -ForegroundColor Cyan
+        Write-Host "  [UPGRADE] Updating caliper ($prevVersion -> $kitVersion) with clean references sync." -ForegroundColor Cyan
     }
 
     # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
-    foreach ($sub in @('references', 'scripts')) {
-        $subPath = Join-Path $skillDst $sub
-        Save-InstallItem $subPath -Tree
-        New-InstallDirectory $subPath
+    $refsDst = Join-Path $skillDst 'references'
+    Save-InstallItem $refsDst -Tree
+    New-InstallDirectory $refsDst
+    $staleScriptsDst = Join-Path $skillDst 'scripts'
+    if (Test-Path -LiteralPath $staleScriptsDst) {
+        Save-InstallItem $staleScriptsDst -Tree
     }
     New-InstallDirectory $tplDst
 
@@ -442,14 +444,6 @@ try {
         New-InstallDirectory ([IO.Path]::GetDirectoryName($target))
         Save-InstallItem $target
         [IO.File]::Copy($refFile.FullName, $target)
-    }
-    foreach ($helperName in @('hc-spawn.ps1', 'hc-spawn.sh', 'hc-send.ps1', 'hc-send.sh', 'hc-handoff.ps1', 'hc-handoff.sh', 'hc-scope.py')) {
-        $srcHelper = Join-Path $kitRoot ("scripts\$helperName")
-        if (Test-Path $srcHelper) {
-            $target = Join-Path $skillDst ("scripts\$helperName")
-            Save-InstallItem $target
-            [IO.File]::Copy($srcHelper, $target)
-        }
     }
 
     $skillText = Get-Content -Path (Join-Path $skillSrc 'SKILL.md') -Raw -Encoding UTF8
@@ -500,7 +494,11 @@ try {
         }
         if ($file.StartsWith('codex-')) {
             $model = if ($file -eq 'codex-search.md') { $CodexSearchModel } else { $CodexMainModel }
-            $content = $content.Replace('gpt-6.3-astra', $model)
+            if ($model -eq 'default') {
+                $content = $content.Replace(' -m gpt-6.3-astra', '').Replace('gpt-6.3-astra', 'default')
+            } else {
+                $content = $content.Replace('gpt-6.3-astra', $model)
+            }
             if ($model -eq 'gpt-6.2-sol') {
                 $content = $content -creplace '(model_reasoning_effort=|, )(medium|high)\b', '${1}low'
             }
@@ -623,7 +621,7 @@ try {
             if (-not $wantAllow) {
                 Write-Host "  Antigravity allowlist option adds minimal cross-project rules for:" -ForegroundColor DarkGray
                 Write-Host "    - hc collaboration subcommands (excludes 'hc server' and 'hc exec')" -ForegroundColor DarkGray
-                Write-Host "    - hc-spawn/hc-send/hc-handoff scripts and read-only git queries (excludes add/commit/push)" -ForegroundColor DarkGray
+                Write-Host "    - read-only git queries (excludes add/commit/push)" -ForegroundColor DarkGray
                 $ansAllow = Read-Host "  Add minimal hc + read-only git allowlist to Antigravity settings.json? [Y/n]"
                 $wantAllow = [string]::IsNullOrWhiteSpace($ansAllow) -or ($ansAllow.Trim() -match '^[Yy]')
             }
@@ -694,12 +692,13 @@ if (wantAllow) {
     "unsandboxed(git worktree list)"
   ]);
   const patterns = [
-    "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
-    "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?(hc-spawn|hc-send|hc-handoff)\\.ps1[\"']?(\\s+[^;&|]+)?$",
+    "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|put|keep|templates|events)(\\s+.*)?$",
   ];
+  const oldHc = "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$";
+  const oldWrap = "^((&\\s*)?|pwsh(\\s+-NoProfile)?\\s+-File\\s+)[\"']?([^\"'\\s]*[\\\\/])?(hc-spawn|hc-send|hc-handoff)\\.ps1[\"']?(\\s+[^;&|]+)?$";
   // Migrate both exact variants emitted by the Node and Python installers.
   const oldGit = "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'[^']+'))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$";
-  for (const p of [oldGit, oldGit.replace(/"/g, "\\\"")]) {
+  for (const p of [oldHc, oldWrap, oldWrap.replace(/"/g, "\\\""), oldGit, oldGit.replace(/"/g, "\\\"")]) {
     legacyRules.add(`command(regex:${p})`);
     legacyRules.add(`unsandboxed(regex:${p})`);
   }
@@ -785,11 +784,12 @@ if want_allow:
         "unsandboxed(git worktree list)",
     }
     patterns = [
-        r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
-        r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?(hc-spawn|hc-send|hc-handoff)\.ps1[\"']?(\s+[^;&|]+)?$",
+        r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|put|keep|templates|events)(\s+.*)?$",
     ]
+    old_hc = r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$"
+    old_wrap = r"^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)[\"']?([^\"'\s]*[\\/])?(hc-spawn|hc-send|hc-handoff)\.ps1[\"']?(\s+[^;&|]+)?$"
     old_git = r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'[^']+'))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$"
-    for p in (old_git, old_git.replace(r"\"", "\"")):
+    for p in (old_hc, old_wrap, old_wrap.replace(r"\"", "\""), old_git, old_git.replace(r"\"", "\"")):
         legacy_rules.update((f"command(regex:{p})", f"unsandboxed(regex:{p})"))
     legacy_rules.add("command(regex:^git (status( --short)?|diff( --stat| --name-only)?|log -1|rev-parse (HEAD|--short HEAD)|branch --show-current|tag --list|worktree list)$)")
     git_query = "^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? (status( (--short|-s|-sb|--porcelain|--branch))*|diff( (--stat|--name-only|--name-status|--cached|--staged|--no-color|-U[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|log( (--oneline|--decorate|--stat|--graph|--no-merges|-n [0-9]+|-[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|show( (--stat|--name-only|--name-status|--oneline|--no-patch|-s|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|blame( (-L [0-9,+-]+|--line-porcelain|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|rev-parse( (--short|--abbrev-ref|--show-toplevel|--git-dir|--absolute-git-dir|--is-inside-work-tree|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|branch( (--show-current|--list|-a|--all|-v|-vv))*|tag( (--list|-l))*|ls-files( (-s|--stage|-m|-o|--exclude-standard|--|[A-Za-z0-9_./*?][A-Za-z0-9_./*?@-]*))*|worktree list( --porcelain)?)$"
@@ -866,7 +866,7 @@ print(", ".join(changed))
                 'prefix_rule(',
                 '    pattern = [',
                 "        [$hcList],",
-                '        ["ls", "get", "read", "wait", "send", "keys", "interrupt", "run", "kill", "rm", "label", "templates", "events"],',
+                '        ["ls", "get", "read", "wait", "send", "keys", "interrupt", "run", "kill", "rm", "label", "put", "keep", "templates", "events"],',
                 '    ],',
                 '    decision = "allow",',
                 '    justification = "Allow Herdr multi-pane collaboration subcommands outside sandbox (excludes server/exec/file).",',

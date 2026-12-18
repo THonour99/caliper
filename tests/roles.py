@@ -78,7 +78,7 @@ def bootstrap():
             'source ../install.sh --yes')]
     case.env.update(SOURCE_ARCHIVE=str(archive), CALIPER_REF='v1.2.3')
     assert b'[Bootstrap]' in run(command=command)
-    assert (case.skill / 'references/methods/review.md').is_file()
+    assert (case.skill / 'references/methods.md').is_file()
 
 
 def exercise():
@@ -118,6 +118,13 @@ def exercise():
     assert not (case.tpl / 'agy-hydrogen-review.md').exists()
     assert 'model_reasoning_effort=low' in (case.tpl / 'codex-verify.md').read_text(encoding='utf-8')
     assert 'codex-review-high' not in (case.skill / 'SKILL.md').read_text(encoding='utf-8').split('## Local Machine')[-1]
+    # Verify 'default' model omits -m so Codex inherits ~/.codex/config.toml.
+    env.update(CALIPER_MAIN_MODEL='default', CALIPER_SEARCH_MODEL='default')
+    run()
+    for name in ('codex-impl', 'codex-search', 'codex-verify'):
+        txt = (case.tpl / (name + '.md')).read_text(encoding='utf-8')
+        assert ' -m ' not in txt.split('\ncommand: ')[1].splitlines()[0], name
+        assert '(default,' in txt, name
     run('-Uninstall' if case.ps else '--uninstall')
     assert agents.read_text(encoding='utf-8') == 'personal\n'
     assert set(case.tpl.iterdir()) == {edited, other}

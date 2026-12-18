@@ -7,11 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-18
+
 ### 中文说明 (Chinese)
-- 移除内置的 `herdr-ui/` 只读协作面板、`scripts/hc-report.py`、配套 UI 安装选项（`-InstallHerdrUI` / `-NoHerdrUI`、`--install-herdr-ui` / `--no-herdr-ui`）以及相关测试与文档引用，使仓库聚焦于终端多模型协作本身。
+- **破坏性精简**：退役重复包装原生 `hc` 与 Git 的辅助脚本（`hc-spawn.{ps1,sh}`、`hc-send.{ps1,sh}`、`hc-handoff.{ps1,sh}`、`hc-scope.py`）以及内置 `herdr-ui/` 只读面板、`scripts/hc-report.py` 与 UI 安装选项（`-InstallHerdrUI` / `-NoHerdrUI`、`--install-herdr-ui` / `--no-herdr-ui`），全面回归 Herdr 原生 `hc run/send/put/wait`、`herdr-app do tab.new` 与 Git 原生 `git worktree`。
+- **原生协作与角色增强**：全部 5 份共享角色说明（`roles/*.md`）补齐原生 `<hc ... reach="...">` 主动回报指引；将 `skills/caliper/references/` 从 18 份碎片文档收敛为 6 份高密度手册，补全慢命令后台卸载（`hc run --bg --rm`）、`hc put` 传简报、Windows ConPTY/Codex 停框单次回车恢复、`--on <machine>` 跨机协作与返工复盘沉淀。
+- **安装器升级**：`install.ps1` / `install.sh` 支持 `-CodexMainModel default` / `--codex-main-model default`（及调研模型 `default`）省略 `-m` 以继承本机 `~/.codex/config.toml`；升级时自动清理旧版 `scripts/` 与旧版包装脚本放行规则，并将 `put`、`keep` 加入受管 `hc` 协作白名单。
 
 ### English
-- Removed the bundled `herdr-ui/` read-only summary mods, `scripts/hc-report.py`, installer UI flags (`-InstallHerdrUI` / `-NoHerdrUI`, `--install-herdr-ui` / `--no-herdr-ui`), and related tests and documentation so the repository stays focused on terminal multi-model collaboration.
+- **Breaking simplification**: Retired redundant `hc` and Git wrapper scripts (`hc-spawn.{ps1,sh}`, `hc-send.{ps1,sh}`, `hc-handoff.{ps1,sh}`, `hc-scope.py`) alongside the bundled `herdr-ui/` read-only summary mods, `scripts/hc-report.py`, and installer UI flags (`-InstallHerdrUI` / `-NoHerdrUI`, `--install-herdr-ui` / `--no-herdr-ui`), standardizing directly on native `hc run/send/put/wait`, `herdr-app do tab.new`, and `git worktree`.
+- **Native coordination & role upgrades**: Updated all 5 shared roles (`roles/*.md`) to report results/blockers via native `<hc ... reach="...">` tags; consolidated `skills/caliper/references/` from 18 fragmented files into 6 high-density guides covering slow-command offload (`hc run --bg --rm`), `hc put` briefs, Windows ConPTY/Codex unsubmitted-paste recovery, remote `--on <machine>` workflows, and rework lessons.
+- **Installer upgrades**: Added `default` model support to `install.ps1` / `install.sh` to omit `-m` and inherit `~/.codex/config.toml`; upgrades prune retired `scripts/` and legacy wrapper allowlist rules while adding `put` and `keep` to managed `hc` rules.
 
 ## [1.4.0] - 2026-12-18
 

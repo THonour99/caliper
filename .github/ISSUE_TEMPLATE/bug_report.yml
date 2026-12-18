@@ -1,5 +1,5 @@
 name: Bug Report / 问题反馈
-description: Report a bug in installers, templates, helper scripts, or CI gates
+description: Report a bug in installers, roles, templates, skill docs, or CI gates
 labels: ["bug"]
 body:
   - type: dropdown
@@ -30,7 +30,7 @@ body:
     attributes:
       label: Tool Versions / 工具版本
       description: Output of `hc --version`, `codex --version`, and Kit version (`VERSION` or tag)
-      placeholder: "hc 0.x.x / codex 0.x.x / kit v1.0.1"
+      placeholder: "hc 0.1.23 / codex 0.179.0 / caliper v2.0.0"
   - type: textarea
     id: repro
     attributes:

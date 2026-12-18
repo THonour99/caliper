@@ -18,7 +18,7 @@ jobs:
           python3 scripts/check_release_version.py
           python3 scripts/check_release_version.py --extract-notes "$(tr -d '\r\n' < VERSION)" >/dev/null
       - name: Check shell script syntax
-        run: bash -n install.sh && bash -n scripts/hc-spawn.sh && bash -n scripts/hc-send.sh && bash -n scripts/hc-handoff.sh
+        run: bash -n install.sh
 
   unix-installer-and-scripts:
     needs: gates
@@ -29,20 +29,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check dispatch, scoped writes, handoff and installer failures
+      - name: Check installer rollback, roles and Git permissions
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
             export PATH="/bin:$PATH"
             bash --version
           fi
-          python3 tests/dispatch.py
-          python3 tests/scope.py
-          python3 tests/scope-dispatch.py
-          python3 tests/handoff.py
           python3 tests/install-rollback.py
           python3 tests/roles.py
           python3 tests/git-permissions.py
-      - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall) and helper scripts
+      - name: Test install.sh (gemini-gpt, idempotency, gpt-only, uninstall)
         run: |
           set -euo pipefail
           WORK_TMP="$(mktemp -d)"
@@ -125,11 +121,8 @@ jobs:
           test -f "$HOME_A/.agents/skills/caliper/SKILL.md"
           test -f "$HOME_A/.agents/skills/caliper/.kit-version"
           test ! -f "$HOME_A/.agents/skills/caliper/references/deprecated-old.md"
-          test ! -f "$HOME_A/.agents/skills/caliper/scripts/old-helper.sh"
+          test ! -d "$HOME_A/.agents/skills/caliper/scripts"
           test -f "$HOME_A/.config/herdr-core/templates/agy-hydrogen-review.md"
-          test -x "$HOME_A/.agents/skills/caliper/scripts/hc-spawn.sh"
-          test -x "$HOME_A/.agents/skills/caliper/scripts/hc-send.sh"
-          test -x "$HOME_A/.agents/skills/caliper/scripts/hc-handoff.sh"
           test -f "$HOME_A/.gemini/antigravity-cli/settings.json.bak"
           python3 -c '
           import json, sys
@@ -137,7 +130,7 @@ jobs:
           allow = cfg["permissions"]["allow"]
           assert "command(my-custom-tool --version)" in allow, "Custom rule lost"
           assert "command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))" not in allow, "Legacy rule not pruned"
-          assert len(allow) == 6, f"Expected 1 custom + 5 anchored rules, got {len(allow)}: {allow}"
+          assert len(allow) == 4, f"Expected 1 custom + 3 anchored rules, got {len(allow)}: {allow}"
           ' "$HOME_A/.gemini/antigravity-cli/settings.json"
           printf 'orphan2\n' > "$HOME_A/.agents/skills/caliper/references/orphan2.md"
           HOME="$HOME_A" ./install.sh --profile gemini-gpt --yes --setup-agy-title --setup-agy-allow-hc
@@ -167,24 +160,6 @@ jobs:
           test ! -f "$HOME_B/.codex/rules/caliper.rules"
           ! grep -q '<!-- caliper:start -->' "$HOME_B/.codex/AGENTS.md"
           grep -q '# personal codex rule' "$HOME_B/.codex/AGENTS.md"
-
-          # 3. Test hc-spawn.sh (workspace .git spill), hc-send.sh (fallback TMPDIR spill + stuck exit 10), and hc-handoff.sh
-          LONG_PROMPT="$(printf 'line1\nline2\n%.0s' {1..40})"
-          TMPDIR="$WORK" ./scripts/hc-spawn.sh test-pane "$PWD" codex-search "$LONG_PROMPT" >/dev/null
-          ls "$PWD/.git/caliper-briefs"/brief-test-pane-*.md >/dev/null
-          TMPDIR="$WORK" ./scripts/hc-send.sh --wait t99 "$LONG_PROMPT" >/dev/null
-          ls "$WORK/hc-spawn-briefs"/msg-t99-*.md >/dev/null
-
-          set +e
-          TMPDIR="$WORK" MOCK_HC_MODE=stuck ./scripts/hc-spawn.sh stuck-pane "$PWD" codex-search "hi" >/dev/null 2>&1
-          RC_STUCK=$?
-          set -e
-          test "$RC_STUCK" -eq 10
-
-          HO_OUT="$WORK/handoff.md"
-          HC_TERMINAL_ID=t1 ./scripts/hc-handoff.sh --cwd "$PWD" --objective "CI test" --next "Verify" --out "$HO_OUT" >/dev/null
-          grep -q "Session Handoff" "$HO_OUT"
-          grep -q "t9(worker:working)" "$HO_OUT"
           echo "ALL UNIX MATRIX TESTS PASSED"
 
   windows-installer-and-scripts:
@@ -192,17 +167,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check Bash and PowerShell dispatch
-        shell: bash
-        run: python tests/dispatch.py
-      - name: Check scoped writes and dispatch
-        shell: bash
-        run: |
-          python tests/scope.py
-          python tests/scope-dispatch.py
-      - name: Check handoff
-        shell: bash
-        run: python tests/handoff.py
       - name: Check installer rollback
         shell: bash
         run: python tests/install-rollback.py
@@ -212,20 +176,18 @@ jobs:
       - name: Check Git permissions
         shell: bash
         run: python tests/git-permissions.py
-      - name: Parse all .ps1 files under Windows PowerShell 5.1
+      - name: Parse install.ps1 under Windows PowerShell 5.1
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($f in @('install.ps1', 'scripts\hc-spawn.ps1', 'scripts\hc-send.ps1', 'scripts\hc-handoff.ps1')) {
-            $e = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$e)
-            if ($e.Count -gt 0) {
-              Write-Error "PS 5.1 parse failed for ${f}: $($e | Out-String)"
-              exit 1
-            }
+          $e = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'install.ps1').Path, [ref]$null, [ref]$e)
+          if ($e.Count -gt 0) {
+            Write-Error "PS 5.1 parse failed for install.ps1: $($e | Out-String)"
+            exit 1
           }
           Write-Host "PS 5.1 AST parse OK"
-      - name: Test install.ps1 and helper scripts under Windows PowerShell 5.1
+      - name: Test install.ps1 under Windows PowerShell 5.1
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -288,7 +250,8 @@ jobs:
             if (-not $cfgA.title.enabled) { throw "Missing title hook" }
             if ($cfgA.permissions.allow -notcontains 'command(my-custom-tool --version)') { throw "User custom allow rule lost" }
             if ($cfgA.permissions.allow -contains 'command(regex:hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events))') { throw "Legacy kit rule not pruned" }
-            if ($cfgA.permissions.allow.Count -ne 6) { throw "Expected 1 custom + 5 anchored rules, got $($cfgA.permissions.allow.Count)" }
+            if ($cfgA.permissions.allow.Count -ne 4) { throw "Expected 1 custom + 3 anchored rules, got $($cfgA.permissions.allow.Count)" }
+            if (Test-Path (Join-Path $skillA 'scripts')) { throw "Stale scripts dir was not cleaned" }
             if (-not (Test-Path (Join-Path $agyA 'settings.json.bak'))) { throw "Missing .bak" }
             & .\install.ps1 -Profile gpt-only -NonInteractive
             if (Test-Path (Join-Path $tplA 'agy-hydrogen-review.md')) { throw "gpt-only did not clean agy-hydrogen-review.md" }
@@ -319,25 +282,6 @@ jobs:
             $agentsAfter = Get-Content (Join-Path $homeB '.codex\AGENTS.md') -Raw -Encoding UTF8
             if ($agentsAfter -match '<!-- caliper:start -->') { throw "Uninstall left caliper block in Codex AGENTS.md" }
             if ($agentsAfter -notmatch '# personal codex rule') { throw "Uninstall wiped personal Codex rule" }
-
-            # 3. hc-spawn.ps1 (workspace .git spill), hc-send.ps1 (spill + stuck exit 10), hc-handoff.ps1
-            $longPrompt = ("line1`nline2`n" * 40)
-            & .\scripts\hc-spawn.ps1 -Name 'ci-win' -Cwd $PWD.Path -Template 'codex-search' -Prompt $longPrompt | Out-Null
-            if (-not (Get-ChildItem (Join-Path $PWD.Path '.git\caliper-briefs') -Filter 'brief-ci-win-*.md' -ErrorAction SilentlyContinue)) { throw "hc-spawn did not spill to .git/caliper-briefs" }
-            & .\scripts\hc-send.ps1 -Target 't99' -Message $longPrompt -Wait | Out-Null
-
-            $env:MOCK_HC_MODE = 'stuck'
-            $p1 = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\scripts\hc-spawn.ps1','-Name','ci-stuck','-Cwd',$PWD.Path,'-Template','codex-search','-Prompt','hi' -Wait -PassThru -NoNewWindow
-            if ($p1.ExitCode -ne 10) { throw "Expected hc-spawn stuck exit 10, got $($p1.ExitCode)" }
-            $p2 = Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\scripts\hc-send.ps1','-Target','t99','-Message','hi' -Wait -PassThru -NoNewWindow
-            if ($p2.ExitCode -ne 10) { throw "Expected hc-send stuck exit 10, got $($p2.ExitCode)" }
-            Remove-Item Env:MOCK_HC_MODE -ErrorAction SilentlyContinue
-
-            $env:HC_TERMINAL_ID = 't1'
-            $hoOut = Join-Path $work 'handoff.md'
-            & .\scripts\hc-handoff.ps1 -Cwd $PWD.Path -Objective 'Win CI' -NextAction 'Done' -OutFile $hoOut | Out-Null
-            $hoTxt = Get-Content $hoOut -Raw -Encoding UTF8
-            if ($hoTxt -notmatch 't9\(worker:working\)') { throw "hc-handoff missing mock pane" }
             Write-Host "ALL WINDOWS CI TESTS PASSED"
           } finally {
             $env:USERPROFILE = $origHome; $env:APPDATA = $origApp

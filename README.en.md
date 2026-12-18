@@ -21,20 +21,21 @@ Start with one coordinator. Bring in other panes to investigate, implement, revi
 
 ## Features
 
-Herdr runs terminals, delivers messages, tracks status and waits for results. Caliper gives the coordinator [instructions](skills/caliper/SKILL.md), [role templates](herdr-templates/) and [helper scripts](scripts/) to follow project rules, divide the work and report what changed, what was checked and what remains uncertain.
+Herdr runs terminals, delivers messages, transfers files, executes across machines and waits for results. Caliper provides [coordinator instructions](skills/caliper/SKILL.md), [shared roles](roles/) and [role templates](herdr-templates/) without wrapping `hc`, so the coordinator uses native Herdr primitives directly and reports what changed, what was checked and what remains uncertain.
 
 | When you need to… | The coordinator can… |
 |---|---|
 | Fix a typo | Make the edit directly and follow the project's checks. |
 | Change a shared interface | Ask one pane to trace callers and another to check compatibility independently. |
 | Add a constraint mid-task | Tell the active engineer that B must never retry and add B's request count to the acceptance criteria. |
-| Edit two modules in parallel | Assign files to each worker and create isolated copies when needed. |
+| Edit two modules in parallel | Assign files to each worker and isolate overlapping writes with native `git worktree`. |
+| Run slow builds or work on another machine | Offload slow commands with `hc run --bg --rm`, or dispatch remotely via `--on <machine>` and `hc put`. |
 | Resolve conflicting answers | Find and run the smallest test that distinguishes the two predictions. |
-| Switch coordinators mid-task | Capture Git state and the active child panes that can be linked to the task. |
+| Switch coordinators mid-task | Capture Git state and `hc ls`, then resume in a fresh tab with `herdr-app do tab.new`. |
 
 ## Quick start
 
-Install **Herdr Core, `hc` and Codex CLI**. On Windows, Git for Windows provides the required `sh.exe`. Bash dispatch helpers use Python 3. [Prerequisites](docs/USAGE.md#1-环境准备)
+Install **Herdr Core, `hc` and Codex CLI**. On Windows, Git for Windows provides the required `sh.exe`. [Prerequisites](docs/USAGE.md#1-环境准备)
 
 ### 1. Install
 
@@ -100,35 +101,20 @@ Pick only the roles the task needs. For the retry example, each role answers a d
 | [Reviewer](roles/reviewer.md) | Could any other path cause B to retry? | Trigger conditions and code references |
 | [Verifier](roles/verifier.md) | How many requests did each module send? | Reproduction steps, observed counts and coverage gaps |
 
-> Workers edit in place by default. `--whitelist` communicates scope. Pair it with `--isolate` to create a copy. `codex-verify` can write authorized build and temporary files. Choose a read-only template for strictly read-only work. [Working directories and handoffs](docs/USAGE.md#工作目录与交接)
+> Workers edit in place by default. Use native `git worktree` when two writers genuinely contend on files. `codex-verify` can write authorized build and temporary files. Choose a read-only template for strictly read-only work. [Native dispatch and handoffs](docs/USAGE.md#原生派工回执与文件传递)
 
 ## Engineering evidence
 
-Caliper once included a pane from another project in a handoff. The fix depends on whether the coordinator ID is available.
+Every role template is composed at install time from [shared roles](roles/) and [launch templates](herdr-templates/), and verified automatically for sandbox flags, model overrides (including `default` to inherit local CLI config), legacy migration, installer rollback and read-only Git permissions.
 
-<details>
-<summary><b>Reproduce the regression · Why does the answer change from t9 to t7?</b></summary>
-
-The test places `t9` in an isolated copy of this repository and `t8` in another repository. Pane `t7` has no known working directory and lists `other-project` as its parent.
-
-| Input | Keep | Reason |
-|---|---|---|
-| Coordinator ID unavailable | `t9` | Only its directory ties it to this repository. |
-| Coordinator ID is `other-project` | `t7` | The parent ID establishes ownership directly. |
-
-With Git, Bash and Python 3 installed, run this from the repository root. Use `python3` on Unix if needed.
+Run these checks locally from the repository root without live terminals or network access:
 
 ```bash
-python tests/handoff.py
+python scripts/check_kit_integrity.py
+python tests/roles.py
+python tests/install-rollback.py
+python tests/git-permissions.py
 ```
-
-The [regression test](tests/handoff.py) supplies a simulated pane list to the actual [Bash script](scripts/hc-handoff.sh). On Windows it also checks the [PowerShell script](scripts/hc-handoff.ps1).
-
-![Two Herdr terminals running the handoff regression and template check. Both exit with code 0.](docs/assets/checks.en.gif)
-
-<sub>Animation recreated from two Windows `hc run` outputs, including the [template check](scripts/check_kit_integrity.py).</sub>
-
-</details>
 
 When does collaboration pay off? Try [12 engineering scenarios](benchmarks/cases.md) across [three comparison groups](benchmarks/README.md). Compare elapsed time, human interventions, missed defects and false positives.
 
@@ -137,8 +123,8 @@ When does collaboration pay off? Try [12 engineering scenarios](benchmarks/cases
 | Goal | Start here |
 |---|---|
 | Manage your installation | [Configuration and version pinning](docs/USAGE.md#2-安装切换与升级) · [Upgrades and removal](docs/USAGE.md#23-原地升级与卸载) |
-| Try it on a project | [Firmware example](examples/AGENTS.embedded.example.md) · [Web example](examples/AGENTS.webapp.example.md) · [Sample tasks](docs/USAGE.md#7-直接给主控的任务示例) |
-| Explore coordinator instructions | [Delegation](skills/caliper/references/delegation.md) · [Context](skills/caliper/references/context.md) · [Steering](skills/caliper/references/collaboration.md) · [Verification](skills/caliper/references/verification.md) |
+| Try it on a project | [AGENTS.md starter templates](skills/caliper/references/agents-templates.md) · [Firmware example](examples/AGENTS.embedded.example.md) · [Web example](examples/AGENTS.webapp.example.md) · [Sample tasks](docs/USAGE.md#7-直接给主控的任务示例) |
+| Explore coordinator instructions | [Delegation & remote](skills/caliper/references/delegation.md) · [Native coordination](skills/caliper/references/collaboration.md) · [Briefs](skills/caliper/references/briefs.md) · [Methods](skills/caliper/references/methods.md) · [Verification](skills/caliper/references/verification.md) |
 | Contribute | [Guide](CONTRIBUTING.md) · [Repository rules](AGENTS.md) · [Tests](tests/) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) |
 
 ## On the back of the caliper

@@ -22,9 +22,15 @@ def verify():
     settings = case.agy / 'settings.json'
     settings.parent.mkdir(parents=True)
     personal = 'command(git log -2)'
+    old_hc = r'''^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$'''
+    old_wrap = (
+        r'''^((&\s*)?|pwsh(\s+-NoProfile)?\s+-File\s+)["']?([^"'\s]*[\\/])?(hc-spawn|hc-send|hc-handoff)\.ps1["']?(\s+[^;&|]+)?$'''
+        if ps else
+        r'''^(bash\s+)?["']?([^"'\s]*/)?(hc-spawn|hc-send|hc-handoff)\.sh["']?(\s+[^;&|]+)?$'''
+    )
     # The Python backend escaped double quotes differently in its persisted rule.
     legacy = [f'{kind}(regex:{pattern})' for kind in ('command', 'unsandboxed')
-              for pattern in (old, old.replace('"', r'\"'))]
+              for pattern in (old, old.replace('"', r'\"'), old_hc, old_wrap, old_wrap.replace('"', r'\"'))]
     settings.write_text(json.dumps({'permissions': {'allow': [personal] + legacy}}), encoding='utf-8')
     case.skill.mkdir(parents=True)
     prefs = case.skill / '.kit-config'
@@ -43,7 +49,10 @@ def verify():
     assert allow.count(personal) == 1 and not set(legacy).intersection(allow), allow
     assert not any(r.startswith('unsandboxed(regex:^git') for r in allow), allow
     queries = [r[len('command(regex:'):-1] for r in allow if r.startswith('command(regex:^git')]
-    assert len(queries) == 1 and len(set(allow)) == len(allow) == 6, allow
+    assert len(queries) == 1 and len(set(allow)) == len(allow) == 4, allow
+    hc_rules = [r for r in allow if '^hc ' in r]
+    assert len(hc_rules) == 2 and all('|put|keep|' in r for r in hc_rules), hc_rules
+    assert not any('hc-spawn' in r for r in allow), allow
     assert [r for r in allow if 'git' in r.lower()] == [personal, f'command(regex:{queries[0]})']
     expected = (
         '^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? '
@@ -63,7 +72,7 @@ def verify():
     for args in ('status', 'status -s', 'status --short', 'diff --stat', 'diff -- src/a.c', 'diff HEAD~1..HEAD',
                  'log -n 5 --oneline --decorate', 'show --stat HEAD', 'blame -L 1,20 README.md',
                  '-C repo status --short', 'branch --show-current', 'branch --list', 'tag --list',
-                 'ls-files -s scripts/hc-spawn.sh', 'worktree list'):
+                 'ls-files -s install.sh', 'worktree list'):
         assert check('git ' + args), args
     for args in ('branch new', 'branch -D topic', 'branch -m new', 'tag v1', 'tag -d v1',
                  'log --output=file', 'diff --ext-diff', 'status; echo x', 'status\nwhoami',

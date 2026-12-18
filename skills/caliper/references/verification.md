@@ -1,10 +1,19 @@
-# Acceptance and evidence
+# Acceptance, evidence and lessons
 
-Use when a claim depends on actual behavior. For a read-only analysis, limit claims to observed sources and identify what requires execution. A passed review cannot establish runtime behavior.
+Use whenever a claim depends on actual behavior. For a read-only analysis, limit claims to observed sources and state what still requires execution. A passed code review never establishes runtime behavior.
 
-1. Express the expected outcome at the user's entry point. Determine which target, configuration and inputs exercise it. Reuse project verification instructions and inspect what the command really runs.
-2. Check the candidate that will be delivered, including relevant staged, unstaged and new files. For interacting changes test the combination. For a defect, show the same input fails on the baseline and succeeds on the candidate when practical. Avoid resetting the user's working tree to obtain a baseline.
-3. Match the evidence to the claim. A simulated transport proves argument routing. A real terminal proves delivery. An agent's work product shows whether guidance was followed. For firmware, distinguish host tests, target compile/link and board behavior. Only run authorized checks.
-4. Reuse fresh, inspectable evidence for unchanged parts. Recheck affected claims after changes to code, configuration or acceptance. If the project requires lead-run gates, run them. Record the command, target, outcome, exit code and relevant counts or measurements. Missing tools and skipped checks are `UNVERIFIED` with a reason.
+## Verify the integrated candidate
 
-Stop when each required outcome has direct evidence or a clearly identified gap. A failed requirement stays open. Report remaining decisions concisely. Use the [verification brief](brief-verifier.md) for a separate validator when it adds independence or access.
+1. Express the expected outcome at the user's entry point. Confirm which target, configuration and inputs actually exercise it, and inspect what the project's verification command really runs.
+2. Check the exact candidate to be delivered, including staged, unstaged and untracked files. For interacting changes, test the combination. For a bug fix, demonstrate failure on baseline and pass on candidate when practical without resetting the user's working tree.
+3. Match evidence to the claim: a mocked check proves argument routing, a real terminal proves delivery, and an agent's output proves whether guidance took effect. For firmware, report host tests, target compile/link and on-board/HIL behavior separately. Run only authorized checks.
+4. Reuse fresh evidence for unchanged parts; recheck everything affected by later edits. Report the command, target, raw exit code, key counts/measurements and any `UNVERIFIED` items with reasons.
+
+## Capture lessons from rework
+
+When rework, a missed edge case or a cross-model disagreement exposes a recurring trap, convert it into durable protection instead of leaving it in chat history:
+- Prefer adding the smallest regression test that would have caught the defect.
+- If it is a project-specific constraint or build/hardware rule, propose a one-line invariant for the project's `AGENTS.md` (with user approval).
+- Never modify global Caliper rules without explicit authorization.
+
+Stop when every required outcome has direct evidence or a clearly identified gap. Use the [verification brief](briefs.md#independent-verification) when a separate validator adds independence or environment access.

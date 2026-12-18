@@ -530,15 +530,16 @@ if [[ -f "$SKILL_DST/SKILL.md" || -d "$LEGACY_SKILL_DST" ]]; then
     tx_save "$LEGACY_SKILL_DST" tree
     echo "  [MIGRATE] Removed legacy skill 'hc-multi-model-dev' ($PREV_VERSION) -> installing 'caliper' ($KIT_VERSION)."
   else
-    echo "  [UPGRADE] Updating caliper ($PREV_VERSION -> $KIT_VERSION) with clean references/scripts sync."
+    echo "  [UPGRADE] Updating caliper ($PREV_VERSION -> $KIT_VERSION) with clean references sync."
   fi
 fi
 
 # Clean kit-managed subdirectories so deleted/renamed files from older versions never linger
-for sub in references scripts; do
-  tx_save "$SKILL_DST/$sub" tree
-  tx_mkdir "$SKILL_DST/$sub"
-done
+tx_save "$SKILL_DST/references" tree
+tx_mkdir "$SKILL_DST/references"
+if [[ -e "$SKILL_DST/scripts" || -L "$SKILL_DST/scripts" ]]; then
+  tx_save "$SKILL_DST/scripts" tree
+fi
 tx_mkdir "$TPL_DST"
 copy_references() {
   local src dst
@@ -558,13 +559,6 @@ copy_references() {
 }
 [[ -d $SKILL_SRC/references ]] || { echo '[ERROR] Missing references' >&2; exit 1; }
 copy_references "$SKILL_SRC/references" "$SKILL_DST/references"
-for helper in hc-spawn.ps1 hc-spawn.sh hc-send.ps1 hc-send.sh hc-handoff.ps1 hc-handoff.sh hc-scope.py; do
-  if [[ -f "$KIT_ROOT/scripts/$helper" ]]; then
-    tx_save "$SKILL_DST/scripts/$helper"
-    cp -f "$KIT_ROOT/scripts/$helper" "$SKILL_DST/scripts/$helper"
-    [[ "$helper" == *.sh ]] && chmod +x "$SKILL_DST/scripts/$helper"
-  fi
-done
 
 case "$SELECTED" in
   grok|claude) EXTRA="$SELECTED-review.md" ;;
@@ -591,7 +585,12 @@ render_template() {
       if (seen) exit 1
       if ($0==marker) { seen=1; next }
       if (model!="") {
-        gsub(/gpt-6\.3-astra/, model)
+        if (model=="default") {
+          sub(/ -m gpt-6\.3-astra/, "")
+          gsub(/gpt-6\.3-astra/, "default")
+        } else {
+          gsub(/gpt-6\.3-astra/, model)
+        }
         if (model=="gpt-6.2-sol") {
           sub(/model_reasoning_effort=(medium|high)/, "model_reasoning_effort=low")
           sub(/, (medium|high)/, ", low")
@@ -683,7 +682,7 @@ if [[ "$HAS_AGY" -eq 1 && "$SELECTED" != "gpt-only" ]]; then
     if [[ "$WANT_ALLOW" -eq 0 ]]; then
       echo "  Antigravity allowlist option adds minimal cross-project rules for:"
       echo "    - hc collaboration subcommands (excludes 'hc server' and 'hc exec')"
-      echo "    - hc-spawn/hc-send/hc-handoff scripts and read-only git queries (excludes add/commit/push)"
+      echo "    - read-only git queries (excludes add/commit/push)"
       read -r -p "  Add minimal hc + read-only git allowlist to Antigravity settings.json? [Y/n]: " ANS_ALLOW </dev/tty
       [[ -z "$ANS_ALLOW" || "$ANS_ALLOW" =~ ^[Yy] ]] && WANT_ALLOW=1
     fi
@@ -742,12 +741,13 @@ if (wantAllow === "1") {
     "unsandboxed(git worktree list)"
   ]);
   const patterns = [
-    "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$",
-    "^(bash\\s+)?[\"'\'']?([^\"'\''\\s]*/)?(hc-spawn|hc-send|hc-handoff)\\.sh[\"'\'']?(\\s+[^;&|]+)?$",
+    "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|put|keep|templates|events)(\\s+.*)?$",
   ];
+  const oldHc = "^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\\s+.*)?$";
+  const oldWrap = "^(bash\\s+)?[\"'\'']?([^\"'\''\\s]*/)?(hc-spawn|hc-send|hc-handoff)\\.sh[\"'\'']?(\\s+[^;&|]+)?$";
   // Migrate both exact variants emitted by the Node and Python installers.
   const oldGit = "^git(\\s+-C\\s+(\\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\\s+list)(\\s+[^;&|]+)?$";
-  for (const p of [oldGit, oldGit.replace(/"/g, "\\\"")]) {
+  for (const p of [oldHc, oldWrap, oldWrap.replace(/"/g, "\\\""), oldGit, oldGit.replace(/"/g, "\\\"")]) {
     legacyRules.add(`command(regex:${p})`);
     legacyRules.add(`unsandboxed(regex:${p})`);
   }
@@ -822,11 +822,12 @@ if want_allow:
         "unsandboxed(git worktree list)",
     }
     patterns = [
-        r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$",
-        r"^(bash\s+)?[\"'\'']?([^\"'\''\s]*/)?(hc-spawn|hc-send|hc-handoff)\.sh[\"'\'']?(\s+[^;&|]+)?$",
+        r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|put|keep|templates|events)(\s+.*)?$",
     ]
+    old_hc = r"^hc (ls|get|read|wait|send|keys|interrupt|run|kill|rm|label|templates|events)(\s+.*)?$"
+    old_wrap = r"^(bash\s+)?[\"'\'']?([^\"'\''\s]*/)?(hc-spawn|hc-send|hc-handoff)\.sh[\"'\'']?(\s+[^;&|]+)?$"
     old_git = r"^git(\s+-C\s+(\S+|\"[^\"]+\"|'\''[^'\'']+'\''))?\s+(status|diff|log|show|branch|rev-parse|describe|merge-base|ls-files|ls-tree|cat-file|blame|tag|worktree\s+list)(\s+[^;&|]+)?$"
-    for p in (old_git, old_git.replace(r"\"", "\"")):
+    for p in (old_hc, old_wrap, old_wrap.replace(r"\"", "\""), old_git, old_git.replace(r"\"", "\"")):
         legacy_rules.update((f"command(regex:{p})", f"unsandboxed(regex:{p})"))
     legacy_rules.add("command(regex:^git (status( --short)?|diff( --stat| --name-only)?|log -1|rev-parse (HEAD|--short HEAD)|branch --show-current|tag --list|worktree list)$)")
     git_query = "^git( -C [A-Za-z0-9_./:~@][A-Za-z0-9_./:~@-]*)? (status( (--short|-s|-sb|--porcelain|--branch))*|diff( (--stat|--name-only|--name-status|--cached|--staged|--no-color|-U[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|log( (--oneline|--decorate|--stat|--graph|--no-merges|-n [0-9]+|-[0-9]+|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|show( (--stat|--name-only|--name-status|--oneline|--no-patch|-s|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|blame( (-L [0-9,+-]+|--line-porcelain|--|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|rev-parse( (--short|--abbrev-ref|--show-toplevel|--git-dir|--absolute-git-dir|--is-inside-work-tree|[A-Za-z0-9_./:~^@][A-Za-z0-9_./:~^@-]*))*|branch( (--show-current|--list|-a|--all|-v|-vv))*|tag( (--list|-l))*|ls-files( (-s|--stage|-m|-o|--exclude-standard|--|[A-Za-z0-9_./*?][A-Za-z0-9_./*?@-]*))*|worktree list( --porcelain)?)$"
@@ -892,7 +893,7 @@ if [[ "$HAS_CODEX" -eq 1 && ( "$SELECTED" == "gpt-only" || "$WANT_CODEX_ALLOW" -
 prefix_rule(
     pattern = [
         [$HC_LIST],
-        ["ls", "get", "read", "wait", "send", "keys", "interrupt", "run", "kill", "rm", "label", "templates", "events"],
+        ["ls", "get", "read", "wait", "send", "keys", "interrupt", "run", "kill", "rm", "label", "put", "keep", "templates", "events"],
     ],
     decision = "allow",
     justification = "Allow Herdr multi-pane collaboration subcommands outside sandbox (excludes server/exec/file).",

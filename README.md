@@ -21,20 +21,21 @@
 
 ## 核心能力
 
-Herdr 负责启动终端、传递消息、跟踪状态和等待结果。Caliper 提供[主控协作指引](skills/caliper/SKILL.md)、[角色模板](herdr-templates/)和[辅助脚本](scripts/)，让主控能按项目规则分工，最后向你说明改了什么、怎么验证、还有哪些风险。
+Herdr 负责启动终端、传递消息、传输文件、跨机执行和等待结果。Caliper 提供[主控协作指引](skills/caliper/SKILL.md)、[共享角色](roles/)和[模板预设](herdr-templates/)，不重复包装 `hc` 命令，让主控直接用 Herdr 原生原语按项目规则分工，最后向你说明改了什么、怎么验证、还有哪些风险。
 
 | 开发中遇到的问题 | 主控如何处理 |
 |---|---|
 | 只改一行拼写，也要开五个窗口吗？ | 可以直接改，按项目要求检查结果。 |
 | 改公共接口，怕漏掉调用方 | 请调研窗口找出调用位置，让审查窗口独立核对兼容性。 |
 | 开发到一半才知道 B 不能重发 | 把新约束发给正在工作的窗口，并把 B 的发送次数补进验收条件。 |
-| 两个模块要同时修改 | 先分清文件归属，需要时为各自的修改创建隔离副本。 |
+| 两个模块要同时修改 | 先分清文件归属，需要隔离时用原生 `git worktree` 开独立副本。 |
+| 慢编译或跨机验证不想卡住主控 | 用 `hc run --bg --rm` 卸载慢任务，或用 `--on <machine>` / `hc put` 跨机协同。 |
 | 两个模型对结果意见相反 | 找出能区分两种结论的最小用例，运行后核对实际结果。 |
-| 任务还没结束，需要换主控窗口 | 用交接脚本记录 Git 状态和能确认归属的活跃子窗。 |
+| 任务还没结束，需要换主控窗口 | 用 `git status` 和 `hc ls` 整理交接摘要，可选通过 `herdr-app do tab.new` 开新主控。 |
 
 ## 快速开始
 
-准备 **Herdr Core、`hc` 和 Codex CLI**。Windows 还需 `sh.exe`，可随 Git for Windows 安装。Bash 派工辅助脚本需要 Python 3。[环境要求](docs/USAGE.md#1-环境准备)
+准备 **Herdr Core、`hc` 和 Codex CLI**。Windows 还需 `sh.exe`，可随 Git for Windows 安装。[环境要求](docs/USAGE.md#1-环境准备)
 
 ### 1. 安装
 
@@ -99,35 +100,20 @@ flowchart TD
 | [审查](roles/reviewer.md) | B 还有其他路径会触发重试吗？ | 触发条件与代码依据 |
 | [验证](roles/verifier.md) | 首次超时后，两个模块各发了几次？ | 复现命令、实测次数和未覆盖场景 |
 
-> 默认在原目录工作。`--whitelist` 只传达修改范围，搭配 `--isolate` 才会创建副本。`codex-verify` 可以写入获准的构建产物和临时文件。严格只读时请选择只读模板。[工作目录与交接](docs/USAGE.md#工作目录与交接)
+> 默认在原目录工作。需要并发写隔离时直接使用 Git 原生 `git worktree`。`codex-verify` 可以写入获准的构建产物和临时文件。严格只读时请选择只读模板。[原生派工与交接](docs/USAGE.md#原生派工回执与文件传递)
 
 ## 工程实践与验证
 
-Caliper 曾在交接摘要中误收另一个项目的子窗。修复的关键在于，主控 ID 是否已知，会改变判断窗口归属的依据。
+Caliper 的每个角色模板都由[共享角色说明](roles/)和[启动模板](herdr-templates/)在安装时自动合成，并通过自动化回归校验权限边界、模型替换（含 `default` 继承本机配置）、旧版迁移、回滚与防越权规则。
 
-<details>
-<summary><b>复现交接回归 · 同一组窗口，为什么答案从 t9 变成 t7？</b></summary>
-
-测试中，`t9` 在本仓库的隔离副本里，`t8` 在另一仓库，`t7` 的工作目录未知，父窗口是 `other-project`。
-
-| 输入 | 摘要应保留 | 判断依据 |
-|---|---|---|
-| 拿不到主控 ID | `t9` | 只有它的工作目录能确认属于本仓库 |
-| 主控 ID 为 `other-project` | `t7` | 父窗口 ID 直接确认归属 |
-
-准备 Git、Bash 和 Python 3，在仓库根目录运行下面的命令。Unix 可用 `python3`。
+在仓库根目录运行下面的检查，无需真实终端或网络即可验证：
 
 ```bash
-python tests/handoff.py
+python scripts/check_kit_integrity.py
+python tests/roles.py
+python tests/install-rollback.py
+python tests/git-permissions.py
 ```
-
-[回归测试](tests/handoff.py)用模拟窗口列表调用实际的 [Bash 脚本](scripts/hc-handoff.sh)，Windows 上还会检查 [PowerShell 脚本](scripts/hc-handoff.ps1)。
-
-![两个 Herdr 终端分别运行交接回归和模板检查，退出码均为 0](docs/assets/checks.gif)
-
-<sub>动图根据 Windows 上两次 `hc run` 的输出重排，其中一项为[模板检查](scripts/check_kit_integrity.py)。</sub>
-
-</details>
 
 想知道协作是否值得？用 [12 道工程题](benchmarks/cases.md)做[三组对照](benchmarks/README.md)，比较耗时、人工干预次数、漏报和误报。
 
@@ -136,8 +122,8 @@ python tests/handoff.py
 | 你想做什么 | 从这里开始 |
 |---|---|
 | 管理安装 | [配置与固定版本](docs/USAGE.md#2-安装切换与升级) · [升级与卸载](docs/USAGE.md#23-原地升级与卸载) |
-| 在自己的项目里试用 | [嵌入式示例](examples/AGENTS.embedded.example.md) · [Web 示例](examples/AGENTS.webapp.example.md) · [任务示例](docs/USAGE.md#7-直接给主控的任务示例) |
-| 了解主控如何工作 | [分工](skills/caliper/references/delegation.md) · [传递上下文](skills/caliper/references/context.md) · [中途调整](skills/caliper/references/collaboration.md) · [验收](skills/caliper/references/verification.md) |
+| 在自己的项目里试用 | [项目规则起步模板](skills/caliper/references/agents-templates.md) · [嵌入式示例](examples/AGENTS.embedded.example.md) · [Web 示例](examples/AGENTS.webapp.example.md) · [任务示例](docs/USAGE.md#7-直接给主控的任务示例) |
+| 了解主控如何工作 | [分工与跨机](skills/caliper/references/delegation.md) · [原生协作](skills/caliper/references/collaboration.md) · [简报格式](skills/caliper/references/briefs.md) · [工程方法](skills/caliper/references/methods.md) · [验收与复盘](skills/caliper/references/verification.md) |
 | 参与开发 | [贡献指南](CONTRIBUTING.md) · [仓库规则](AGENTS.md) · [回归测试](tests/) · [变更记录](CHANGELOG.md) · [MIT 许可证](LICENSE) |
 
 ## 卡尺的背面

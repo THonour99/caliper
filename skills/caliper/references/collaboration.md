@@ -1,24 +1,75 @@
-# Coordinating live work
+# Native Herdr coordination
 
-## Send once
+Use native `hc` and `herdr-app` commands directly (`hc --skill` / `herdr-app --skill` are authoritative).
 
-Use the template and working directory verified for this task. For instance, from a Herdr lead in the target repository, after checking the search template exists:
+## 1. Launch and verify delivery
+
+Check `hc templates` first, then start each agent interactively in the background with explicit name, working directory and labels:
 
 ```sh
-hc run --bg --name callers --cwd "$PWD" codex-search "Trace callers of parseConfig in the enabled build. Read only. Return paths and gaps. Report with hc send $HC_TERMINAL_ID when done or stuck."
+hc run --bg --json --name callers --cwd "$PWD" \
+  --label caliper.role=search --label caliper.tier=low \
+  codex-search "Trace callers of parseConfig in the enabled build. Read only. Return paths and gaps."
 ```
 
-Check `first_message.sent`. A sent prompt can still be waiting to start. Inspect uncertain delivery with `hc read callers` before deciding what to do. A blocked dialog needs a decision. Avoid forced input, simulated Enter and automatic replay. A long local brief can use `hc-spawn` or `hc-send` when writes are allowed. A remote worker needs accessible inputs or inline text (`--no-spill` / `-NoSpill`).
+- `hc` automatically wraps messages from a parent terminal in `<hc from="$HC_TERMINAL_ID" reach="hc send $HC_TERMINAL_ID when done or stuck">...</hc>`.
+- Inspect `first_message` in the JSON receipt:
+  - `sent: false` or `status: blocked`: **never** press Enter blindly or use `--force`. Run `hc read <t>` to see the dialog (e.g. a trust or permission prompt) and handle or escalate it to the user.
+  - `sent: true, started: false` while `state: live` and not `blocked` (common on Windows ConPTY with Codex TUI paste handling): inspect with `hc read <t>`. If the prompt is sitting unsubmitted at Codex's `›` input box, send **one** `hc keys <t> enter` to submit it. Never blindly resend the full prompt.
 
-## Steer and collect
+## 2. Long or remote briefs (`hc put`)
 
-Keep one dispatcher per pane. While it works, send the delta with `hc send --if working callers "Include plugin callers in the enabled build"`. If the condition fails, check the result first. After a turn ends, use `hc send --wait callers "Check the plugin registry as well"` only for remaining work. The helpers expose `--guide` / `-Guide` and `--wait` / `-Wait` separately. Verify incorporation from the result. A send receipt only shows delivery information.
+For long, multi-line or cross-machine briefs, put the file beside the target terminal instead of writing into `.git/`:
 
-Do unrelated work, then call `hc wait callers` or `hc wait --children all` once per tool call. On `message`, end the call to receive the report. On `timeout`, reassess progress and wait again in a later call if needed. On `not_started`, inspect the pane. Read the actual answer using the report or `hc read`. Treat child reports as evidence within scope. Retire only your own finished panes after collecting results.
+```sh
+hc put --json <t> /path/to/brief.md   # returns {"path":"..."} accessible on <t>'s machine
+hc send --json <t> "Read <returned-path> and execute the brief."
+```
 
-## Adapt and reconcile
+Even `codex --sandbox read-only` can read files delivered by `hc put` on its machine. For a first-turn brief that must stay read-only without extra files, keep the task concise inline in `hc run`.
 
-- When a requirement changes, identify affected owners, obsolete assumptions and checks. Guide those still working. Preserve useful results and avoid duplicate assignments. Reassign unfinished work only once ownership has moved.
-- For partial or blocked work, isolate the missing dependency. Ask the original owner a precise follow-up, use another available capability, or disclose a genuine gap. Continue independent parts. Preserve edits before ending obsolete work.
-- Combine compatible results, eliminate duplicates and revisit disagreements against the same version, configuration and observed behavior. Prefer the smallest discriminating check. A vote cannot settle a technical fact. Ask the user only about unresolved choices they own.
-- Check every required part against the updated goal. Integrate shared changes once and verify the combined behavior. A missing report leaves that part unverified.
+## 3. Slow commands, steering and waiting
+
+- **Do not block yourself on slow builds, tests or CI watches**: run them in a background `hc` terminal so you stay reachable for child reports and can do parallel work:
+  ```sh
+  hc run --bg --rm --no-notify --name tests -- cargo test
+  hc wait --children any   # or hc wait tests
+  ```
+- **Steer an active turn**: `hc send --json --if working <t> "<delta constraint>"`. Check the result rather than assuming incorporation from the send receipt.
+- **Assign follow-up after a turn ends**: `hc send --json --wait <t> "<follow-up>"` (keep one dispatcher per pane).
+- **Wait once per tool call**: use `hc wait --children all` (wait for every helper) or `hc wait --children any` (next event). Never loop `hc wait` inside one shell call.
+  - On `reason: message`, end the tool call so the `<hc from="...">` report arrives in your next turn.
+  - On `reason: timeout`, reassess progress and wait again in a new call if needed.
+  - On `not_started` or `blocked`, run `hc read <t>` first.
+- Clean up only terminals you started once results are collected: `hc kill <t> && hc rm <t>`.
+
+## 4. Parallel write isolation (`git worktree`)
+
+Workers edit in place by default. When two writers genuinely contend on overlapping files or build artifacts in a Git repo, isolate the second writer with native `git worktree` (preserves full Git history and tests):
+
+```sh
+git worktree add --detach ../repo-wt-fix HEAD
+hc run --bg --json --name fix --cwd ../repo-wt-fix codex-impl "<task>"
+# After inspecting status, tracked diffs and any untracked new files:
+git -C ../repo-wt-fix status --short
+git -C ../repo-wt-fix diff > fix.patch && git apply --check fix.patch && git apply fix.patch
+# Copy any reviewed new untracked files and verify in main checkout.
+# Only after confirming all wanted edits are integrated (and authorized to discard the scratch copy):
+git worktree remove --force ../repo-wt-fix
+```
+
+Never let two writers edit the same file concurrently without clear ownership. Integrate shared changes once and test the combined result in the main checkout.
+
+## 5. Session handoff
+
+For read-only work, hand off directly in conversation. When switching coordinators mid-task on a live workspace, gather objective state with `git status --short`, `git branch --show-current`, `git rev-parse --short HEAD` and `hc ls --table`, write a concise handoff summary (see [briefs](briefs.md#handoff)), and optionally open a new coordinator tab in Herdr App:
+
+```sh
+herdr-app do tab.new --name "resume" --folder "$PWD" --argv '["agy"]' --task "Read the handoff summary at <path> and continue from Next action."
+```
+
+## 6. Adapt and reconcile
+
+- When requirements change, identify affected owners, guide those still working, preserve useful work and avoid duplicate writers.
+- For partial or blocked work, isolate the missing dependency, ask the original owner a precise follow-up or disclose the genuine gap.
+- Combine compatible findings and revisit disagreements against the same revision, configuration and observed behavior. Prefer the smallest discriminating check; a vote never settles a technical fact.
