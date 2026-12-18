@@ -27,9 +27,22 @@
 ./install.sh
 ```
 
-远程安装和各档位的依赖见[首页](../README.md)。向导检测 CLI、选择模型与 Fast 模式，安装到 `~/.agents/skills/caliper/`。`roles/` 保存通用职责，`herdr-templates/` 保存启动命令和角色标记。安装器合成独立的 Herdr 模板。不要把源模板直接复制到模板目录。运行时无需 Alma 或 pstack。
+远程安装见[快速开始](../README.md#快速开始)，各档位需要的 CLI 见下方的[选择能力](#22-选择能力)。向导检测 CLI、选择模型与 Fast 模式，安装到 `~/.agents/skills/caliper/`。`roles/` 保存通用职责，`herdr-templates/` 保存启动命令和角色标记。安装器合成独立的 Herdr 模板。不要把源模板直接复制到模板目录。运行时无需 Alma 或 pstack。
 
-Windows 安装器可以协助补充用户 PATH。以下集成均可选，启用后重新打开对应会话。
+Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
+
+**固定版本安装**时，安装脚本与下载包使用同一引用。以下以历史版本 `v1.3.0` 为例，该版本不包含后续新增的模板。
+
+```powershell
+$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.ps1
+& ([scriptblock]::Create($installer)) -Ref v1.3.0
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh | CALIPER_REF=v1.3.0 bash
+```
+
+以下集成均可选，启用后重新打开对应会话。
 
 | 用途 | PowerShell | Bash |
 |---|---|---|
@@ -50,12 +63,12 @@ Windows 安装器可以协助补充用户 PATH。以下集成均可选，启用�
 
 ### 2.2 选择能力
 
-| 档位 | 常用主控 | 可选的高风险复核路径 |
-|---|---|---|
-| `gpt-only` | Codex | `codex-review-high`，同源新上下文 |
-| `gemini-gpt` | Antigravity | `codex-review-high`，需要时由另一厂商独立核对 |
-| `claude` | Antigravity | `claude-review` |
-| `grok` | Antigravity | `grok-review` |
+| 档位 | 准备的 CLI | 常用主控 | 可选的高风险复核路径 |
+|---|---|---|---|
+| `gpt-only` | Codex | Codex | `codex-review-high`，同源新上下文 |
+| `gemini-gpt` | Antigravity（Gemini）、Codex | Antigravity | `codex-review-high`，需要时由另一厂商独立核对 |
+| `claude` | Antigravity、Codex、Claude Code | Antigravity | `claude-review` |
+| `grok` | Antigravity、Codex、Grok | Antigravity | `grok-review` |
 
 项目规定跨厂商复核时，核实实际作者与审查者。模型档位、模板名称和新窗口都不能单独证明满足要求。缺少指定能力时继续完成其他工作，明确缺口。
 

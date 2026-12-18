@@ -2,39 +2,43 @@
 
 <a href="#卡尺的背面"><img src="docs/assets/wordmark.svg" width="224" height="60" alt="Caliper"></a>
 
-在 Herdr 里，找几个模型一起修一个 Bug。
+**按需协作，凭证据交付。**
+
+为 Herdr 打造的轻量级多模型软件开发协作工具包。<br>
+一个主控就能开始，需要时再请其他窗口调研、开发、审查或验证。
 
 [![CI](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml) [![Release](https://img.shields.io/github/v/release/kovarit/caliper?label=release&color=168673)](https://github.com/kovarit/caliper/releases) [![MIT](https://img.shields.io/badge/license-MIT-486575)](LICENSE)
 
-**简体中文** · [English](README.en.md)　｜　[快速安装](#快速安装) · [猜一猜](#谁跟你去下一个窗口) · [看看界面](#在-herdr-里看进度) · [使用手册](docs/USAGE.md)
+**简体中文** · [English](README.en.md)
+
+[快速开始](#快速开始) · [核心能力](#核心能力) · [角色分工](#工作原理与角色分工) · [协作面板](#协作状态面板) · [使用手册](docs/USAGE.md)
 
 </div>
 
-![两个 Herdr 终端并行检查交接脚本与模板。模板先通过，交接测试随后通过，退出码均为 0。](docs/assets/checks.gif)
+![协作示意。A 和 B 共用发送函数，只有 A 超时后可以重试。调研定位调用方，审查指出风险，开发把重试放在 A，验证时分别统计发送次数。](docs/assets/retry.svg)
 
-[交接回归](tests/handoff.py)和[模板检查](scripts/check_kit_integrity.py)都通过了，退出码均为 `0`。
+**为什么要测 B？** 你只要求 A 超时后重试一次。若把重试写进共用的发送函数，B 也可能重复发请求。这个示例里，让两个模块各自的首次请求超时，验收时就有了两个可核对的数字——**A 共发 2 次，B 只发 1 次**。
 
-<sub>动图根据 Windows 上两个 `hc run` 终端的输出重排。交接测试使用模拟窗口列表。</sub>
+## 核心能力
 
-## 改一行代码，需要叫来五个模型吗？
+Herdr 负责启动终端、传递消息、跟踪状态和等待结果。Caliper 提供[主控协作指引](skills/caliper/SKILL.md)、[角色模板](herdr-templates/)和[辅助脚本](scripts/)，让主控能按项目规则分工，最后向你说明改了什么、怎么验证、还有哪些风险。
 
-不用。一个 Codex 就能开始。
+| 开发中遇到的问题 | 主控如何处理 |
+|---|---|
+| 只改一行拼写，也要开五个窗口吗？ | 可以直接改，按项目要求检查结果。 |
+| 改公共接口，怕漏掉调用方 | 请调研窗口找出调用位置，让审查窗口独立核对兼容性。 |
+| 开发到一半才知道 B 不能重发 | 把新约束发给正在工作的窗口，并把 B 的发送次数补进验收条件。 |
+| 两个模块要同时修改 | 先分清文件归属，需要时为各自的修改创建隔离副本。 |
+| 两个模型对结果意见相反 | 找出能区分两种结论的最小用例，运行后核对实际结果。 |
+| 任务还没结束，需要换主控窗口 | 用交接脚本记录 Git 状态和能确认归属的活跃子窗。 |
 
-Caliper 给 Herdr 里的主控提供一套[协作指引](skills/caliper/SKILL.md)和[角色模板](herdr-templates/)。改个拼写，主控直接做。动到两个模块共用的接口，就值得让一个窗口查旧调用方，另一个窗口检查兼容性。
+## 快速开始
 
-> **你**　给模块 A 加一次超时重试。
->
-> **调研**　A 和 B 共用一个发送函数。改这里，B 也会重试。
->
-> **你**　等等，B 连一次都不能多发。
->
-> **主控**　我把这条要求补给正在改代码的窗口。验收时分别数 A 和 B 的请求次数。
+准备 **Herdr Core、`hc` 和 Codex CLI**。Windows 还需 `sh.exe`，可随 Git for Windows 安装。Bash 派工辅助脚本需要 Python 3。[环境要求](docs/USAGE.md#1-环境准备)
 
-这段对话演示了[运行中引导](docs/USAGE.md#4-选择协作方式)。补充指令沿用当前任务。交付时还得检查，超时后 A 发了两次，B 仍然只发一次。
+### 1. 安装
 
-## 快速安装
-
-准备好 **Herdr Core、`hc` 和 Codex CLI**。Windows 还需 `sh.exe`，可随 Git for Windows 安装。[查看环境要求](docs/USAGE.md#1-环境准备)。
+只用 Codex 就选 **`gpt-only`**。也可以按需接入 Gemini（Antigravity）、Claude Code 或 Grok。[选择安装档位](docs/USAGE.md#22-选择能力)
 
 **Windows · PowerShell**
 
@@ -48,175 +52,101 @@ irm https://raw.githubusercontent.com/kovarit/caliper/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/main/install.sh | bash
 ```
 
-在线安装读取远端 `main`。要体验当前检出的版本，在完整仓库根目录运行 [`.\install.ps1`](install.ps1) 或 [`./install.sh`](install.sh)。安装器会将角色说明写入独立模板。
+以上命令下载并执行远端 `main` 分支的安装脚本。要使用当前检出的版本，在完整仓库根目录运行 [`.\install.ps1`](install.ps1) 或 [`./install.sh`](install.sh)。
 
-<details>
-<summary><b>只有 Codex 怎么选？能加 Claude、Gemini 或 Grok 吗？</b></summary>
+### 2. 启动主控
 
-| 档位 | 准备这些 CLI | 除 `codex-review` 外的审查模板 |
-|---|---|---|
-| `gpt-only` | Codex | `codex-review-high` |
-| `gemini-gpt` | Antigravity（Gemini）、Codex | `codex-review-high` |
-| `claude` | Antigravity、Codex、Claude Code | `claude-review` |
-| `grok` | Antigravity、Codex、Grok | `grok-review` |
+在 Herdr 中新开终端，进入你要处理的项目。运行 `hc templates`，确认列表中有 `codex-search`，再启动 Codex 并保留主控窗口 ID。
 
-只用 Codex 就选 `gpt-only`。换到这个档位会保留已有的 `.gemini` 配置。使用 Antigravity 的档位还可[选装 Hydrogen 审查](docs/USAGE.md#8-可选审查模板与项目维护)。
-
-单独开一个 Codex 窗口可以获得新上下文。项目要求跨厂商复核时，需要另一家厂商的模型实际读过这次改动。
-
-</details>
-
-### 给它第一份活
-
-在新终端运行 `hc templates`，确认能找到 `codex-search`。在 Herdr 里进入你的项目，用 `codex --no-daemon` 保留主控窗口 ID，或启动 `agy`。把下面这段发给主控。
-
-```text
-用 codex-search 只读查一下这个仓库。假如我今天只改一行代码，
-提交前最少要跑哪些检查？给出命令和依据的文件位置。先别改文件或运行测试。
+```bash
+codex --no-daemon
 ```
 
-对照调研窗口和主控给出的文件位置，看看它有没有漏掉项目自己的规则。已有 `AGENTS.md` 可以直接沿用，也可以参考[嵌入式](examples/AGENTS.embedded.example.md)和 [Web](examples/AGENTS.webapp.example.md) 示例。
+使用 Antigravity 做主控时，改用 `agy`。项目已有的 `AGENTS.md` 可以直接沿用。
 
-## 谁跟你去下一个窗口？
+### 3. 试一次只读调研
 
-这道题，Caliper 自己也答错过。
-
-你准备交接工作。两个项目都在跑，主控 ID 暂时拿不到。下面三个子窗都还活着，摘要里应该留下谁？
-
-| 窗口 | 父窗口 | 工作目录 |
-|---|---|---|
-| `t9` | `t1` | 本仓库的隔离副本 |
-| `t8` | `t1` | 另一个仓库的隔离副本 |
-| `t7` | `other-project` | 未知 |
-
-<details>
-<summary><b>第一轮 · 我猜好了，揭晓答案</b></summary>
-
-只有 **`t9`**。缺少主控 ID 时，需要根据工作目录确认归属。`t8` 走错了仓库，`t7` 没带能确认归属的线索。
-
-旧版就栽在 `t7` 身上。修复后，[Bash](scripts/hc-handoff.sh) 和 [PowerShell](scripts/hc-handoff.ps1) 都必须生成这一行。
+把这段话发给主控。
 
 ```text
-- Active hc Child Panes: t9(worker:working)
+请用 codex-search 只读检查这个仓库。提交前必须跑哪些检查？
+列出命令和依据的文件位置。没有明确规定的请标明，先别改文件或运行测试。
 ```
 
-</details>
+**成功时你会看到**一个调研子窗启动，主控随后返回检查命令和出处，或说明没有找到明确规定。挑一条对照仓库文件，就能核实答案。这一步只验证调研流程。[完整安装检查](docs/USAGE.md#3-验证安装与首次协作)
 
-<details>
-<summary><b>第二轮 · 找到了主控 ID，恰好是 <code>other-project</code>。改答案吗？</b></summary>
-
-现在只留 **`t7`**。知道主控 ID 后，脚本直接核对直属关系。即使目录未知，也能认出自己的子窗。
-
-```text
-- Active hc Child Panes: t7(worker:working)
-```
-
-在仓库根目录运行 `python tests/handoff.py` 即可复现。测试用模拟窗口列表调用实际交接脚本，还覆盖了 0、15、16、38 条 Git 变更。需要 Git、Bash 和 Python 3。Windows 同时检查 PowerShell 版，Unix 可用 `python3`。
-
-[查看测试的输入和断言](tests/handoff.py)
-
-</details>
-
-## 谁来拍板？
-
-主控负责把任务带到终点。Herdr 管理窗口、消息、状态和等待。每次要不要分工、分给谁，取决于项目要求和当前缺的证据。
+## 工作原理与角色分工
 
 ```mermaid
-flowchart LR
-    A[你的任务] --> B{主控判断}
+flowchart TD
+    A[主控读取项目规则和任务要求] --> B{需要协作吗？}
     B -->|可以独立完成| C[直接处理]
-    B -->|需要协作| D[按需选择角色]
-    C --> E[核对结果]
+    B -->|需要其他视角或并行工作| D[选择角色并传递约束]
+    C --> E{结果符合验收条件吗？}
     D --> E
-    E -->|证据有缺口| B
-    E -->|交付| F[改动与验证记录]
+    E -->|需要补查或修正| B
+    E -->|符合| F[交付改动与验证记录]
+    E -->|条件不足| G[列出未验证项和原因]
 ```
 
-<details>
-<summary><b>打开工具箱 · 五种职责，按需选用</b></summary>
+五种角色按需选用。以上面的重试需求为例，每个角色可以回答一个具体问题。
 
-| 这次缺什么 | 角色 | 常用模板 |
+| 角色 | 需要回答的问题 | 交付物 |
 |---|---|---|
-| 谁还在调用这个函数 | [调研](roles/researcher.md) | `codex-search` |
-| 新接口怎样兼容旧项目 | [架构](roles/architect.md) | `codex-arch` |
-| 实现和针对性测试 | [开发](roles/engineer.md) | `codex-impl`、`codex-impl-high` |
-| 另一双眼睛找漏网之鱼 | [审查](roles/reviewer.md) | `codex-review`、`codex-review-high` |
-| 能复跑的验收结果 | [验证](roles/verifier.md) | `codex-verify` |
+| [调研](roles/researcher.md) | 谁在调用发送函数？ | 调用位置和影响范围 |
+| [架构](roles/architect.md) | 重试逻辑放在哪一层？ | 方案与兼容性约束 |
+| [开发](roles/engineer.md) | 如何只让 A 重试？ | 代码改动和针对性测试 |
+| [审查](roles/reviewer.md) | B 还有其他路径会触发重试吗？ | 触发条件与代码依据 |
+| [验证](roles/verifier.md) | 首次超时后，两个模块各发了几次？ | 复现命令、实测次数和未覆盖场景 |
 
-默认原目录施工，并行写入先分清文件归属。`--whitelist` 约定修改范围，搭配 `--isolate` 才创建副本。`codex-verify` 允许写入获准的构建产物与临时文件，严格只读时请使用只读模板。
+> 默认在原目录工作。`--whitelist` 只传达修改范围，搭配 `--isolate` 才会创建副本。`codex-verify` 可以写入获准的构建产物和临时文件。严格只读时请选择只读模板。[工作目录与交接](docs/USAGE.md#工作目录与交接)
 
-[如何分工](skills/caliper/references/delegation.md) · [传递上下文](skills/caliper/references/context.md) · [中途调整](skills/caliper/references/collaboration.md) · [如何验收](skills/caliper/references/verification.md) · [工程方法](skills/caliper/references/playbooks.md)
+## 协作状态面板
 
-</details>
+在 Herdr App 侧栏查看当前任务、窗口分工、阻塞和最近的验收记录。点击窗口可跳转到对应终端。`done` 表示本轮已结束，判断验证是否通过还要看命令、输出和退出码。
 
-<details>
-<summary><b>如果三个模型给了三个答案呢？</b></summary>
+![Herdr App 左侧显示分页任务，右侧列出协作窗口及最近的验收报告](docs/assets/herdr.png)
 
-让它们各自给出能推翻自己结论的输入，然后跑最小的区分用例。上面的 `t7` 就是个例子。只改一个主控 ID，正确答案就变了。
+<sub>Herdr App 实拍截图，任务与测试数据为演示内容。侧栏默认关闭，终端协作可独立使用。[启用侧栏与上报结果](docs/USAGE.md#9-herdr-只读协作摘要)</sub>
 
-如果还想知道协作是否值得，这里有 [12 道工程题](benchmarks/cases.md)和[三组对照方法](benchmarks/README.md)。耗时、干预次数、漏报与误报都可以放到一起比较。
+## 工程实践与验证
 
-</details>
-
-## 在 Herdr 里看进度
-
-可选的只读侧栏显示当前任务、子窗分工、阻塞和最近一次验收记录。可以跳到窗口，也能预览文件。看到 `done` 只说明这一轮结束了，验证结果要看主控上报的命令与退出码。
+Caliper 曾在交接摘要中误收另一个项目的子窗。修复的关键在于，主控 ID 是否已知，会改变判断窗口归属的依据。
 
 <details>
-<summary><b>看看侧栏长什么样，顺便打开它</b></summary>
+<summary><b>复现交接回归 · 同一组窗口，为什么答案从 t9 变成 t7？</b></summary>
 
-![Herdr App 中的 Caliper 侧栏，左侧终端展示分页任务，右侧列出协作窗口和最近报告](docs/assets/herdr.png)
+测试中，`t9` 在本仓库的隔离副本里，`t8` 在另一仓库，`t7` 的工作目录未知，父窗口是 `other-project`。
 
-<sub>Herdr App 实拍截取。分页任务、审查和测试数字均为演示数据。窗口没有上报状态时显示「未知」。</sub>
+| 输入 | 摘要应保留 | 判断依据 |
+|---|---|---|
+| 拿不到主控 ID | `t9` | 只有它的工作目录能确认属于本仓库 |
+| 主控 ID 为 `other-project` | `t7` | 父窗口 ID 直接确认归属 |
 
-首次安装默认关闭 UI。要启用，在仓库根目录运行 `./install.sh --install-herdr-ui` 或 `.\install.ps1 -InstallHerdrUI`，再切换布局。
+准备 Git、Bash 和 Python 3，在仓库根目录运行下面的命令。Unix 可用 `python3`。
 
 ```bash
-herdr-app do layout.switch --name caliper
+python tests/handoff.py
 ```
 
-上报摘要需要 Git 和 Python 3.8+。未启用界面或未上报时，终端协作照常工作。[查看上报与关闭方式](docs/USAGE.md#9-herdr-只读协作摘要)。
+[回归测试](tests/handoff.py)用模拟窗口列表调用实际的 [Bash 脚本](scripts/hc-handoff.sh)，Windows 上还会检查 [PowerShell 脚本](scripts/hc-handoff.ps1)。
+
+![两个 Herdr 终端分别运行交接回归和模板检查，退出码均为 0](docs/assets/checks.gif)
+
+<sub>动图根据 Windows 上两次 `hc run` 的输出重排，其中一项为[模板检查](scripts/check_kit_integrity.py)。</sub>
 
 </details>
 
-<details>
-<summary><b>升级、固定版本、关闭 Fast 或卸载</b></summary>
+想知道协作是否值得？用 [12 道工程题](benchmarks/cases.md)做[三组对照](benchmarks/README.md)，比较耗时、人工干预次数、漏报和误报。
 
-重跑安装器会沿用 `.kit-config` 的选择，并保留修改过的同名模板。传入 `-Reconfigure` 或 `--reconfigure` 可重新选择。关闭 Fast 只移除受管 Codex 模板的 `-c service_tier=priority`，个人配置中的 `priority` 仍可能生效。
+## 文档与资源
 
-从本地仓库非交互安装纯 Codex 档位并关闭模板 Fast 参数。
-
-```powershell
-.\install.ps1 -Profile gpt-only -NonInteractive -DisableFast
-```
-
-```bash
-./install.sh --profile gpt-only --yes --no-fast
-```
-
-固定版本时，安装器和下载包使用同一引用。下面演示历史版本 `v1.3.0`，其中没有后来新增的模板。
-
-```powershell
-$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.ps1
-& ([scriptblock]::Create($installer)) -Ref v1.3.0
-```
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh | CALIPER_REF=v1.3.0 bash
-```
-
-卸载前如已启用 UI，先切回其他布局。运行 `.\install.ps1 -Uninstall` 或 `./install.sh --uninstall`。详见[升级与卸载](docs/USAGE.md#23-原地升级与卸载)。
-
-</details>
-
-<details>
-<summary><b>Windows 找不到 sh.exe，或消息卡在输入框里？</b></summary>
-
-运行 `.\install.ps1 -FixPath` 后重启 Herdr 以更新 PATH。消息未确认时先用 `hc read <窗口>` 看现场，避免重复派发。只读任务或远端窗口可用 `--no-spill` / `-NoSpill` 内联长消息。
-
-运行中用 `--guide` / `-Guide` 引导，上一轮结束后用 `--wait` / `-Wait` 派发并等待下一轮。详见[安装与权限选项](docs/USAGE.md#2-安装切换与升级)和[派工示例](docs/USAGE.md#4-选择协作方式)。
-
-</details>
+| 你想做什么 | 从这里开始 |
+|---|---|
+| 管理安装 | [配置与固定版本](docs/USAGE.md#2-安装切换与升级) · [升级与卸载](docs/USAGE.md#23-原地升级与卸载) |
+| 在自己的项目里试用 | [嵌入式示例](examples/AGENTS.embedded.example.md) · [Web 示例](examples/AGENTS.webapp.example.md) · [任务示例](docs/USAGE.md#7-直接给主控的任务示例) |
+| 了解主控如何工作 | [分工](skills/caliper/references/delegation.md) · [传递上下文](skills/caliper/references/context.md) · [中途调整](skills/caliper/references/collaboration.md) · [验收](skills/caliper/references/verification.md) |
+| 参与开发 | [贡献指南](CONTRIBUTING.md) · [仓库规则](AGENTS.md) · [回归测试](tests/) · [变更记录](CHANGELOG.md) · [MIT 许可证](LICENSE) |
 
 ## 卡尺的背面
 
@@ -225,5 +155,3 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v1.3.0/install.sh |
 **量程**　从改一个拼写，到几个模型一起查一个 Bug。<br>
 **最小分度**　一个能让结论改变的测试用例。<br>
 **校准方法**　把「应该修好了」换成「你可以这样复现」。
-
-[贡献指南](CONTRIBUTING.md) · [仓库规则](AGENTS.md) · [回归测试](tests/) · [变更记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
