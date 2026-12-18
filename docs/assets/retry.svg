@@ -1,61 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="432" viewBox="0 0 1200 432" role="img" aria-labelledby="title desc" lang="zh-CN">
-  <title id="title">协作案例示意｜仅 A 超时后重试一次</title>
-  <desc id="desc">调研发现 A 和 B 共用发送函数。审查指出共用层重试会影响 B，开发将重试限制在 A 的调用处。模拟首次发送超时，验收目标为 A 共发送 2 次，B 共发送 1 次。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="350" viewBox="0 0 1000 350" lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">仅 A 超时后重试一次</title>
+  <desc id="desc">A 和 B 各自首次发送超时。在共用发送函数中重试可能让 A 和 B 都发送两次。只改 A 的调用处，目标是 A 发送两次，B 发送一次。</desc>
   <defs>
-    <pattern id="scale" width="60" height="16" patternUnits="userSpaceOnUse" x="48">
-      <path d="M0 0v15M12 0v6M24 0v6M36 0v6M48 0v6" stroke="#557083" stroke-width="2"/>
-    </pattern>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="10" cy="10" r="1" fill="#324859"/>
+    <pattern id="scale" width="50" height="16" patternUnits="userSpaceOnUse">
+      <path d="M1 0v15M11 0v6M21 0v6M31 0v6M41 0v6" stroke="#547083" stroke-width="2"/>
     </pattern>
     <style>
-      text{font-family:Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;fill:#eaf2f6;font-size:22px}
-      .heading{font-size:36px;font-weight:700}
-      .label{font-size:19px;fill:#a9bfce}
-      .mint{fill:#78e6c4;font-weight:700}
-      .count{font:700 34px Consolas,monospace}
-      .trace{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+      text{font:600 26px 'PingFang SC','Microsoft YaHei',sans-serif;fill:#edf7fa}
+      .label{font-size:22px;fill:currentColor}
+      .count{font:bold 34px Arial,sans-serif;text-anchor:middle}
       @media (prefers-reduced-motion:no-preference){
-        .echo{animation:retry 5s ease-out infinite}
-        @keyframes retry{0%,60%,100%{opacity:0}68%{opacity:.55}85%{opacity:0}}
+        .first rect,.retry{transform-box:fill-box;transform-origin:left center;animation:send .65s ease-out both}
+        .first rect{animation-delay:.2s}
+        .retry{animation-delay:var(--retry)}
+        .count{animation:show .25s ease-out calc(var(--retry) + .65s) both}
       }
-      @media (prefers-reduced-motion:reduce){.echo{animation:none}}
+      @keyframes send{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+      @keyframes show{from{opacity:0}to{opacity:1}}
     </style>
+    <g id="panel">
+      <rect width="456" height="222" rx="16" fill="#1b3040" stroke="#395569" stroke-width="2"/>
+      <path d="M24 76H432" stroke="#395569" stroke-width="2"/>
+      <text x="30" y="126">A</text><text x="30" y="190">B</text>
+      <g class="first" fill="#90aebe">
+        <rect x="80" y="99" width="130" height="34" rx="6"/>
+        <rect x="80" y="163" width="130" height="34" rx="6"/>
+      </g>
+      <rect class="retry" x="220" y="99" width="130" height="34" rx="6" fill="#54dfbe"/>
+      <text class="count" x="404" y="128">2</text>
+    </g>
   </defs>
-  <rect width="1200" height="432" rx="18" fill="#14212e"/>
-  <rect x="48" width="1105" height="16" fill="url(#scale)"/>
-  <path d="M48 0v16M600 0v16M1152 0v16" stroke="#78e6c4" stroke-width="3"/>
-  <text x="48" y="58" class="label">用户需求</text>
-  <text x="46" y="106" class="heading">仅 A 超时后重试一次</text>
-  <text x="1152" y="82" class="label" text-anchor="end">协作案例 · 示意</text>
-  <path d="M48 136H1152M578 168V394" stroke="#364b5c"/>
-  <g fill="none" stroke="#78e6c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M66 224v42m0 48v42" stroke="#405968"/>
-    <circle cx="63" cy="196" r="9"/><path d="m70 203 8 8"/>
-    <path d="M52 286q14-21 28 0-14 21-28 0Z"/><circle cx="66" cy="286" r="4"/>
-    <path d="m59 366-8 8 8 8m14-16 8 8-8 8m-4-19-6 22"/>
+  <rect width="1000" height="350" rx="20" fill="#101c25"/>
+  <path d="M30 0h940v16H30z" fill="url(#scale)"/>
+  <text x="32" y="64">首次请求均超时</text>
+  <text x="966" y="64" text-anchor="end" style="fill:#b2cbd9">发送次数</text>
+  <g transform="translate(32 94)" color="#ffc38a" style="--retry:1.2s">
+    <use href="#panel"/>
+    <text x="26" y="49">共用层重试</text><text class="label" x="428" y="48" text-anchor="end">风险</text>
+    <rect class="retry" x="220" y="163" width="130" height="34" rx="6" fill="currentColor"/>
+    <text class="count" x="404" y="192" style="fill:currentColor">2</text>
   </g>
-  <text x="106" y="207" class="mint">调研</text>
-  <text x="188" y="207">A 和 B 共用发送函数</text>
-  <text x="106" y="294" class="mint">审查</text>
-  <text x="188" y="294">在共用层重试会让 B 也重试</text>
-  <text x="106" y="382" class="mint">开发</text>
-  <text x="188" y="382">仅在 A 的调用处处理重试</text>
-  <text x="622" y="192" class="mint">验收目标</text>
-  <text x="1152" y="192" class="label" text-anchor="end">模拟首次发送超时</text>
-  <rect x="680" y="220" width="360" height="160" fill="url(#grid)"/>
-  <path d="M760 220V380M940 220V380" stroke="#455e70" stroke-dasharray="3 6"/>
-  <text x="622" y="278" class="count mint">A</text>
-  <text x="622" y="366" class="count">B</text>
-  <g class="trace">
-    <path stroke="#78e6c4" d="M680 276H739V240H781V276H919V240H961V276H1040"/>
-    <path stroke="#acc5d7" d="M680 364H739V328H781V364H1040"/>
-    <path class="echo" opacity="0" stroke="#78e6c4" stroke-width="10" d="M919 276V240H961V276"/>
+  <g transform="translate(512 94)" color="#54dfbe" style="--retry:2.4s">
+    <use href="#panel"/>
+    <text x="26" y="49">只在 A 重试</text><text class="label" x="428" y="48" text-anchor="end">目标</text>
+    <text class="count" x="404" y="192" style="fill:currentColor">1</text>
   </g>
-  <text x="1109" y="278" class="count mint" text-anchor="end">2</text>
-  <text x="1109" y="366" class="count" text-anchor="end">1</text>
-  <text x="1152" y="276" class="label" text-anchor="end">次</text>
-  <text x="1152" y="364" class="label" text-anchor="end">次</text>
-  <text x="760" y="407" class="label" text-anchor="middle">首次发送</text>
-  <text x="940" y="407" class="label" text-anchor="middle">重试</text>
 </svg>

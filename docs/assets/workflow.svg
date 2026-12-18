@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="320" viewBox="0 0 1000 320" lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">从主控派工到结果回传</title>
+  <desc id="desc">主控派工后，调研与架构并行。开发完成后，审查与验证并行，结果汇总回传主控。</desc>
+  <defs>
+    <pattern id="scale" width="50" height="16" patternUnits="userSpaceOnUse">
+      <path d="M1 0v15M11 0v6M21 0v6M31 0v6M41 0v6" stroke="#547083" stroke-width="2"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#54dfbe"/>
+    </marker>
+    <style>
+      text{font:600 25px 'PingFang SC','Microsoft YaHei',sans-serif;fill:#edf7fa;text-anchor:middle}
+      rect.node{fill:#1b3040;stroke:#486575;stroke-width:2}
+      .end text{fill:#75ebce}
+      .signals{display:none}
+      @media (prefers-reduced-motion:no-preference){
+        .stage{animation:step 6s infinite var(--delay)}
+        .signals{display:inline}
+        .signals use{animation:travel 6s linear infinite var(--delay)}
+      }
+      @keyframes step{0%,15%{stroke-opacity:1}21%,96%{stroke-opacity:0}100%{stroke-opacity:1}}
+      @keyframes travel{
+        0%,5%{stroke-dashoffset:24;opacity:0}
+        7%,18%{opacity:1}
+        20%,100%{stroke-dashoffset:-100;opacity:0}
+      }
+    </style>
+    <rect id="box" width="156" height="88" rx="14" class="node"/>
+    <rect id="ring" width="156" height="88" rx="14" fill="none" stroke="#54dfbe" stroke-width="3"/>
+  </defs>
+  <rect width="1000" height="320" rx="20" fill="#101c25"/>
+  <path d="M30 0h940v16H30z" fill="url(#scale)"/>
+  <g fill="none" stroke="#527889" stroke-width="3" marker-end="url(#arrow)">
+    <g id="dispatch">
+      <path pathLength="100" d="M186 166h12q12 0 12-12v-36q0-12 12-12h9"/>
+      <path pathLength="100" d="M186 166h12q12 0 12 12v36q0 12 12 12h9"/>
+    </g>
+    <g id="merge">
+      <path pathLength="100" d="M390 106h4q12 0 12 12v36q0 12 12 12h2"/>
+      <path pathLength="100" d="M390 226h4q12 0 12-12v-36q0-12 12-12h2"/>
+    </g>
+    <g id="checks">
+      <path pathLength="100" d="M578 166h2q12 0 12-12v-36q0-12 12-12h3"/>
+      <path pathLength="100" d="M578 166h2q12 0 12 12v36q0 12 12 12h3"/>
+    </g>
+    <g id="report">
+      <path pathLength="100" d="M766 106h10q12 0 12 12v36q0 12 12 12h11"/>
+      <path pathLength="100" d="M766 226h10q12 0 12-12v-36q0-12 12-12h11"/>
+    </g>
+  </g>
+  <g class="signals" fill="none" stroke="#54dfbe" stroke-width="5" stroke-linecap="round" stroke-dasharray="24 110">
+    <use href="#dispatch" style="--delay:0s"/>
+    <use href="#merge" style="--delay:-4.8s"/>
+    <use href="#checks" style="--delay:-3.6s"/>
+    <use href="#report" style="--delay:-2.4s"/>
+  </g>
+  <g class="end" transform="translate(30 122)">
+    <use href="#box"/><text x="78" y="53">主控派工</text>
+    <use href="#ring" class="stage" style="--delay:0s"/>
+  </g>
+  <g transform="translate(234 62)">
+    <use href="#box"/><use href="#box" y="120"/>
+    <text x="78" y="53">调研</text><text x="78" y="173">架构</text>
+    <g class="stage" style="--delay:-4.8s"><use href="#ring"/><use href="#ring" y="120"/></g>
+  </g>
+  <g transform="translate(422 122)">
+    <use href="#box"/><text x="78" y="53">开发</text>
+    <use href="#ring" class="stage" style="--delay:-3.6s"/>
+  </g>
+  <g transform="translate(610 62)">
+    <use href="#box"/><use href="#box" y="120"/>
+    <text x="78" y="53">审查</text><text x="78" y="173">验证</text>
+    <g class="stage" style="--delay:-2.4s"><use href="#ring"/><use href="#ring" y="120"/></g>
+  </g>
+  <g class="end" transform="translate(814 122)">
+    <use href="#box"/><text x="78" y="53">结果回传</text>
+    <use href="#ring" class="stage" style="--delay:-1.2s"/>
+  </g>
+</svg>

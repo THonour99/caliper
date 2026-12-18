@@ -4,34 +4,30 @@
 
 **Collaborate when needed. Ship with evidence.**
 
-A lightweight toolkit for multi-model software development in Herdr.<br>
-Start with one coordinator. Bring in other panes to investigate, implement, review or verify a change.
+Caliper is a lightweight toolkit for collaborative software development in Herdr.<br>
+**You can start with Codex alone.** Choose `gpt-only` to run Codex in both the coordinator and worker panes.
 
 [![CI](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml/badge.svg)](https://github.com/kovarit/caliper/actions/workflows/sanitize-gate.yml) [![Release](https://img.shields.io/github/v/release/kovarit/caliper?label=release&color=168673)](https://github.com/kovarit/caliper/releases) [![MIT](https://img.shields.io/badge/license-MIT-486575)](LICENSE)
 
 [简体中文](README.md) · **English**
 
-[Quick start](#quick-start) · [Features](#features) · [Roles](#how-it-works) · [Handbook in Chinese](docs/USAGE.md)
+[Quick start](#quick-start) · [Features](#features) · [Roles](#how-it-works) · [FAQ](#faq) · [Handbook in Chinese](docs/USAGE.md)
 
 </div>
 
-![Illustrative workflow. A and B share a send function. A reviewer flags a risk to B, the engineer limits retries to A, and the verifier counts requests from each module.](docs/assets/retry.en.svg)
+![Example workflow. The coordinator starts research and design in parallel. After implementation, review and verification run in parallel and report back to the coordinator.](docs/assets/workflow.en.svg)
 
-**Why test B?** You asked for one retry when A times out. Putting that retry in the shared send function could make B send a duplicate request. In this example, force the first request from each module to time out. The acceptance criteria are easy to check. **A sends twice. B sends once.**
+**Example workflow**　Coordinator → parallel research and design → implementation → parallel review and verification → results back to the coordinator. The coordinator can handle simple tasks alone.
 
 ## Features
 
-Herdr runs terminals, delivers messages, transfers files, executes across machines and waits for results. Caliper provides [coordinator instructions](skills/caliper/SKILL.md), [shared roles](roles/) and [role templates](herdr-templates/) without wrapping `hc`, so the coordinator uses native Herdr primitives directly and reports what changed, what was checked and what remains uncertain.
+Herdr uses `hc` to launch terminals and exchange messages and files. Caliper supplies [coordinator instructions](skills/caliper/SKILL.md), [role descriptions](roles/) and [launch templates](herdr-templates/).
 
-| When you need to… | The coordinator can… |
-|---|---|
-| Fix a typo | Make the edit directly and follow the project's checks. |
-| Change a shared interface | Ask one pane to trace callers and another to check compatibility independently. |
-| Add a constraint mid-task | Tell the active engineer that B must never retry and add B's request count to the acceptance criteria. |
-| Edit two modules in parallel | Assign files to each worker and isolate overlapping writes with native `git worktree`. |
-| Run slow builds or work on another machine | Offload slow commands with `hc run --bg` (omit `--rm` when logs are needed), or dispatch remotely via `--on <machine>` and `hc put`. |
-| Resolve conflicting answers | Find and run the smallest test that distinguishes the two predictions. |
-| Switch coordinators mid-task | Capture Git state and `hc ls`, then resume in a fresh tab with `herdr-app do tab.new`. |
+| Task | Coordinator alone | With other panes |
+|---|---|---|
+| Change a shared API | Check the signature and known callers | A researcher traces other callers while a reviewer checks compatibility independently. |
+| Edit two modules | Edit and test each in turn | Split files between workers and isolate writes with `git worktree` if needed. |
+| Investigate an intermittent bug | Build a minimal reproduction | A reviewer traces the trigger while a verifier reproduces the bug and returns logs. |
 
 ## Quick start
 
@@ -39,7 +35,7 @@ Install **Herdr Core, `hc` and Codex CLI**. On Windows, Git for Windows provides
 
 ### 1. Install
 
-Choose **`gpt-only`** if you use Codex alone. Other [profiles](docs/USAGE.md#22-选择能力) support Gemini through Antigravity, with optional Claude Code or Grok review.
+Run the command for your platform and choose **`gpt-only`**.
 
 **Windows · PowerShell**
 
@@ -57,13 +53,13 @@ These commands download and run the installer from `main`. To use a local checko
 
 ### 2. Start the coordinator
 
-Open a fresh Herdr terminal in your project. Run `hc templates` and look for `codex-search`. Then start Codex with the coordinator's pane ID preserved.
+Open a fresh Herdr terminal in your project. Run `hc templates`, look for `codex-search`, then start the coordinator.
 
 ```bash
 codex --no-daemon
 ```
 
-For an Antigravity coordinator, run `agy` instead. You can keep your existing `AGENTS.md`.
+With `--no-daemon`, Codex inherits the terminal ID that Herdr sets in `HC_TERMINAL_ID`. You can leave it untouched.
 
 ### 3. Try a read-only task
 
@@ -75,23 +71,17 @@ before committing? Cite each command and its source file. Flag any missing
 instructions. Leave files untouched and do not run tests.
 ```
 
-**What to expect** — A research pane opens. The coordinator returns commands and source locations or reports that it found no explicit rules. Check one answer against the cited file. This exercise covers only the research workflow. [Full installation checks](docs/USAGE.md#3-验证安装与首次协作)
+A research pane opens. The coordinator returns commands and source locations or reports that it found no explicit rules. [Full installation checks](docs/USAGE.md#3-验证安装与首次协作)
+
+## Why test B?
+
+A and B share a send function. **Only A should retry once after a timeout.** Force the first request from each module to time out and count all send attempts.
+
+![Expected send counts. A shared retry gives A 2 and B 2. Retrying only in A gives A 2 and B 1.](docs/assets/retry.en.svg)
+
+**These are predictions, not measurements.** With a retry in the shared function, both modules send twice. With the retry at A’s call site, A sends twice and B sends once. Testing A alone would pass either way.
 
 ## How it works
-
-```mermaid
-flowchart TD
-    A[Coordinator reads project rules and task] --> B{Need help?}
-    B -->|Self-contained| C[Handle directly]
-    B -->|Parallel work or another perspective| D[Choose roles and share constraints]
-    C --> E{Acceptance criteria met?}
-    D --> E
-    E -->|Investigate or revise| B
-    E -->|Yes| F[Deliver changes and evidence]
-    E -->|Blocked| G[Report gaps and reasons]
-```
-
-Pick only the roles the task needs. For the retry example, each role answers a different question.
 
 | Role | Question | Deliverable |
 |---|---|---|
@@ -101,13 +91,9 @@ Pick only the roles the task needs. For the retry example, each role answers a d
 | [Reviewer](roles/reviewer.md) | Could any other path cause B to retry? | Trigger conditions and code references |
 | [Verifier](roles/verifier.md) | How many requests did each module send? | Reproduction steps, observed counts and coverage gaps |
 
-> Workers edit in place by default. Use native `git worktree` when two writers genuinely contend on files. `codex-verify` can write authorized build and temporary files. Choose a read-only template for strictly read-only work. [Native dispatch and handoffs](docs/USAGE.md#原生派工回执与文件传递)
-
 ## Engineering evidence
 
-Every role template is composed at install time from [shared roles](roles/) and [launch templates](herdr-templates/), and verified automatically for sandbox flags, model overrides (including `default` to inherit local CLI config), legacy migration, installer rollback and read-only Git permissions.
-
-Run these checks locally from the repository root without live terminals or network access:
+Run these offline checks from the repository root to verify template integrity, role permissions, installer rollback and read-only Git restrictions.
 
 ```bash
 python scripts/check_kit_integrity.py
@@ -116,7 +102,30 @@ python tests/install-rollback.py
 python tests/git-permissions.py
 ```
 
-When does collaboration pay off? Try [12 engineering scenarios](benchmarks/cases.md) across [three comparison groups](benchmarks/README.md). Compare elapsed time, human interventions, missed defects and false positives.
+Try [12 engineering scenarios](benchmarks/cases.md) across [three comparison groups](benchmarks/README.md). Compare elapsed time, human interventions, missed defects and false positives.
+
+## FAQ
+
+<details>
+<summary>Can I add other models later?</summary>
+
+Yes. Run the installer again and choose a [profile](docs/USAGE.md#22-选择能力) that supports Gemini through Antigravity, Claude Code or Grok.
+
+</details>
+
+<details>
+<summary>Can the verifier write files?</summary>
+
+`codex-verify` can write authorized build artifacts and temporary files. For read-only code inspection, use `codex-search`.
+
+</details>
+
+<details>
+<summary>What should I check before switching coordinators?</summary>
+
+Use `git status --short` and `hc ls --json` to check pending edits and pane ownership. When the old coordinator exits, child panes launched without `--outlive-parent` exit too. [Handoff instructions](docs/USAGE.md#原生派工回执与文件传递)
+
+</details>
 
 ## Documentation and resources
 

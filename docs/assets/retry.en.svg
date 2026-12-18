@@ -1,61 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="432" viewBox="0 0 1200 432" role="img" aria-labelledby="title desc" lang="en">
-  <title id="title">Illustrative collaboration example — Retry A once on timeout</title>
-  <desc id="desc">Research finds that A and B share a send function. Review flags that retries there would also affect B. The developer limits the retry to A’s call site. With a simulated timeout on the first send, the targets are two sends for A and one for B.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="350" viewBox="0 0 1000 350" lang="en" role="img" aria-labelledby="title desc">
+  <title id="title">Retry A once on timeout</title>
+  <desc id="desc">Both first requests time out. Retrying in the shared send function could make both modules send twice. With retries limited to A, the target is two sends for A and one for B.</desc>
   <defs>
-    <pattern id="scale" width="60" height="16" patternUnits="userSpaceOnUse" x="48">
-      <path d="M0 0v15M12 0v6M24 0v6M36 0v6M48 0v6" stroke="#557083" stroke-width="2"/>
-    </pattern>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="10" cy="10" r="1" fill="#324859"/>
+    <pattern id="scale" width="50" height="16" patternUnits="userSpaceOnUse">
+      <path d="M1 0v15M11 0v6M21 0v6M31 0v6M41 0v6" stroke="#547083" stroke-width="2"/>
     </pattern>
     <style>
-      text{font-family:Arial,Helvetica,sans-serif;fill:#eaf2f6;font-size:22px}
-      .heading{font-size:36px;font-weight:700}
-      .label{font-size:19px;fill:#a9bfce}
-      .mint{fill:#78e6c4;font-weight:700}
-      .count{font:700 34px Consolas,monospace}
-      .trace{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+      text{font:600 26px Arial,Helvetica,sans-serif;fill:#edf7fa}
+      .label{font-size:22px;fill:currentColor}
+      .count{font:bold 34px Arial,sans-serif;text-anchor:middle}
       @media (prefers-reduced-motion:no-preference){
-        .echo{animation:retry 5s ease-out infinite}
-        @keyframes retry{0%,60%,100%{opacity:0}68%{opacity:.55}85%{opacity:0}}
+        .first rect,.retry{transform-box:fill-box;transform-origin:left center;animation:send .65s ease-out both}
+        .first rect{animation-delay:.2s}
+        .retry{animation-delay:var(--retry)}
+        .count{animation:show .25s ease-out calc(var(--retry) + .65s) both}
       }
-      @media (prefers-reduced-motion:reduce){.echo{animation:none}}
+      @keyframes send{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+      @keyframes show{from{opacity:0}to{opacity:1}}
     </style>
+    <g id="panel">
+      <rect width="456" height="222" rx="16" fill="#1b3040" stroke="#395569" stroke-width="2"/>
+      <path d="M24 76H432" stroke="#395569" stroke-width="2"/>
+      <text x="30" y="126">A</text><text x="30" y="190">B</text>
+      <g class="first" fill="#90aebe">
+        <rect x="80" y="99" width="130" height="34" rx="6"/>
+        <rect x="80" y="163" width="130" height="34" rx="6"/>
+      </g>
+      <rect class="retry" x="220" y="99" width="130" height="34" rx="6" fill="#54dfbe"/>
+      <text class="count" x="404" y="128">2</text>
+    </g>
   </defs>
-  <rect width="1200" height="432" rx="18" fill="#14212e"/>
-  <rect x="48" width="1105" height="16" fill="url(#scale)"/>
-  <path d="M48 0v16M600 0v16M1152 0v16" stroke="#78e6c4" stroke-width="3"/>
-  <text x="48" y="58" class="label">User request</text>
-  <text x="46" y="106" class="heading">Retry only A, once, on timeout</text>
-  <text x="1152" y="82" class="label" text-anchor="end">Team workflow · Illustrative example</text>
-  <path d="M48 136H1152M600 168V394" stroke="#364b5c"/>
-  <g fill="none" stroke="#78e6c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M66 224v42m0 48v42" stroke="#405968"/>
-    <circle cx="63" cy="196" r="9"/><path d="m70 203 8 8"/>
-    <path d="M52 286q14-21 28 0-14 21-28 0Z"/><circle cx="66" cy="286" r="4"/>
-    <path d="m59 366-8 8 8 8m14-16 8 8-8 8m-4-19-6 22"/>
+  <rect width="1000" height="350" rx="20" fill="#101c25"/>
+  <path d="M30 0h940v16H30z" fill="url(#scale)"/>
+  <text x="32" y="64">Both first requests time out</text>
+  <text x="966" y="64" text-anchor="end" style="fill:#b2cbd9">Requests sent</text>
+  <g transform="translate(32 94)" color="#ffc38a" style="--retry:1.2s">
+    <use href="#panel"/>
+    <text x="26" y="49">Retry in shared code</text><text class="label" x="428" y="48" text-anchor="end">Risk</text>
+    <rect class="retry" x="220" y="163" width="130" height="34" rx="6" fill="currentColor"/>
+    <text class="count" x="404" y="192" style="fill:currentColor">2</text>
   </g>
-  <text x="102" y="206" class="mint">Research</text>
-  <text x="232" y="206">A and B share a send function.</text>
-  <text x="102" y="294" class="mint">Review</text>
-  <text x="232" y="294">A retry there would affect B too.</text>
-  <text x="102" y="382" class="mint">Developer</text>
-  <text x="232" y="382">Retry only at A’s call site.</text>
-  <text x="636" y="186" class="mint">Acceptance targets</text>
-  <text x="1152" y="186" class="label" text-anchor="end">Simulate a first-send timeout</text>
-  <rect x="680" y="220" width="340" height="160" fill="url(#grid)"/>
-  <path d="M760 220V380M940 220V380" stroke="#455e70" stroke-dasharray="3 6"/>
-  <text x="636" y="278" class="count mint">A</text>
-  <text x="636" y="366" class="count">B</text>
-  <g class="trace">
-    <path stroke="#78e6c4" d="M680 276H739V240H781V276H919V240H961V276H1020"/>
-    <path stroke="#acc5d7" d="M680 364H739V328H781V364H1020"/>
-    <path class="echo" opacity="0" stroke="#78e6c4" stroke-width="10" d="M919 276V240H961V276"/>
+  <g transform="translate(512 94)" color="#54dfbe" style="--retry:2.4s">
+    <use href="#panel"/>
+    <text x="26" y="49">Retry only in A</text><text class="label" x="428" y="48" text-anchor="end">Target</text>
+    <text class="count" x="404" y="192" style="fill:currentColor">1</text>
   </g>
-  <text x="1086" y="278" class="count mint" text-anchor="end">2</text>
-  <text x="1086" y="366" class="count" text-anchor="end">1</text>
-  <text x="1096" y="276" class="label">sends</text>
-  <text x="1096" y="364" class="label">send</text>
-  <text x="760" y="407" class="label" text-anchor="middle">First send</text>
-  <text x="940" y="407" class="label" text-anchor="middle">Retry</text>
 </svg>
