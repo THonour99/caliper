@@ -52,7 +52,7 @@ Decide <specific expensive choice> under <constraints>. Compare against <current
 Identify the assumption most likely to reverse the decision, caller impact and how to verify it. Return a recommendation and residual uncertainty.
 ```
 
-For parallel alternatives, give each participant identical inputs and compare against common criteria.
+For parallel alternatives, give each participant identical inputs and compare against common criteria. When asking for an independent proposal, give only the user's original request, necessary background, constraints and criteria, without the lead's existing proposal. Include that proposal only when asking the participant to critique it.
 
 ## Independent verification
 

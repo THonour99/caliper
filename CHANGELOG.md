@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 中文说明 (Chinese)
+- **独立方案不附主控方案**：请另一个模型独立出方案时，只给用户的原始需求、必要背景、约束和判断标准，不附主控已有的方案；请对方检查已有方案时才附上该方案。
+- **审查默认最多两轮**：第一轮找问题，第二轮检查这些问题是否修好以及修复是否引入新问题。第二轮后仍未解决的问题由主控核实并在交付时列出；只有用户明确要求时才增加轮数。风格建议仍不阻止交付。
+- **任务示例补充点名协作的说法**：使用手册第 7 节增加“让 Gemini 独立出一份方案”“让 GPT 审一下刚才的改动”等说法，并注明对应的角色和已安装的模板。其他厂商的受管模板仍只用于只读审查。
+
+### English
+- **Independent proposals omit the lead's proposal**: When another model is asked for an independent proposal, it receives only the user's original request, necessary background, constraints and criteria, not the lead's existing proposal. That proposal is included only when the model is asked to critique it.
+- **Reviews default to at most two rounds**: The first round finds issues; the second checks whether those issues were fixed and whether the fixes introduced regressions. The lead verifies any issues still unresolved after the second round and lists them at delivery. Additional rounds run only when the user explicitly requests them. Style suggestions remain non-blocking.
+- **Task examples show how to name a collaborator**: Section 7 of the usage guide adds requests such as asking Gemini for an independent proposal or asking GPT to review the latest change, mapped to the matching role and installed templates. Managed templates for other providers remain read-only review templates.
+
 ## [2.1.0] - 2026-12-18
 
 ### 中文说明 (Chinese)

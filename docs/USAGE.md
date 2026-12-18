@@ -172,6 +172,15 @@ herdr-app do terminal.park --terminal t12
 - “刚确认还要兼容旧字段，补充给正在工作的窗口。不要重复启动。”
 - “在当前版本核实编译目标、链接结果和板上行为。没有授权操作设备，板上部分单列未验证。”
 
+也可以直接点名让另一个模型参与：
+
+- “这个需求让 Gemini 独立出一份方案，先不要看我的方案。”对应架构角色。主控只传原始需求、必要背景、约束和判断标准，各方交回方案后再对照。随档位安装的架构模板只有 `codex-arch`，其他厂商的受管模板都是审查模板。
+- “这个方案让 Claude 挑挑问题。”对应架构角色，这次是检查已有方案，可以把方案一起交给对方。
+- “让 GPT 审一下刚才的改动。”对应审查角色，使用 `codex-review`，高风险改动可用 `codex-review-high`。
+- “让 Claude 或 Grok 从另一家的角度审一下。”对应审查角色，使用当前档位安装的 `claude-review` 或 `grok-review`；有 Hydrogen 权限时也可用 `agy-hydrogen-review`。
+
+审查默认最多两轮：第一轮找问题，第二轮检查这些问题是否修好、修复是否引入新问题。第二轮后仍未解决的问题由主控核实并在交付时列出；只有你明确要求时才继续增加轮数。
+
 ## 8. 可选审查模板与项目维护
 
 有 Hydrogen 访问权限且使用 Antigravity 档位时，在本地仓库运行 `./install.sh --install-hydrogen-review` 或 `.\install.ps1 -InstallHydrogenReview`。核对 `hc templates`。该模板以 `plan` 模式启动，限制 Shell，主控传入可访问的差异和必要上下文，再用 `hc read` 读取结论。

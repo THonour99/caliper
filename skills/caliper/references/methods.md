@@ -30,11 +30,11 @@ Use when independent branches save time or uncover distinct risks; keep tightly 
 
 ## Alternatives (Arena)
 
-For consequential uncertainty: give each independent read-only participant the same goal, baseline, examples and criteria (compatibility, latency, operability, migration cost). Separate facts from preferences, test the assumption most likely to reverse the choice, pick the simplest viable foundation and merge compatible strengths while preserving invariants. Never decide by vote or vendor.
+For consequential uncertainty: give each independent read-only participant the same goal, baseline, examples and criteria (compatibility, latency, operability, migration cost). For an independent proposal, share only the user's original request, necessary background, constraints and criteria, not the lead's existing proposal; include that proposal only when asking the participant to critique it. Separate facts from preferences, test the assumption most likely to reverse the choice, pick the simplest viable foundation and merge compatible strengths while preserving invariants. Never decide by vote or vendor.
 
 ## Independent review
 
-Review staged, unstaged and untracked files plus affected callers in a fresh, tool-restricted read-only context. Trace a realistic trigger to an observable impact with file:line evidence. Reserve blocking findings (P0/P1) for demonstrable defects or broken explicit requirements, and explain how to disprove each finding. Keep style and optional cleanup advisory. Re-review checks both fixes and regressions; approval covers only the inspected scope and never grants release permission.
+Review staged, unstaged and untracked files plus affected callers in a fresh, tool-restricted read-only context. Trace a realistic trigger to an observable impact with file:line evidence. Reserve blocking findings (P0/P1) for demonstrable defects or broken explicit requirements, and explain how to disprove each finding. Keep style and optional cleanup advisory. Default to at most two review rounds unless the user explicitly requests more. The first round finds issues; the second checks whether those issues were fixed and whether the fixes introduced regressions. The lead verifies any issues still unresolved after the second round and lists them at delivery. Approval covers only the inspected scope and never grants release permission.
 
 ## Measuring an improvement
 

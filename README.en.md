@@ -107,6 +107,8 @@ Once the change is ready, review and verification can run in parallel on **the s
 
 **What if B sends twice?** The coordinator confirms the trigger and arranges a fix. The team then reviews the affected paths and tests both A and B again on the corrected version. The coordinator reports the [evidence for acceptance](skills/caliper/references/verification.md) and explains what remains unverified and why.
 
+When another model is asked for an independent proposal, it receives only the original request, necessary background, constraints and criteria, not the coordinator's existing proposal. Review defaults to at most two rounds; the coordinator verifies any issues still unresolved after the second round and lists them at delivery.
+
 ## Engineering evidence
 
 Run these offline checks from the repository root to verify template integrity, role permissions, installer rollback and read-only Git restrictions.
