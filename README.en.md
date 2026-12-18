@@ -15,9 +15,9 @@ Caliper is a lightweight toolkit for collaborative software development in Herdr
 
 </div>
 
-![Example workflow. The coordinator starts research and design in parallel. After implementation, review and verification run in parallel and report back to the coordinator.](docs/assets/workflow.en.svg)
+![Example workflow. Each selected role reports back to the coordinator, who sends defects back for repair and checks the new evidence before accepting the change.](docs/assets/workflow.en.svg)
 
-**Example workflow**　Coordinator → parallel research and design → implementation → parallel review and verification → results back to the coordinator. The coordinator can handle simple tasks alone.
+**The coordinator owns the final check.** It can make and verify a change on its own. When it needs help, it selects roles based on task dependencies. Independent work can run in parallel. Each role returns its findings and evidence to the coordinator.
 
 ## Features
 
@@ -83,6 +83,10 @@ A and B share a send function. **Only A should retry once after a timeout.** For
 
 ## How it works
 
+**When can work run in parallel?** If retry placement depends on who calls the send function, identify the callers first. If the interface constraints are already clear, the architect can compare options while the researcher traces callers.
+
+Once the change is ready, review and verification can run in parallel on **the same revision** if project rules allow it and neither check interferes with the other. The reviewer traces paths that could make B retry. The verifier counts actual sends.
+
 | Role | Question | Deliverable |
 |---|---|---|
 | [Researcher](roles/researcher.md) | Who calls the send function? | Call sites and affected modules |
@@ -90,6 +94,8 @@ A and B share a send function. **Only A should retry once after a timeout.** For
 | [Engineer](roles/engineer.md) | How can we limit retries to A? | Patch and focused tests |
 | [Reviewer](roles/reviewer.md) | Could any other path cause B to retry? | Trigger conditions and code references |
 | [Verifier](roles/verifier.md) | How many requests did each module send? | Reproduction steps, observed counts and coverage gaps |
+
+**What if B sends twice?** The coordinator confirms the trigger and arranges a fix. The team then reviews the affected paths and tests both A and B again on the corrected version. The coordinator reports the [evidence for acceptance](skills/caliper/references/verification.md) and explains what remains unverified and why.
 
 ## Engineering evidence
 
