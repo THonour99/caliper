@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="468" viewBox="0 0 1000 468" lang="zh-CN" role="img" aria-labelledby="title desc">
   <title id="title">主控直接处理或按需派工</title>
-  <desc id="desc">五个角色各自与主控双向通信。示例中，主控只选验证和开发。A 和 B 首次请求均超时，只有 A 应重试一次。验证回报发送次数 A2 B2，主控派开发修复。开发回报已修复，主控安排复验。验证回传 A2 B1，主控核对后验收。</desc>
+  <desc id="desc">五个角色各自与主控双向通信。三个独立示例中，主控根据调用方和架构建议定方案，或在开发回报后按条件并行审查和验证同一版本，或安排修复并复验。返工示例中 A、B 首次请求均超时，只有 A 应重试一次，总发送次数从 A2 B2 变为 A2 B1。</desc>
   <defs>
     <pattern id="scale" width="50" height="16" patternUnits="userSpaceOnUse">
       <path d="M1 0v14M11 0v6M21 0v6M31 0v6M41 0v6" stroke="#547083" stroke-width="2"/>
@@ -12,25 +12,42 @@
       text{font:600 23px Arial,'PingFang SC','Microsoft YaHei',sans-serif;fill:#edf7fa;text-anchor:middle}
       .note{font-size:20px;fill:#b5ced9}
       .hub{font-size:28px;fill:#75ebce}
-      .sample{font-size:19px;fill:#75ebce;text-anchor:start}
-      .log text{font-size:18px}
-      tspan{fill:#b5ced9;font-weight:400}
-      .cue,.pulse{opacity:0}
-      @media (prefers-reduced-motion:no-preference){
-        .cue{animation:focus 14s linear var(--at) infinite}
-        .pulse{animation:travel 14s linear var(--at) infinite}
+      .summary text{font-size:18px}
+      .scene,.cue{opacity:0;color:#54dfbe}
+      .back{color:#94d6ff}
+      .error{color:#ff8585}
+      .cue text{fill:currentColor}
+      .cue use,.scene{fill:currentColor;fill-opacity:.09;stroke:currentColor;stroke-width:3}
+      .cue .pulse{fill:none;stroke-width:8;stroke-linecap:round;stroke-dasharray:20 110}
+      /* 18 × 1.7 s. Each scene owns 5, 6 or 7 consecutive steps. */
+      @media screen and (prefers-reduced-motion:no-preference){
+        .summary{display:none}
+        .scene,.cue{animation:focus 30.6s steps(1) var(--at) infinite}
+        .plan{animation-name:plan}
+        .feature{animation-name:feature}
+        .repair{animation-name:repair}
+        .pulse{animation:travel 30.6s linear var(--at) infinite}
       }
-      @keyframes focus{0%,14.28%,100%{opacity:0}1%,13%{opacity:1}}
+      @keyframes plan{0%{opacity:1}27.777778%,100%{opacity:0}}
+      @keyframes feature{0%{opacity:1}33.333333%,100%{opacity:0}}
+      @keyframes repair{0%{opacity:1}38.888889%,100%{opacity:0}}
+      @keyframes focus{0%{opacity:1}5.555556%,100%{opacity:0}}
       @keyframes travel{
-        0%,1%{stroke-dashoffset:20;opacity:0}
-        3%,11%{opacity:1}
-        13%,100%{stroke-dashoffset:-100;opacity:0}
+        0%{stroke-dashoffset:20;opacity:0}
+        .7%,4.8%{opacity:1}
+        5.55%,100%{stroke-dashoffset:-100;opacity:0}
       }
     </style>
     <rect id="role" width="210" height="60" rx="12" fill="#1b3040" stroke="#486575" stroke-width="2"/>
     <rect id="selected" width="210" height="60" rx="12"/>
     <rect id="accepted" x="365" y="170" width="270" height="100" rx="18"/>
-    <rect id="entry" width="132" height="68" rx="9"/>
+    <rect id="tab" width="260" height="36" rx="9" y="23"/>
+    <path id="research" pathLength="100" d="M359 194 256 112"/>
+    <path id="callers" pathLength="100" d="M256 112 359 194"/>
+    <path id="design" pathLength="100" d="M500 164V134"/>
+    <path id="advice" pathLength="100" d="M500 134V164"/>
+    <path id="review" pathLength="100" d="M641 194 744 112"/>
+    <path id="reviewed" pathLength="100" d="M744 112 641 194"/>
     <path id="test" pathLength="100" d="M641 246 744 302"/>
     <path id="result" pathLength="100" d="M744 302 641 246"/>
     <path id="fix" pathLength="100" d="M359 246 256 302"/>
@@ -39,7 +56,12 @@
   <rect width="1000" height="468" rx="20" fill="#101c25"/>
   <path d="M30 0h940v16H30z" fill="url(#scale)"/>
   <path d="M501 0v16" stroke="#54dfbe" stroke-width="4"/>
-  <text class="note" x="500" y="49">主控可直接处理，也可按需选择角色协作</text>
+  <use class="scene plan" href="#tab" x="40" style="--at:0s"/>
+  <use class="scene feature" href="#tab" x="370" style="--at:8.5s"/>
+  <use class="scene repair" href="#tab" x="700" style="--at:18.7s"/>
+  <text class="note" x="170" y="48">01　方案调研</text>
+  <text class="note" x="500" y="48">02　功能开发</text>
+  <text class="note" x="830" y="48">03　缺陷返工</text>
   <g fill="none" stroke="#608797" stroke-width="3" marker-start="url(#arrow)" marker-end="url(#arrow)">
     <path d="M256 112 359 194"/><path d="M500 134V164"/><path d="M744 112 641 194"/>
     <use href="#fix"/><use href="#test"/>
@@ -51,29 +73,80 @@
   <use href="#accepted" fill="#133a3c" stroke="#54dfbe" stroke-width="2"/>
   <text class="hub" x="500" y="214">主控</text>
   <text class="note" x="500" y="247">派工 · 核对 · 验收</text>
-  <text class="sample" x="25" y="363">示例 · A、B 首次请求均超时，只有 A 应重试一次 · 统计总发送次数</text>
-  <path d="M805 357H975" stroke="#385464" stroke-width="2"/>
-  <g fill="#54dfbe" fill-opacity=".09" stroke="#54dfbe" stroke-width="3">
-    <g style="--at:0s" class="cue"><use href="#selected" x="750" y="268"/><use href="#entry" x="20" y="380"/></g>
-    <g style="--at:2s" class="cue"><use href="#selected" x="750" y="268"/><use href="#entry" x="158" y="380"/></g>
-    <g style="--at:4s" class="cue"><use href="#selected" x="40" y="268"/><use href="#entry" x="296" y="380"/></g>
-    <g style="--at:6s" class="cue"><use href="#selected" x="40" y="268"/><use href="#entry" x="434" y="380"/></g>
-    <g style="--at:8s" class="cue"><use href="#selected" x="750" y="268"/><use href="#entry" x="572" y="380"/></g>
-    <g style="--at:10s" class="cue"><use href="#selected" x="750" y="268"/><use href="#entry" x="710" y="380"/></g>
-    <g style="--at:12s" class="cue"><use href="#accepted"/><use href="#entry" x="848" y="380"/></g>
+  <rect x="40" y="346" width="920" height="104" rx="12" fill="#1b3040"/>
+  <g class="summary">
+    <text x="500" y="375">01　调研回传调用方，架构回传建议，主控定方案</text>
+    <text x="500" y="405">02　开发回报后，条件允许时并行审查和验证同一版本，双方回报后主控验收</text>
+    <text x="500" y="435">03　验证发现 A2 B2，开发修复 B 的多余重试，复验 A2 B1 后主控验收</text>
   </g>
-  <g fill="none" stroke="#54dfbe" stroke-width="8" stroke-linecap="round" stroke-dasharray="20 110">
-    <use class="pulse" href="#test" style="--at:0s"/><use class="pulse" href="#result" style="--at:2s"/>
-    <use class="pulse" href="#fix" style="--at:4s"/><use class="pulse" href="#fixed" style="--at:6s"/>
-    <use class="pulse" href="#test" style="--at:8s"/><use class="pulse" href="#result" style="--at:10s"/>
+  <g class="cue" style="--at:0s">
+    <use href="#selected" x="40" y="68"/><use class="pulse" href="#research"/>
+    <text x="500" y="406">主控派调研查找接口调用方</text>
   </g>
-  <g class="log">
-    <text x="86" y="407">主控选验证<tspan x="86" dy="25">统计发送次数</tspan></text>
-    <text x="224" y="407">验证回报<tspan x="224" dy="25">A2 B2</tspan></text>
-    <text x="362" y="407">主控派开发<tspan x="362" dy="25">修复 B 重试</tspan></text>
-    <text x="500" y="407">开发回报<tspan x="500" dy="25">已修复</tspan></text>
-    <text x="638" y="407">主控安排<tspan x="638" dy="25">复验次数</tspan></text>
-    <text x="776" y="407">验证回传<tspan x="776" dy="25">A2 B1</tspan></text>
-    <text x="914" y="407">主控核对<tspan x="914" dy="25">验收通过</tspan></text>
+  <g class="cue back" style="--at:1.7s">
+    <use href="#selected" x="40" y="68"/><use class="pulse" href="#callers"/>
+    <text x="500" y="406">调研向主控回传调用方清单</text>
+  </g>
+  <g class="cue" style="--at:3.4s">
+    <use href="#selected" x="395" y="68"/><use class="pulse" href="#design"/>
+    <text x="500" y="406">主控派架构评估兼容性</text>
+  </g>
+  <g class="cue back" style="--at:5.1s">
+    <use href="#selected" x="395" y="68"/><use class="pulse" href="#advice"/>
+    <text x="500" y="406">架构向主控建议保留原接口</text>
+  </g>
+  <g class="cue" style="--at:6.8s">
+    <use href="#accepted"/><text x="500" y="406">主控确定方案，保留原接口</text>
+  </g>
+  <g class="cue" style="--at:8.5s">
+    <use href="#selected" x="40" y="268"/><use class="pulse" href="#fix"/>
+    <text x="500" y="406">主控派开发实现新功能</text>
+  </g>
+  <g class="cue back" style="--at:10.2s">
+    <use href="#selected" x="40" y="268"/><use class="pulse" href="#fixed"/>
+    <text x="500" y="406">开发向主控回报完成，提交待验版本</text>
+  </g>
+  <g class="cue" style="--at:11.9s">
+    <use href="#selected" x="750" y="68"/><use class="pulse" href="#review"/>
+    <use href="#selected" x="750" y="268"/><use class="pulse" href="#test"/>
+    <text x="500" y="406">条件允许时，主控并行派审查和验证检查同一版本</text>
+  </g>
+  <g class="cue back" style="--at:13.6s">
+    <use href="#selected" x="750" y="68"/><use class="pulse" href="#reviewed"/>
+    <text x="500" y="406">审查向主控回报无阻塞问题</text>
+  </g>
+  <g class="cue back" style="--at:15.3s">
+    <use href="#selected" x="750" y="268"/><use class="pulse" href="#result"/>
+    <text x="500" y="406">验证向主控回报测试通过</text>
+  </g>
+  <g class="cue" style="--at:17s">
+    <use href="#accepted"/><text x="500" y="406">主控核对两份报告，验收新功能</text>
+  </g>
+  <g class="cue" style="--at:18.7s">
+    <use href="#selected" x="750" y="268"/><use class="pulse" href="#test"/>
+    <text x="500" y="406">主控派验证统计发送次数 · 超时后仅 A 应重试一次</text>
+  </g>
+  <g class="cue error" style="--at:20.4s">
+    <use href="#selected" x="750" y="268"/><use class="pulse" href="#result"/>
+    <text x="500" y="406">验证回传 A2 B2 · B 多发一次</text>
+  </g>
+  <g class="cue" style="--at:22.1s">
+    <use href="#selected" x="40" y="268"/><use class="pulse" href="#fix"/>
+    <text x="500" y="406">主控派开发修复 B 的多余重试</text>
+  </g>
+  <g class="cue back" style="--at:23.8s">
+    <use href="#selected" x="40" y="268"/><use class="pulse" href="#fixed"/>
+    <text x="500" y="406">开发向主控回报已修复</text>
+  </g>
+  <g class="cue" style="--at:25.5s">
+    <use href="#selected" x="750" y="268"/><use class="pulse" href="#test"/>
+    <text x="500" y="406">主控派验证复测发送次数</text>
+  </g>
+  <g class="cue back" style="--at:27.2s">
+    <use href="#selected" x="750" y="268"/><use class="pulse" href="#result"/>
+    <text x="500" y="406">验证回传 A2 B1 · 只有 A 重试一次</text>
+  </g>
+  <g class="cue" style="--at:28.9s">
+    <use href="#accepted"/><text x="500" y="406">主控核对发送次数，验收修复</text>
   </g>
 </svg>

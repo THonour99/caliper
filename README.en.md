@@ -15,9 +15,9 @@ Caliper is a lightweight toolkit for collaborative software development in Herdr
 
 </div>
 
-![Example workflow. Each selected role reports back to the coordinator, who sends defects back for repair and checks the new evidence before accepting the change.](docs/assets/workflow.en.svg)
+![Three independent examples. The coordinator gets caller information before requesting a design, can run review and verification in parallel after implementation, and requests a fix and a retest when a check fails.](docs/assets/workflow.en.svg)
 
-**The coordinator owns the final check.** It can make and verify a change on its own. When it needs help, it selects roles based on task dependencies. Independent work can run in parallel. Each role returns its findings and evidence to the coordinator.
+**The animation cycles through three independent examples.** The coordinator can complete and verify a task alone or bring in other roles as needed. It resolves dependencies first. Independent work can run in parallel when project rules allow. Each role returns evidence to the coordinator for the final check.
 
 ## Features
 
