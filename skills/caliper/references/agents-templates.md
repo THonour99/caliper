@@ -11,7 +11,7 @@ Use these optional starters at a repository root. Keep only project-specific rul
 - <e.g., Layering / API compatibility / concurrency / memory / security rules>
 - <e.g., Golden sample path for style & test conventions>
 
-## 2. Objective Verification Gates (Must run & report raw results)
+## 2. Objective Verification Gates (Run gates matching the change scope; run all applicable gates before delivery and report raw results)
 - Build: `<exact build command>`
 - Tests: `<exact unit/integration test command>`
 - Static/Lint (optional): `<exact lint or gate command>`
@@ -20,14 +20,15 @@ Use these optional starters at a repository root. Keep only project-specific rul
 - Required evidence or independent review per affected area: `<project policy>`
 - `<e.g., src/auth/, db/migrations/, core/concurrency/>`
 
-## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in same round)
+## 4. Doc Sync Map (Code path touched -> update right-hand doc in the same round)
 - `<e.g., src/api/, schema/>` -> `<docs/architecture.md>`
 - `<e.g., Dockerfile, .env.example>` -> `<README.md>`
 - Historical/design proposals marked `Frozen` are read-only background, never maintained.
 
 ## 5. Collaboration & Git Hygiene
 - Existing project skills and entry points: `<capability, path and when it applies>`.
-- Never modify code or `git commit/push` without explicit user approval.
+- For explicit implementation/fix requests, complete scoped edits and matching verification end-to-end without stopping for routine approvals; keep read-only/analysis requests strictly read-only.
+- Require explicit user approval before irreversible or external-effect actions (`git commit/push`, production migrations, destructive operations, or scope expansion).
 - Commit format: `<type>(<scope>): <concise summary>`; stage explicitly (`git add <paths>`), never `git add -A`.
 - Excluded from Git: `<e.g., local IDE/session files, private docs, secrets>`
 ```
@@ -39,7 +40,7 @@ Identify the actual MCU/board, build target, toolchain and hardware access rules
 ```markdown
 # AGENTS.md — <Embedded Project Name>
 
-## 1. Target Hardware & Objective Gates
+## 1. Target Hardware & Objective Gates (Run gates matching the affected target/scope; run all applicable build/test gates before delivery)
 - Target MCU / Board / Package: `<e.g., STM32G070CBTx / STM32H743VIT6 / ESP32-S3>`
 - Firmware Build (all targets): `<e.g., UV4.exe / cmake --build / idf.py build>` -> 0 Error, no net new warnings
 - Host / CI Regression Gates: `<e.g., unittest / ctest / clang host tests>` -> all PASS
@@ -65,8 +66,8 @@ Identify the actual MCU/board, build target, toolchain and hardware access rules
 
 ## 5. Collaboration & Git Hygiene
 - Relevant project skills: `<path and applicability>`. Check active build target before applying board/protocol guidance.
-- On-board flashing / HIL verification requires explicit user authorization (`embedded-hw-verify`).
-- Never modify code, flash hardware or `git commit/push` without explicit user approval.
+- For explicit implementation/fix requests, complete scoped edits and matching host/build verification without stopping for routine approvals; keep read-only/analysis requests strictly read-only.
+- Require explicit user approval before on-board flashing/HIL operations (`embedded-hw-verify`), `git commit/push`, or destructive/out-of-scope changes.
 - Stage explicitly (`git add <paths>`), never `git add -A`. Keep secrets, logs and temp outputs out of Git.
 ```
 

@@ -81,7 +81,7 @@ In a new repository—or when auditing an existing `AGENTS.md`—send:
 /caliper-init
 ```
 
-In Codex you can also invoke `$caliper-init`. The coordinator inspects build/test entry points and high-risk paths read-only, drafts a lean standards-compliant `AGENTS.md` (or a minimal audit diff), and **shows a preview for your approval before writing**.
+In Codex you can also invoke `$caliper-init`. The coordinator inspects build/test entry points, high-risk paths, and `AGENTS.override.md` conflicts read-only, drafts lean, cross-agent rules with clear approval boundaries (or a minimal audit diff), and **shows a preview for your approval before writing**.
 
 ## Why test B?
 

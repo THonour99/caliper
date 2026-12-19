@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 中文说明 (Chinese)
+- **对齐 GPT-6.3 Astra / Codex `AGENTS.md` 官方指导**：更新 `skills/caliper-init/SKILL.md`、`skills/caliper/references/agents-templates.md`、`examples/AGENTS.webapp.example.md`、`examples/AGENTS.embedded.example.md` 与仓库 `AGENTS.md`：
+  - 将笼统的“改前先问”禁令拆分为“已授权开发/修复任务端到端执行验证”与“只读请求及不可逆/外部副作用动作（提交/推送、生产迁移、刷写实机、扩大范围等）显式硬停顿”，避免触发审批停顿循环；
+  - 验收门禁改为按改动范围匹配运行、交付前跑全部适用门禁，减少微小改动引发的过度测试；
+  - 去除项目 `AGENTS.md` 中对编排器角色（`Coordinator`/`主控窗`/`caliper`）及特定模板名（`codex-impl-high`）的硬耦合，保持跨 Agent 通用；
+  - 在 `/caliper-init` 中新增 `AGENTS.override.md` 覆盖检测与提醒（优先 `$CODEX_HOME`，未设时回退 `~/.codex/`），并在体检模式中补充对冗余散文风格规则、泛化审批禁令与无条件全量测试指令的精简指引，同步 `README.md`、`README.en.md` 与 `docs/USAGE.md`。
+
+### English
+- **Aligned `AGENTS.md` guidance with GPT-6.3 Astra / Codex official recommendations**: Updated `skills/caliper-init/SKILL.md`, `skills/caliper/references/agents-templates.md`, `examples/AGENTS.webapp.example.md`, `examples/AGENTS.embedded.example.md`, and the repo `AGENTS.md`:
+  - Split blanket "ask before editing any code" prohibitions into end-to-end execution/verification for explicit implementation or fix requests versus explicit hard stops for read-only requests and irreversible or external-effect actions (commits/pushes, production migrations, hardware flashing, scope expansion) to avoid approval-pause loops;
+  - Scoped verification gates to match touched paths (with all applicable gates before delivery) to curb over-testing on small edits;
+  - Removed orchestrator-role (`Coordinator`/`caliper`) and template-name (`codex-impl-high`) coupling from project `AGENTS.md` rules for cross-agent portability;
+  - Added `AGENTS.override.md` precedence detection/warnings (preferring `$CODEX_HOME`, falling back to `~/.codex/`) and audit guidance for trimming prose style rules, blanket edit-approval rules, and unconditional full-suite test instructions to `/caliper-init`, synced with `README.md`, `README.en.md`, and `docs/USAGE.md`.
+
 ## [2.1.1] - 2026-12-19
 
 ### 中文说明 (Chinese)

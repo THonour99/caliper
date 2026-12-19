@@ -31,24 +31,25 @@ Use these principles to guide judgment. They require no separate checklist, repo
 6. **Non-Destructive Installers**: `install.ps1` / `install.sh` must back up `settings.json` to `.bak` before edits, stay idempotent on re-runs, never create `.gemini` for `gpt-only`, and clean only kit-managed files on uninstall.
 7. **SemVer & Bilingual Changelog Discipline**: `VERSION` (SemVer `X.Y.Z`) and bilingual (`中文` + `English`) `CHANGELOG.md` (`Keep a Changelog`) are the single release source of truth. Before delivery, run `python scripts/check_release_version.py` to judge whether changes since the latest `vX.Y.Z` tag require a bump (`BREAKING` -> `MAJOR`, `feat` -> `MINOR`, runtime `fix/perf/refactor` -> `PATCH`, `docs/chore/ci/test` only -> `NONE`); when releasing, update `VERSION` + bilingual `CHANGELOG.md` in the same round and push annotated tag `vX.Y.Z` (which triggers `.github/workflows/release.yml` to publish the GitHub Release) only after explicit user approval.
 
-## 2. Objective Verification Gates (Must run & report raw results)
+## 2. Objective Verification Gates (Run gates matching touched paths; run all applicable gates before delivery and report raw results)
 - Integrity: `python scripts/check_kit_integrity.py` -> PASS (exit 0)
 - Sanitization: `python scripts/check_sanitize.py --all --check-git-author` -> PASS (exit 0)
 - Release check: `python scripts/check_release_version.py` -> inspect recommended bump & CHANGELOG sync
-- Shell syntax: `bash -n install.sh` -> exit 0
-- Windows PS 5.1 AST parse: `powershell.exe -NoProfile` `Parser::ParseFile` on `install.ps1` -> 0 errors
+- Shell syntax (when `install.sh` touched): `bash -n install.sh` -> exit 0
+- Windows PS 5.1 AST parse (when `install.ps1` touched): `powershell.exe -NoProfile` `Parser::ParseFile` on `install.ps1` -> 0 errors
 
-## 3. High-Risk Paths (Trigger High-Risk Tier: `codex-impl-high` + heterogeneous clean-room review)
+## 3. High-Risk Paths (Require high-rigor implementation + independent clean-room read-only review, preferring cross-vendor review when available)
 - `install.ps1`, `install.sh`
 - `scripts/check_sanitize.py`, `scripts/check_kit_integrity.py`
 - `.github/workflows/sanitize-gate.yml`, `.github/workflows/release.yml`, `.githooks/*`
 
-## 4. Doc Sync Map (Code path touched -> Coordinator updates right-hand doc in SAME round)
+## 4. Doc Sync Map (Code path touched -> update right-hand doc in the SAME round)
 - `install.ps1` / `install.sh` -> `README.md`, `docs/USAGE.md`, `CHANGELOG.md` (`[Unreleased]` or new release section)
 - `skills/caliper/**` / `skills/caliper-init/**` / `roles/*.md` / `herdr-templates/*.md` -> `README.md`, `README.en.md`, `docs/USAGE.md`, `CHANGELOG.md`
 - `VERSION` bump -> `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`) + annotated Git tag `vX.Y.Z`
 
 ## 5. Collaboration & Git Hygiene
-- Follow global `caliper`; never modify files or `git commit/push` without explicit user approval.
+- For explicit implementation/fix requests, complete scoped edits and matching verification end-to-end; keep read-only/analysis requests strictly read-only.
+- Require explicit user approval before `git commit/push`, version tag release, or out-of-scope edits.
 - Commit format: `<type>: <concise summary>` (single-line title); stage explicitly (`git add <paths>`), never `git add -A` / `git add .`.
 - Excluded from Git: `.sanitize-blocklist.local`, local secrets, and temp outputs.

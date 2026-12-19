@@ -80,7 +80,7 @@ codex --no-daemon
 /caliper-init
 ```
 
-在 Codex 中也可用 `$caliper-init`。主控会先只读扫描构建、测试入口与高风险路径，按 `AGENTS.md` 规范起草精简规则（或对已有 `AGENTS.md` 做最小增量体检），**展示草案并经你确认后再写入**。
+在 Codex 中也可用 `$caliper-init`。主控会先只读扫描构建、测试入口、高风险路径与 `AGENTS.override.md` 覆盖冲突，按 `AGENTS.md` 规范起草精简、跨 Agent 通用且授权边界清晰的规则（或对已有 `AGENTS.md` 做最小增量体检），**展示草案并经你确认后再写入**。
 
 ## 示例：为什么要测 B？
 

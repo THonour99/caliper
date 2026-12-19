@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.1.1/install.sh |
 2. 在项目目录的 Herdr 会话启动主控。Codex 使用 `codex --no-daemon` 保留 `HC_TERMINAL_ID`。使用 Antigravity 时可启动 `agy`。
 3. 让主控执行“用 codex-search 只读核实本仓库的构建与测试入口，给出源码位置”。确认出现子窗并检查实际返回的命令和依据。模板列表只能证明发现模板，该测试也只覆盖调研链路。
 
-4. **新项目一键生成或体检 `AGENTS.md`**：进入任意新仓库后，直接给主控发送 `/caliper-init`（Codex 也可用 `$caliper-init`）。该 Skill 会只读识别项目类型（通用 / 嵌入式）、真实构建与测试命令、高风险路径及现有 Skill，按 `AGENTS.md` 规范起草精简草案（目标 40–100 行、硬上限 ≤ 150 行、硬红线 ≤ 15 条），**先展示确认再写入**；若项目已有 `AGENTS.md` 则自动转为最小增量体检模式。
+4. **新项目一键生成或体检 `AGENTS.md`**：进入任意新仓库后，直接给主控发送 `/caliper-init`（Codex 也可用 `$caliper-init`）。该 Skill 会只读识别项目类型（通用 / 嵌入式）、真实构建与测试命令、高风险路径、现有 Skill 及 `AGENTS.override.md` 覆盖冲突（优先 `$CODEX_HOME`，未设时回退 `~/.codex/`），按 `AGENTS.md` 规范起草精简、跨 Agent 通用的草案（目标 40–100 行、硬上限 ≤ 150 行、硬红线 ≤ 15 条；按范围匹配门禁，仅对只读请求与不可逆/外部副作用动作设硬停顿），**先展示确认再写入**；若项目已有 `AGENTS.md` 则自动转为最小增量体检模式。
 
 也可手动参考[通用与嵌入式起步模板](../skills/caliper/references/agents-templates.md)、[嵌入式示例](../examples/AGENTS.embedded.example.md)和 [Web 项目示例](../examples/AGENTS.webapp.example.md)。写入前用当前工程的硬件、工具链、约束和测试入口替换示例。
 
