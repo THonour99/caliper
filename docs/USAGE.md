@@ -31,15 +31,15 @@
 
 Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
 
-**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.1.0` 为例）：
+**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.1.1` 为例）：
 
 ```powershell
-$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.1.0/install.ps1
-& ([scriptblock]::Create($installer)) -Ref v2.1.0
+$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.1.1/install.ps1
+& ([scriptblock]::Create($installer)) -Ref v2.1.1
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.1.0/install.sh | CALIPER_REF=v2.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.1.1/install.sh | CALIPER_REF=v2.1.1 bash
 ```
 
 以下集成均可选，启用后重新打开对应会话。
@@ -174,7 +174,7 @@ herdr-app do terminal.park --terminal t12
 
 ## 8. 可选审查模板与项目维护
 
-有 Hydrogen 访问权限且使用 Antigravity 档位时，在本地仓库运行 `./install.sh --install-hydrogen-review` 或 `.\install.ps1 -InstallHydrogenReview`。核对 `hc templates`。该模板以 `plan` 模式启动，限制 Shell，主控传入可访问的差异和必要上下文，再用 `hc read` 读取结论。
+使用 Antigravity 档位时，在本地仓库运行 `./install.sh --install-hydrogen-review` 或 `.\install.ps1 -InstallHydrogenReview` 即可启用可选的 `agy-hydrogen-review` 模板（默认模型已切为 `gemini-helium-high`，保留原模板名与安装参数以兼容旧配置）。核对 `hc templates`。该模板以 `plan` 模式启动，限制 Shell，主控传入可访问的差异和必要上下文，再用 `hc read` 读取结论。
 
 仓库维护者可启用 `.githooks` 并运行以下检查。请使用可用的 Python 3 解释器。
 

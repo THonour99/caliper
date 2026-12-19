@@ -52,7 +52,7 @@ def check(profile, extra, hydrogen=False):
         else:
             assert 'plan' in cmd and 'vendor/main' not in text
         if name == 'agy-hydrogen-review':
-            assert 'NO SHELL COMMANDS' in text and '.diff' in text
+            assert 'NO SHELL COMMANDS' in text and '.diff' in text and '--model gemini-helium-high' in cmd
 
 
 def bootstrap():

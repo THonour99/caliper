@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-19
+
+### 中文说明 (Chinese)
+- **可选 Antigravity 审查模板升级至 Gemini Helium**：将 `herdr-templates/agy-hydrogen-review.md` 的默认模型由 `gemini-4-hydrogen-high` 切换为 `gemini-helium-high`（保留模板名与 `-InstallHydrogenReview` / `--install-hydrogen-review` 开关以向后兼容，速度更快、思考 token 开销更低且审查覆盖更深）。
+
+### English
+- **Upgraded optional Antigravity review template to Gemini Helium**: Switched the default model in `herdr-templates/agy-hydrogen-review.md` from `gemini-4-hydrogen-high` to `gemini-helium-high` (retaining the template name and `-InstallHydrogenReview` / `--install-hydrogen-review` flags for backward compatibility, improving latency, thinking-token efficiency, and review depth).
+
 ## [2.1.0] - 2026-12-18
 
 ### 中文说明 (Chinese)
