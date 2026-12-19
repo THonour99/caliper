@@ -31,15 +31,15 @@
 
 Windows 找不到 `sh.exe` 时，先确认已安装 Git for Windows，再在仓库根目录运行 `.\install.ps1 -FixPath`，重启 Herdr 以刷新 PATH。
 
-**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.1.1` 为例）：
+**固定版本安装**时，安装脚本与下载包使用同一引用（以 `v2.1.2` 为例）：
 
 ```powershell
-$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.1.1/install.ps1
-& ([scriptblock]::Create($installer)) -Ref v2.1.1
+$installer = Invoke-RestMethod https://raw.githubusercontent.com/kovarit/caliper/v2.1.2/install.ps1
+& ([scriptblock]::Create($installer)) -Ref v2.1.2
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.1.1/install.sh | CALIPER_REF=v2.1.1 bash
+curl -fsSL https://raw.githubusercontent.com/kovarit/caliper/v2.1.2/install.sh | CALIPER_REF=v2.1.2 bash
 ```
 
 以下集成均可选，启用后重新打开对应会话。

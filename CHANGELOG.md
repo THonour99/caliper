@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-19
+
 ### 中文说明 (Chinese)
 - **对齐 GPT-6.3 Astra / Codex `AGENTS.md` 官方指导**：更新 `skills/caliper-init/SKILL.md`、`skills/caliper/references/agents-templates.md`、`examples/AGENTS.webapp.example.md`、`examples/AGENTS.embedded.example.md` 与仓库 `AGENTS.md`：
   - 将笼统的“改前先问”禁令拆分为“已授权开发/修复任务端到端执行验证”与“只读请求及不可逆/外部副作用动作（提交/推送、生产迁移、刷写实机、扩大范围等）显式硬停顿”，避免触发审批停顿循环；
